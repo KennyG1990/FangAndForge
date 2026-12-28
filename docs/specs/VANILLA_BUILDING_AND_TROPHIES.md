@@ -1,14 +1,14 @@
 ---
 id: fangforge-vanilla-building-trophies
-title: Trophy Halls, Standalone Homestead Blocks & Resonant Conduit Hooks
+title: Trophy Halls, Standalone Homestead Blocks & Explosive Hunter Ordnance
 category: spec
 version: 1.0
 status: Design Ready (VS 1.22+)
 ---
 
-# Trophy Halls, Homestead Architecture & Resonant Conduit Hooks
+# Trophy Halls, Homestead Architecture & Explosive Hunter Ordnance
 
-> *Turn hard-won Crown hunts into warm, functional Vintage Story lodges — complete with **universal Crown Trophy Plaques**, **antler chandeliers**, **bearskin hearth rugs**, **horror-brass ward lanterns**, and the **charge-based Conduit bus** ready for future magic mods.*
+> *Turn hard-won Crown hunts into warm, functional Vintage Story lodges — complete with **universal Crown Trophy Plaques**, **antler chandeliers**, **bearskin hearth rugs**, **horror-brass ward lanterns**, and **grounded black-powder hunter ordnance** (zero player magic).*
 
 ---
 
@@ -51,24 +51,13 @@ Mounting any stamped trophy saves its exact hunt metadata (`fangforgeRecordSpeci
 
 ---
 
-## 3. Resonant Conduit Hooks (Phase P05 & Future Magic Extensibility)
+## 3. Grounded Explosive & Mechanical Hunter Ordnance (Zero Player Magic)
 
-**Fang & Forge** ships a lightweight, **zero-mana-bar Conduit Engine** built around `fangforgeCharge` / `fangforgeMaxCharge` (`ITreeAttribute`), shared `fangforgeSockets` Jewel compatibility, and the `api.ObjectCache["fangforge.infusionSpells"]` callback bus.
+**Fang & Forge** stays strictly faithful to **Monster Hunter World's grounded hunter toolkit** — players never cast spells or wield magic wands/staves. Instead, hunters craft black-powder bombs, acoustic charges, snares, and sedative baits from Vintage Story gunpowder and carved monster glands:
 
-### Recharge Philosophy (Grounded Survival)
-Conduits recharge cleanly via survival items rather than regenerating blue RPG mana:
-- **Vanilla Conduits:** recharged via `game:clearquartz` (`+25`), `game:gear-temporal` (`+100`), or creature tallow/ichor reagents (`bear-tallowgland`, `horror-ichor`).
-- **Modded Conduits (e.g., Aetherkin Resonance Foci & Staves):** plug right into the exact same charge gauge and add Symbiotic Flora oil & bonded-companion proximity recharge via `fangforge.infusionSpells`.
-
-### Three Standalone Vanilla Hunter Totems (`fangforge:totem-*`)
-
-| Item Code | Display Name | Crafting Core | Max Charge | Socket | Survival Effect (via `fangforge.infusionSpells`) |
-|---|---|---|---|---|---|
-| `fangforge:totem-bearheart` | **Ursine Hearth-Totem** | `bear-tallowgland` + `bear-skullplate` + `game:clearquartz` | `80` | `1` | **Hearth Grit (`20` charge):** Grants `+8 °C` warmth and `-15%` incoming melee damage for `45s` during blizzards or boss hunts |
-| `fangforge:totem-wolfhorn` | **Alpha Hunting Horn** | `canid-howlsac` + `ungulate-ramhorn` + `game:ingot-brass` | `80` | `1` | **Pack Rally (`20` charge):** Sounds a deep horn across `24` blocks, granting `+15%` sprint speed and highlighting wounded prey within `32` blocks for `25s` |
-| `fangforge:totem-wardbell` | **Inverted Horror-Ward Bell** | `horror-gearheart` + `horror-resonator` + `game:gear-temporal` | `100` | `1` | **Counter-Chime (`35` charge):** Emits a purifying brass pulse staggering nearby Drifters, Shivers & Locusts (`10`-block radius) and restoring `+15%` temporal stability |
-
-### Future Magic Mod Extension Path
-Any magic or creature mod (including **Aetherkin Phase E: Five-Affinity Resonance Magic**) simply:
-1. Sets `"class": "FangForge.ItemResonanceConduit"` (or attaches `fangforge:conduit` behavior) on its Foci, Staves, or Talismans in JSON with `maxCharge`, `rechargeItems`, and `spellIds`.
-2. Registers its spell handlers (`"aetherkin:temporal.pulse"`, `"aetherkin:zephyr.updraft"`, etc.) into `api.ObjectCache["fangforge.infusionSpells"]` at startup — immediately inheriting Fang & Forge's charge HUD, Jewel socket synergy (`jewel-hoofbrace` / `aetherkin:jewel-enduring` charge reduction), and Kin & Craft villager trade hooks with **zero hard DLL coupling**.
+| Item Code | Display Name | Crafting Core | Tactical Effect (`ItemHunterBomb` — Zero Block Griefing) |
+|---|---|---|---|
+| `fangforge:bomb-barrel` | **Hunter's Blast Barrel** | `game:blastingpowder` + `game:plank-*` + `fangforge:bear-tallowgland` | Detonates in a `4.2`-block blast dealing `14.0` Crushing damage with `+65%` carapace/head part-break force and a `2.0s` stagger to wild monsters (never harms bonded companions or destroys blocks) |
+| `fangforge:bomb-concussive` | **Concussive Flash-Charge** | `fangforge:horror-resonator` + `game:blastingpowder` + `fangforge:canid-howlsac` | Acoustic flash blast (`7.0`-block radius) that immediately grounds airborne monsters (`fangforgeGroundedUntil` for `8.5s` — Monster Hunter Flash Pod style!) and staggers nearby wild beasts for `3.2s` |
+| `fangforge:snare-rope` | **Hunter's Capture Snare** | `fangforge:canid-packsinew` + `game:rope` + `fangforge:bear-ridgeclaw` | Captures weakened (`≤ 28%` HP) wild creatures & living rust-horrors for pristine capture loot |
+| `fangforge:bait-sedative` | **Sedative Hunt Bait** | `game:flower-*` + `game:honeycomb` + `fangforge:bear-tallowgland` | Subdues weakened (`≤ 28%` HP) living beasts cleanly (refused by temporal/mechanical horrors) |

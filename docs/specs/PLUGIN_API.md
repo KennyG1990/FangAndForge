@@ -8,7 +8,7 @@ status: Design Ready (VS 1.22+)
 
 # Fang & Forge Plug-In API (`config/fangforge/packs/*.json`)
 
-> *Any creature or crafting mod — starting with **[Aetherkin](https://github.com/KennyG1990/Aetherkin)** — can register full Monster Hunter carving tables, Crown-size tiers, armor sets, weapon branches, Trophy Plaque shapes, and infusion spells into **Fang & Forge** with **zero compile-time DLL references** in either direction.*
+> *Any creature or crafting mod — starting with **[Aetherkin](https://github.com/KennyG1990/Aetherkin)** — can register full Monster Hunter carving tables, Crown-size tiers, armor sets, physical weapon branches, and Trophy Plaque shapes into **Fang & Forge** with **zero compile-time DLL references** in either direction.*
 
 ---
 
@@ -28,7 +28,7 @@ assets/<modid>/config/fangforge/packs/*.json
 
 ## 2. Pack JSON Schemas
 
-A single pack JSON file may declare any combination of `dropProfiles`, `armorSets`, `weaponLines`, `jewels`, `trophies`, and `conduits`.
+A single pack JSON file may declare any combination of `dropProfiles`, `armorSets`, `weaponLines`, `jewels`, and `trophies`.
 
 ### A. Creature Drop & Crown Profile (`dropProfiles`)
 
@@ -185,7 +185,6 @@ All mods share one flat, version-safe attribute namespace so items, tooltips, an
 | **Trophy (`ItemStack`)** | `fangforgeRecordCrown` | `string` | `"mini" | "silver" | "gold" | "ancient"` |
 | **Trophy (`ItemStack`)** | `fangforgeRecordHunter` | `string` | Player name who carved the trophy |
 | **Trophy (`ItemStack`)** | `fangforgeRecordDay` | `double` | `Calendar.TotalDays` of the hunt |
-| **Conduit (`ItemStack`)** | `fangforgeCharge` / `fangforgeMaxCharge` | `int` | Current & max Resonant Charge (zero mana bar!) |
 
 ---
 
@@ -201,7 +200,6 @@ Fang & Forge initializes these dictionaries during `Start(ICoreAPI api)` (`Execu
 |---|---|---|---|
 | `fangforge.weaponTraits` | `Dictionary<string, Action<ITreeAttribute>>` | Weapon strike, kill, or sneak-use triggers a `customHook` | In: `attackerId`, `targetId`, `weaponCode`, `rank`, `value`, `trigger` (`"hit"|"kill"|"use"`). Out: `bonusDamage`, `handled`. |
 | `fangforge.armorBonuses` | `Dictionary<string, Action<ITreeAttribute>>` | `1.0s` active set tick or `OnDamaged` for sets with `customHook` | In: `playerUid`, `setId`, `pieces` (`2|3`), `avgLevel`, `event` (`"tick"|"damaged"`), `incomingDamage`. Out: `damageMult`, `reflectDamage`. |
-| `fangforge.infusionSpells` | `Dictionary<string, Action<ITreeAttribute>>` | Player activates a Conduit/Totem/Focus/Staff spell | In: `playerUid`, `spellId`, `conduitCode`, `charge`, `sockets`, `aimX/Y/Z`. Out: `chargeCost`, `cooldownSec`, `succeeded`. |
 | `fangforge.packs` | `Dictionary<string, ITreeAttribute>` | Populated after `AssetsFinalize` | Read-only pack manifest summary for Kin & Craft / external UIs. |
 
 ### B. `api.Event` Bus (`PushEvent` / `RegisterEventBusListener`)

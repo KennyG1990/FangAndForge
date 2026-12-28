@@ -180,6 +180,8 @@ UPGRADES = [
     ("jewel", "frostguard", "Frostguard Winter Jewel", "gem", (128, 196, 242), (48, 92, 138), (212, 242, 255)),
     ("snare", "rope", "Hunter's Capture Snare", "sinew", (184, 146, 94), (86, 62, 34), (236, 206, 152)),
     ("bait", "sedative", "Sedative Hunt Bait", "organ", (134, 186, 128), (52, 88, 54), (208, 248, 196)),
+    ("bomb", "barrel", "Hunter's Blast Barrel", "sphere", (196, 86, 44), (78, 32, 22), (255, 196, 86)),
+    ("bomb", "concussive", "Concussive Flash-Charge", "gem", (218, 228, 204), (92, 102, 84), (255, 255, 236)),
 ]
 
 
@@ -259,6 +261,14 @@ def main():
         "maxstacksize": 16,
         "variantgroups": [{"code": "kind", "states": ["sedative"]}],
         "textures": {"all": {"base": "fangforge:item/upgrades/bait-{kind}"}},
+        "creativeinventory": {"general": ["*"], "items": ["*"], "tools": ["*"], "fangforge": ["*"]},
+    })
+    write_json(ASSETS / "itemtypes" / "weapons" / "ordnance.json", {
+        "code": "bomb",
+        "class": "ItemHunterBomb",
+        "maxstacksize": 16,
+        "variantgroups": [{"code": "kind", "states": ["barrel", "concussive"]}],
+        "textures": {"all": {"base": "fangforge:item/upgrades/bomb-{kind}"}},
         "creativeinventory": {"general": ["*"], "items": ["*"], "tools": ["*"], "fangforge": ["*"]},
     })
 
@@ -564,6 +574,47 @@ def main():
             "width": 2, "height": 1,
             "output": {"type": "item", "code": "fangforge:falx-{branch}", "quantity": 1},
         },
+        {
+            "ingredientPattern": "WS",
+            "shapeless": True,
+            "ingredients": {
+                "W": {"type": "item", "code": "fangforge:spear-*", "name": "branch"},
+                "S": {"type": "item", "code": "fangforge:armorsphere-*"},
+            },
+            "width": 2, "height": 1,
+            "output": {"type": "item", "code": "fangforge:spear-{branch}", "quantity": 1},
+        },
+        {
+            "ingredientPattern": "WJ",
+            "shapeless": True,
+            "ingredients": {
+                "W": {"type": "item", "code": "fangforge:spear-*", "name": "branch"},
+                "J": {"type": "item", "code": "fangforge:jewel-*"},
+            },
+            "width": 2, "height": 1,
+            "output": {"type": "item", "code": "fangforge:spear-{branch}", "quantity": 1},
+        },
+        # Monster Hunter Explosive & Mechanical Ordnance (Zero Player Magic!)
+        {
+            "ingredientPattern": " P ,BTB, P ",
+            "ingredients": {
+                "P": {"type": "item", "code": "game:plank-*", "quantity": 1},
+                "B": {"type": "item", "code": "game:blastingpowder", "quantity": 1},
+                "T": {"type": "item", "code": "fangforge:bear-tallowgland", "quantity": 1},
+            },
+            "width": 3, "height": 3,
+            "output": {"type": "item", "code": "fangforge:bomb-barrel", "quantity": 2},
+        },
+        {
+            "ingredientPattern": " R ,BHB, R ",
+            "ingredients": {
+                "R": {"type": "item", "code": "fangforge:horror-resonator", "quantity": 1},
+                "B": {"type": "item", "code": "game:blastingpowder", "quantity": 1},
+                "H": {"type": "item", "code": "fangforge:canid-howlsac", "quantity": 1},
+            },
+            "width": 3, "height": 3,
+            "output": {"type": "item", "code": "fangforge:bomb-concussive", "quantity": 2},
+        },
         # Capture Gear (use on Limping <= 28% HP wild creatures!)
         {
             "ingredientPattern": " S ,RCR, S ",
@@ -578,7 +629,7 @@ def main():
         {
             "ingredientPattern": " F ,HGH, F ",
             "ingredients": {
-                "F": {"type": "item", "code": "game:flower-*", "quantity": 1},
+                "F": {"type": "block", "code": "game:flower-*-free", "quantity": 1},
                 "H": {"type": "item", "code": "game:honeycomb", "quantity": 1},
                 "G": {"type": "item", "code": "fangforge:bear-tallowgland", "quantity": 1},
             },

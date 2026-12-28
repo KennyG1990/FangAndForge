@@ -99,7 +99,7 @@ stateDiagram-v2
 
 ## 5. Elemental & Affinity Weaknesses
 
-Weapon innate affinities, socketed Jewels (`fangforge:jewel-*` & `aetherkin:jewel-*`), and Conduit spells apply elemental multipliers (`0.50×` Resistant · `1.00×` Neutral · `1.35×` Weak · `1.60×` Critical) plus brief survival-grounded procs:
+Weapon innate affinities, socketed Jewels (`fangforge:jewel-*` & `aetherkin:jewel-*`), and explosive ordnance (`fangforge:bomb-*`) apply elemental/physical matchups (`0.50×` Resistant · `1.00×` Neutral · `1.35×` Weak · `1.60×` Critical) plus brief survival-grounded procs:
 
 | Target Family | Pyroclastic / Fire | Tidal / Frost | Temporal / Rift | Zephyr / Storm | Blunt / Armor-Pierce | Signature Tactical Tip |
 |---|---|---|---|---|---|---|

@@ -2,7 +2,7 @@
 
 # FANG & FORGE
 
-### Standalone Monster Hunter-style creature carving, Crown-size trophies, upgradeable weapons, armor sets with set bonuses, resonant building materials, and a zero-dependency hunting-craft plug-in engine for Vintage Story `1.22+`.
+### Standalone Monster Hunter World-style creature carving, targeted combat part breaks, Crown-size trophies, upgradeable physical weapons, explosive hunter ordnance, armor sets with set bonuses, and a zero-dependency hunting-craft plug-in engine for Vintage Story `1.22.8+`.
 
 <img src="docs/media/fangforge-emblem.png" alt="Fang & Forge Emblem" width="260" />
 
@@ -14,29 +14,33 @@
 
 **Fang & Forge** (`fangforge`) works **100% standalone** on vanilla Vintage Story wildlife and temporal horrors — and automatically discovers and integrates expansion packs from creature mods like **[Aetherkin](https://github.com/KennyG1990/Aetherkin)** (`assets/*/config/fangforge/packs/*.json`) with **zero compile-time DLL dependencies** in either direction.
 
-## Phase 1 Live Features (`v0.1.0`)
+> **Grounded Hunter Philosophy (Zero Player Magic):** Players never cast spells or wield wands/staves — combat is strictly Monster Hunter World-style **physical weapons** (blades, falxes, spears, glaives) and **explosive/mechanical hunter ordnance** (*Blast Barrels*, *Concussive Flash-Charges*, *Capture Snares*, *Sedative Bait*), while monsters themselves retain natural elemental attacks.
 
-- **Monster Hunter Combat & Capture Engine (`src/FangForgeCombat.cs`):** Live 6-zone targeted hit-zones (`head`, `wings`, `tail`, `carapace`, `limbs`, `core`), Slash/Blunt/Pierce matchups, mid-fight **Tail Sever** & **Head Break** drops, **Wing Shred** aerial grounding (`fangforgeGroundedUntil`), **Limb Topples**, **4 Monster Tempo States** (`Calm → Enraged → Exhausted → Limping`), **Kill-Quality modifiers**, and **Capture vs. Slay** using craftable *Hunter's Capture Snares* & *Sedative Hunt Bait*.
+## Live Features (`v0.2.0`)
+
+- **Monster Hunter Combat, Hit-Zones & Capture Engine (`src/FangForgeCombat.cs`):** Live 6-zone targeted hit-zones (`head`, `wings`, `tail`, `carapace`, `limbs`, `core`) normalized against real `SelectionBox` bounds (working cleanly even on capped-hitbox colossal Elder Dragons!), Slash/Blunt/Pierce matchups, **Slash-only Tail Severs** & **Head Breaks** dropping materials mid-fight, **Wing Shred** aerial grounding (`Calendar.TotalHours` safe across reloads!), **Limb Topples**, **4 Monster Tempo States** (`Calm → Enraged → Exhausted → Limping`), **Kill-Quality modifiers**, and **Capture vs. Slay** using craftable *Hunter's Capture Snares* & *Sedative Hunt Bait* (with grounded refusal on mechanical constructs).
+- **Monster Hunter Explosive & Mechanical Ordnance (`src/FangForgeOrdnance.cs`):**
+  - **Hunter's Blast Barrel (`fangforge:bomb-barrel`):** Black-powder hunter bomb dealing heavy Crushing blast damage and bonus carapace-cracking part-break force without grieving blocks or harming bonded companions.
+  - **Concussive Flash-Charge (`fangforge:bomb-concussive`):** Acoustic shock-charge that forces flying monsters to the ground for `8.5s` and staggers wild beasts across a `7`-block radius.
 - **3-Layer Universal Creature Mod Compatibility (`src/FangForgePacks.cs` + `src/FangForgeAutoMatcher.cs`):**
-  1. **Native Mod Packs** (`assets/<modid>/config/fangforge/packs/*.json`) — e.g., **[Aetherkin](https://github.com/KennyG1990/Aetherkin)** (`17` profiles, `71` materials, Sovereign Stormguard & weapons).
-  2. **Server / Modpack Compat Packs** (`ModConfig/fangforge/packs/*.json`) — hook up ANY existing 3rd-party creature mod in 1 JSON file without touching their mod!
-  3. **Zero-Config Universal Archetype Auto-Matcher** — automatically classifies unknown modded creatures (`MaxHealth ≥ 12`) into *Apex Predator*, *Great Beast*, *Sky Stalker*, *Armored Titan*, or *Temporal Horror* so EVERY creature mod gets live Part Breaks, Crown sizes, Capture loops, and Fang & Forge materials out of the box!
-- **Dynamic Crown-Size Carving (`src/FangForgeHarvest.cs`):** Implements Vintage Story `1.22`'s native `IHarvestableDrops` (zero Harmony) to inject Monster Hunter-style multi-part carves directly into native knife-carving inventories (and death drops for Locusts/Bells). Rolls individual genetic size variance (`Mini Gold Crown`, `Prime`, `Silver Crown`, `Gold Crown`, `Ancient Gold Crown`), rewards **Part Breaks** and high-tier Iron/Steel knives, and stamps persistent `fangforgeRecord*` hunt records onto trophy drops.
-- **31 Vanilla Creature Materials (`assets/fangforge/itemtypes/materials/`):**
-  - **Bears (`bear-*`):** Thick Hide, Heavy Sinew, Ridge-Claw, Great Fang, Winter Tallow-Gland, Hearth Marrow, Apex Skull-Plate, Gold-Crown Pelt.
-  - **Wolves & Hyenas (`canid-*`):** Packhunter Pelt, Sinew, Dewclaw, Alpha Fang, Howling Throat-Sac, Rib-Plate, Silver-Crown Mantle.
-  - **Great Ungulates (`ungulate-*`):** Prime Hide, Ironclad Hoof, Marrow, Boar War-Tusk, Bristle-Plate, Bighorn Spiral Horn, Monarch Crown Antler, Monarch Heartstone.
-  - **Temporal Horrors (`horror-*`):** Rust-Forged Carapace, Twisted Sinew, Bowtorn Bone-Bolt, Bell Resonator Shard, Nightmare Ichor Gland, Locust Bronze Sawblade, Temporal Gear-Heart, Abyssal Temporal Core-Gem.
+  1. **Native Mod Packs** (`assets/<modid>/config/fangforge/packs/*.json`) — e.g., **[Aetherkin](https://github.com/KennyG1990/Aetherkin)**.
+  2. **Server / Modpack Compat Packs** (`ModConfig/fangforge/packs/*.json`) — hook up ANY existing 3rd-party creature mod in 1 JSON file without touching their mod, automatically synced to joining multiplayer clients!
+  3. **Zero-Config Universal Archetype Auto-Matcher** — automatically classifies unknown modded creatures (`MaxHealth ≥ 12` with positive creature/harvestable signals) into *Apex Predator*, *Great Beast*, *Sky Stalker*, *Armored Titan*, or *Temporal Horror*.
+- **Dynamic Crown-Size Carving (`src/FangForgeHarvest.cs`):** Implements Vintage Story `1.22`'s native `IHarvestableDrops` (zero Harmony) across both server and client sides, surviving corpse chunk/world save-reload with merged multi-pull stacks!
+- **31 Vanilla Creature Materials Across 9 Split VS `1.22.8` Adult Profiles:**
+  - **Bears (`game:bear-*-adult-*`):** Thick Hide, Heavy Sinew, Ridge-Claw, Great Fang, Winter Tallow-Gland, Hearth Marrow, Apex Skull-Plate, Gold-Crown Pelt.
+  - **Wolves & Hyenas (`wolf/hyena-*-adult-*`):** Packhunter Pelt, Sinew, Dewclaw, Alpha Fang, Howling Throat-Sac, Rib-Plate, Silver-Crown Mantle.
+  - **Moose & Deer / Bighorn Sheep / Wild Boars:** Split per-family profiles (Cervids drop Antlers, Bighorns drop Spiral Horns, Boars drop War-Tusks & Bristle-Plates; zero baby matches).
+  - **Temporal Horrors (Split Drifters/Shivers, Bowtorns, Hostile Locusts, Bells):** Accurate per-horror drops (only Bowtorns drop Bone-Bolts, only Locusts drop Sawblades, only Bells drop Resonators; friendly `locust-*-hacked` excluded!).
 - **Upgradeable Weapons, Trophy Jewels & Armor Sets (`src/FangForgeGear.cs`):**
-  - **Rank I → Rank IV Weapons** (`Ursine Fang-Falx`, `Rust-Bane Horror Falx`, `Packhunter Fang-Spear`) with live grid upgrades, socketable Trophy Jewels (`Beast-Slayer`, `Horror's Bane`, `Frostguard`), durability scaling, and `fangforge.weaponTraits` hooks.
-  - **Ursine Warplate Armor Set** (`Head / Body / Legs`) with live **2-Piece (*Grizzly Fortitude*)** & **3-Piece (*Apex Winterblood*)** set bonuses (`EntityBehaviorFangArmorSets`) and **Lv 1 → Lv 5 Armor Sphere** upgrades.
+  - **Rank I → Rank IV Weapons** (`Ursine Fang-Falx`, `Rust-Bane Horror Falx`, `Packhunter Fang-Spear`) with live `GetAttackPower` & durability scaling, thrown spear support, durability-ratio preservation on craft, max-rank/full-socket protection, and socketable Trophy Jewels (`Beast-Slayer`, `Horror's Bane`, `Frostguard`).
+  - **Ursine Warplate Armor Set** (`Head / Body / Legs`) with live **2-Piece (*Grizzly Fortitude*)** & **3-Piece (*Apex Winterblood*)** set bonuses and **Lv 1 → Lv 5 Armor Sphere** upgrades.
   - **Hunter Trophy & Building Blocks:** *Ursine Hearth Trophy*, *Monarch Antler Pedestal*, and luminous *Horror-Brass Ward Lantern*.
-- **Zero-Dependency Plug-In Pack Engine (`src/FangForgePacks.cs`):** Scans `assets/*/config/fangforge/packs/*.json` across all loaded mods — when **[Aetherkin](https://github.com/KennyG1990/Aetherkin)** is co-enabled, all **17 Aetherkin creatures** (including **71 species materials**, 6-pull **Ancient Sovereign Wyrm** carving tied to `aetherScale`, **Sovereign Stormguard** armor, and **Chrono-Edge Falx**) activate seamlessly!
 
 ## Build & Pack Extension
 
 ```powershell
-# Regenerate textures, icons, modicon.png & JSON assets
+# Regenerate textures, icons & JSON assets
 python tools/build_assets.py
 
 # Compile the mod

@@ -14,18 +14,18 @@ namespace FangAndForge
     /// <summary>
     /// Zero-Harmony Monster Hunter combat mechanics behavior (`fangforgemonstercombat`):
     ///   - 6 targeted hit-zones (head, wings, tail, carapace, limbs, core) resolved cleanly in local
-    ///     entity space normalized by live scale * baseLengthBlocks (scales from vanilla bears up to
-    ///     48-block multi-legged Elder Sovereign Wyrms!).
+    ///     entity space normalized against real SelectionBox dimensions (works on vanilla bears AND
+    ///     capped-hitbox 48-block multi-legged Elder Sovereign Wyrms!).
     ///   - Slash / Blunt / Pierce damage-type matchups &amp; cumulative per-part break thresholds:
     ///       * Head Break: breaks horns/antlers/skull (bonus carve guaranteed)
-    ///       * Tail Sever: spawns a live severed tail material drop right mid-fight!
-    ///       * Wing Shred: grounds flying creatures (`fangforgeGroundedUntil` zero-DLL bridge!)
-    ///       * Carapace Crack: exposes armored hides to Slash damage (`0.75x -> 1.20x`)
+    ///       * Tail Sever (Slash required!): spawns a live severed tail material drop right mid-fight!
+    ///       * Wing Shred: grounds flying creatures via Calendar.TotalHours (`fangforgeGroundedUntil`)
+    ///       * Carapace Crack: exposes armored hides to Slash damage (`0.78x -> 1.20x`)
     ///       * Limb Break: triggers a 4.5s Stagger / Topple window
     ///   - 4 Monster Tempo States (`Calm` -> `Enraged` -> `Exhausted` -> `Limping` Capture-Ready)
-    ///   - Kill-Quality tracking (`clean` / `fracture` / `temporal_purge`)
-    ///   - Capture / Subdue interaction (`fangforge:snare-rope`, `fangforge:bait-sedative`,
-    ///     or `aetherkin:resonanceprism-brass`) on wounded (&lt;= 25% HP) wild creatures.
+    ///   - Kill-Quality tracking (`clean` / `fracture` / `scorched` / `temporal_purge`)
+    ///   - Capture / Subdue interaction (`fangforge:snare-rope`, `fangforge:bait-sedative`) on
+    ///     wounded (&lt;= 28% HP) wild living creatures (mechanical constructs cannot be sedated/captured).
     /// </summary>
     public sealed class EntityBehaviorMonsterCombat : EntityBehavior
     {
@@ -41,9 +41,9 @@ namespace FangAndForge
 
         float recentBurstDmg;
         float burstDecayTimer;
-        double enrageUntilSec;
-        double exhaustedUntilSec;
-        double toppledUntilSec;
+        double enrageUntilHours;
+        double exhaustedUntilHours;
+        double toppledUntilHours;
         float tickAccum;
         bool captured;
 
@@ -65,10 +65,84 @@ namespace FangAndForge
                     entity.WatchedAttributes.SetString(AttrState, "calm");
                 }
                 LoadBrokenPartsFromAttr();
+                SanitizeLoadedTimers();
+
+                var hp = entity.GetBehavior<EntityBehaviorHealth>();
+                if (hp != null)
+                {
+                    hp.onDamaged += HandleHealthDamaged;
+                }
+            }
+        }
+
+        public override void OnEntityDespawn(EntityDespawnData despawn)
+        {
+            base.OnEntityDespawn(despawn);
+            if (entity.Api?.Side == EnumAppSide.Server)
+            {
+                var hp = entity.GetBehavior<EntityBehaviorHealth>();
+                if (hp != null) hp.onDamaged -= HandleHealthDamaged;
             }
         }
 
         public override string PropertyName() => "fangforgemonstercombat";
+
+        double NowHours() => entity.World?.Calendar?.TotalHours ?? 0.0;
+
+        double RealSecondsToGameHours(double realSec)
+        {
+            double speed = Math.Max(1.0, entity.World?.Calendar?.SpeedOfTime ?? 60.0);
+            return (realSec * speed) / 3600.0;
+        }
+
+        void SanitizeLoadedTimers()
+        {
+            double now = NowHours();
+            double maxPlausible = RealSecondsToGameHours(30.0);
+            double grounded = entity.WatchedAttributes.GetDouble(AttrGroundedUntil, 0.0);
+            if (grounded > now + maxPlausible || grounded <= now)
+            {
+                if (entity.WatchedAttributes.HasAttribute(AttrGroundedUntil))
+                {
+                    entity.WatchedAttributes.SetDouble(AttrGroundedUntil, 0.0);
+                    entity.WatchedAttributes.MarkPathDirty(AttrGroundedUntil);
+                }
+            }
+            double toppled = entity.WatchedAttributes.GetDouble(AttrToppledUntil, 0.0);
+            if (toppled > now + maxPlausible || toppled <= now)
+            {
+                toppledUntilHours = 0.0;
+                if (entity.WatchedAttributes.HasAttribute(AttrToppledUntil))
+                {
+                    entity.WatchedAttributes.SetDouble(AttrToppledUntil, 0.0);
+                }
+            }
+            else
+            {
+                toppledUntilHours = toppled;
+            }
+        }
+
+        public void ApplyOrdnanceStagger(double realSeconds)
+        {
+            if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
+            double until = NowHours() + RealSecondsToGameHours(realSeconds);
+            if (until > toppledUntilHours)
+            {
+                toppledUntilHours = until;
+                entity.WatchedAttributes.SetDouble(AttrToppledUntil, toppledUntilHours);
+                entity.WatchedAttributes.MarkPathDirty(AttrToppledUntil);
+            }
+        }
+
+        public void ApplyAerialGrounding(double realSeconds)
+        {
+            if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
+            double until = NowHours() + RealSecondsToGameHours(realSeconds);
+            entity.WatchedAttributes.SetDouble(AttrGroundedUntil, until);
+            entity.WatchedAttributes.MarkPathDirty(AttrGroundedUntil);
+            entity.Pos.Motion.Y = -0.20;
+        }
 
         void LoadBrokenPartsFromAttr()
         {
@@ -99,7 +173,7 @@ namespace FangAndForge
             float elapsed = tickAccum;
             tickAccum = 0f;
 
-            double nowSec = entity.World.ElapsedMilliseconds / 1000.0;
+            double nowH = NowHours();
 
             if (recentBurstDmg > 0f)
             {
@@ -112,7 +186,7 @@ namespace FangAndForge
             }
 
             // Apply brief Topple stagger damping
-            if (nowSec < toppledUntilSec)
+            if (nowH < toppledUntilHours)
             {
                 entity.Pos.Motion.X *= 0.25;
                 entity.Pos.Motion.Z *= 0.25;
@@ -128,12 +202,12 @@ namespace FangAndForge
                 nextState = "limping";
                 entity.Stats.Set("walkspeed", "fangforgestate", -0.28f, false);
             }
-            else if (nowSec < enrageUntilSec)
+            else if (nowH < enrageUntilHours)
             {
                 nextState = "enraged";
                 entity.Stats.Set("walkspeed", "fangforgestate", 0.20f, false);
             }
-            else if (nowSec < exhaustedUntilSec)
+            else if (nowH < exhaustedUntilHours)
             {
                 nextState = "exhausted";
                 entity.Stats.Set("walkspeed", "fangforgestate", -0.22f, false);
@@ -150,10 +224,9 @@ namespace FangAndForge
             }
         }
 
-        public override void OnEntityReceiveDamage(DamageSource damageSource, ref float damage)
+        float HandleHealthDamaged(float damage, DamageSource damageSource)
         {
-            base.OnEntityReceiveDamage(damageSource, ref damage);
-            if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive || damage <= 0f || profile == null) return;
+            if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive || damage <= 0f || profile == null) return damage;
 
             var attacker = damageSource?.GetCauseEntity() as EntityAgent;
             var attackerPlayer = (attacker as EntityPlayer)?.Player as IServerPlayer;
@@ -162,22 +235,24 @@ namespace FangAndForge
 
             // 1. Track Kill Quality damage mix
             var dtype = damageSource?.Type ?? EnumDamageType.SlashingAttack;
-            if (dtype is EnumDamageType.BluntAttack or EnumDamageType.Crushing) bluntOrCrushDmg += damage;
+            bool isExplosion = damageSource?.Source == EnumDamageSource.Explosion;
+            if (isExplosion) fireOrExplosiveDmg += damage;
+            else if (dtype is EnumDamageType.BluntAttack or EnumDamageType.Crushing) bluntOrCrushDmg += damage;
             else if (dtype is EnumDamageType.Fire or EnumDamageType.Heat or EnumDamageType.Frost) fireOrExplosiveDmg += damage;
             else cleanPrecisionDmg += damage;
             UpdateKillQuality();
 
-            // 2. Resolve targeted Hit-Zone cleanly in local entity space (zero Harmony!)
+            // 2. Resolve targeted Hit-Zone cleanly in local entity space (SelectionBox-normalized!)
             string zone = ResolveHitZone(damageSource, attacker);
             bool isSlash = dtype == EnumDamageType.SlashingAttack;
             bool isBlunt = dtype is EnumDamageType.BluntAttack or EnumDamageType.Crushing;
             bool isPierce = dtype == EnumDamageType.PiercingAttack;
 
-            // 3. Apply Hit-Zone & State damage multipliers
+            // 3. Apply Hit-Zone & State damage multipliers BEFORE EntityBehaviorHealth subtracts HP!
             float dmgMult = 1.0f;
             float partMult = 1.0f;
-            double nowSec = entity.World.ElapsedMilliseconds / 1000.0;
-            bool isToppled = nowSec < toppledUntilSec;
+            double nowH = NowHours();
+            bool isToppled = nowH < toppledUntilHours;
             bool isExhausted = State == "exhausted";
 
             switch (zone)
@@ -188,7 +263,7 @@ namespace FangAndForge
                     break;
                 case "tail":
                     dmgMult = isSlash ? 1.15f : 0.95f;
-                    partMult = isSlash ? 1.45f : 0.65f;
+                    partMult = isSlash ? 1.45f : 0.25f;
                     break;
                 case "wings":
                     dmgMult = (isPierce || isSlash) ? 1.18f : 0.95f;
@@ -197,7 +272,7 @@ namespace FangAndForge
                 case "carapace":
                     bool cracked = brokenParts.Contains("carapace");
                     dmgMult = cracked ? (isSlash ? 1.20f : 1.10f) : (isBlunt ? 1.20f : 0.78f);
-                    partMult = isBlunt ? 1.45f : 0.70f;
+                    partMult = isBlunt ? 1.50f : 0.70f;
                     break;
                 case "limbs":
                     dmgMult = 1.0f;
@@ -210,13 +285,14 @@ namespace FangAndForge
                     break;
             }
 
+            if (isExplosion) partMult *= 1.65f;
             if (isExhausted) partMult *= 1.35f;
             if (isToppled) dmgMult *= 1.18f;
 
-            // Apply Fang & Forge weapon rank + tag bonus damage!
-            if (attacker != null)
+            // Apply Fang & Forge weapon tag bonuses (plus Rank scaling for thrown projectiles!)
+            if (attacker != null || damageSource?.SourceEntity is EntityProjectile)
             {
-                dmgMult *= ComputeFangWeaponMultiplier(attacker);
+                dmgMult *= ComputeFangWeaponMultiplier(damageSource, attacker);
             }
 
             damage *= dmgMult;
@@ -226,11 +302,19 @@ namespace FangAndForge
             {
                 float threshold = GetBreakThreshold(zone, maxHp);
                 float next = (partDamage.TryGetValue(zone, out float prev) ? prev : 0f) + damage * partMult;
-                partDamage[zone] = next;
 
-                if (next >= threshold)
+                // Monster Hunter rule: Tail Sever strictly requires Slash damage to slice the tail off!
+                if (zone == "tail" && !isSlash)
                 {
-                    TriggerPartBreak(zone, attackerPlayer, nowSec);
+                    partDamage[zone] = Math.Min(next, threshold * 0.95f);
+                }
+                else
+                {
+                    partDamage[zone] = next;
+                    if (next >= threshold)
+                    {
+                        TriggerPartBreak(zone, attackerPlayer, nowH);
+                    }
                 }
             }
 
@@ -241,27 +325,40 @@ namespace FangAndForge
                 if (recentBurstDmg >= maxHp * 0.24f)
                 {
                     recentBurstDmg = 0f;
-                    enrageUntilSec = nowSec + 22.0;
-                    exhaustedUntilSec = enrageUntilSec + 14.0;
+                    enrageUntilHours = nowH + RealSecondsToGameHours(22.0);
+                    exhaustedUntilHours = enrageUntilHours + RealSecondsToGameHours(14.0);
                     entity.WatchedAttributes.SetString(AttrState, "enraged");
                     entity.WatchedAttributes.MarkPathDirty(AttrState);
                     SpawnCombatBurst(ColorUtil.ToRgba(235, 255, 118, 42), 20);
                     attackerPlayer?.SendMessage(0, $"[Fang & Forge] {entity.GetName()} is ENRAGED! Watch its strikes — its Core is exposed!", EnumChatType.Notification);
                 }
             }
+
+            return damage;
         }
 
-        string ResolveHitZone(DamageSource src, EntityAgent attacker)
+        public string ResolveHitZone(DamageSource src, EntityAgent attacker)
         {
-            // Project hit position (or attacker eye-ray midpoint) into entity's local Forward/Up frame
-            Vec3d hitWorld = src?.HitPosition != null
-                ? entity.Pos.XYZ.Add(src.HitPosition)
-                : (attacker != null
-                    ? attacker.Pos.XYZ.Add(attacker.LocalEyePos).Add(
-                        Math.Sin(attacker.Pos.Yaw) * 1.6,
-                        -Math.Sin(attacker.Pos.Pitch) * 1.4,
-                        Math.Cos(attacker.Pos.Yaw) * 1.6)
-                    : entity.Pos.XYZ.Add(0, 0.8, 0));
+            // Project hit position (or attacker eye-ray at exact entity distance) into entity's local Forward/Up frame
+            Vec3d hitWorld;
+            if (src?.HitPosition != null)
+            {
+                hitWorld = entity.Pos.XYZ.Add(src.HitPosition);
+            }
+            else if (attacker != null)
+            {
+                Vec3d eye = attacker.Pos.XYZ.Add(attacker.LocalEyePos);
+                double dist = GameMath.Clamp(eye.DistanceTo(entity.Pos.XYZ), 0.7, 8.5);
+                hitWorld = eye.Add(
+                    Math.Sin(attacker.Pos.Yaw) * Math.Cos(attacker.Pos.Pitch) * dist,
+                    -Math.Sin(attacker.Pos.Pitch) * dist,
+                    Math.Cos(attacker.Pos.Yaw) * Math.Cos(attacker.Pos.Pitch) * dist
+                );
+            }
+            else
+            {
+                hitWorld = entity.Pos.XYZ.Add(0, (entity.SelectionBox?.Y2 ?? 1.2f) * 0.5, 0);
+            }
 
             double dx = hitWorld.X - entity.Pos.X;
             double dy = hitWorld.Y - entity.Pos.Y;
@@ -276,17 +373,22 @@ namespace FangAndForge
             double localFwd = dx * fx + dz * fz;
             double localSide = Math.Abs(dx * rx + dz * rz);
 
+            // Normalize against real SelectionBox dimensions so capped 9.5-block Elder Dragons still expose head/tail/wings!
             float scale = entity.GetBehavior<EntityBehaviorCrownHarvest>()?.ResolveScale() ?? 1.0f;
             float baseLen = profile.ScaleConfig?.BaseLengthBlocks ?? 1.6f;
-            float halfLen = Math.Max(0.55f, (baseLen * scale) * 0.35f);
+            float boxSpan = entity.SelectionBox != null
+                ? Math.Max(entity.SelectionBox.XSize, entity.SelectionBox.ZSize)
+                : baseLen * scale;
+            float effectiveSpan = Math.Min(baseLen * scale, Math.Max(1.0f, boxSpan));
+            float halfLen = Math.Max(0.45f, effectiveSpan * 0.45f);
             float h = Math.Max(0.8f, entity.SelectionBox?.Y2 ?? 1.2f);
 
             bool isAir = entity.Properties?.Habitat == EnumHabitat.Air;
             bool hasWings = isAir || (profile.CombatProfile?.BreakableZones?.Contains("wings") ?? false);
 
-            if (hasWings && localSide > halfLen * 0.55 && dy > h * 0.35) return "wings";
-            if (localFwd >= halfLen * 0.42) return "head";
-            if (localFwd <= -halfLen * 0.38) return "tail";
+            if (hasWings && localSide > halfLen * 0.52 && dy > h * 0.30) return "wings";
+            if (localFwd >= halfLen * 0.38) return "head";
+            if (localFwd <= -halfLen * 0.36) return "tail";
             if (dy < h * 0.34) return "limbs";
             if (dy > h * 0.72) return "carapace";
             return "core";
@@ -299,7 +401,6 @@ namespace FangAndForge
             {
                 return cp.BreakableZones.Any(z => string.Equals(z, zone, StringComparison.OrdinalIgnoreCase));
             }
-            // Sensible defaults for any creature
             if (zone == "wings") return entity.Properties?.Habitat == EnumHabitat.Air;
             return zone is "head" or "tail" or "carapace" or "limbs";
         }
@@ -318,7 +419,7 @@ namespace FangAndForge
             return Math.Max(5.0f, maxHp * frac);
         }
 
-        void TriggerPartBreak(string zone, IServerPlayer player, double nowSec)
+        void TriggerPartBreak(string zone, IServerPlayer player, double nowH)
         {
             brokenParts.Add(zone);
             SaveBrokenParts();
@@ -337,28 +438,19 @@ namespace FangAndForge
             entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/toolbreak"), entity, null, true, 18f);
             player?.SendMessage(0, $"[Fang & Forge] {msg}", EnumChatType.Notification);
 
-            // Physical Combat Payoffs!
             if (zone == "limbs" || zone == "head")
             {
-                toppledUntilSec = nowSec + (zone == "limbs" ? 4.5 : 2.5);
-                entity.WatchedAttributes.SetDouble(AttrToppledUntil, toppledUntilSec);
+                toppledUntilHours = nowH + RealSecondsToGameHours(zone == "limbs" ? 4.5 : 2.5);
+                entity.WatchedAttributes.SetDouble(AttrToppledUntil, toppledUntilHours);
+                entity.WatchedAttributes.MarkPathDirty(AttrToppledUntil);
             }
             if (zone == "wings" && entity.Properties?.Habitat == EnumHabitat.Air)
             {
-                // Zero-DLL grounding signal read by Aetherkin's EntityBehaviorAetherFlight!
-                double groundUntil = nowSec + 7.5;
-                entity.WatchedAttributes.SetDouble(AttrGroundedUntil, groundUntil);
-                entity.WatchedAttributes.MarkPathDirty(AttrGroundedUntil);
-                entity.Pos.Motion.Y = -0.18;
+                ApplyAerialGrounding(7.5);
             }
-            if (zone == "tail")
+            if (zone is "tail" or "head" or "carapace")
             {
-                // Mid-fight Severed Tail drop right at the creature's tail!
-                SpawnMidFightBreakDrop("tail", player);
-            }
-            else if (zone == "head")
-            {
-                SpawnMidFightBreakDrop("head", player);
+                SpawnMidFightBreakDrop(zone, player);
             }
         }
 
@@ -387,17 +479,23 @@ namespace FangAndForge
             }
         }
 
-        float ComputeFangWeaponMultiplier(EntityAgent attacker)
+        float ComputeFangWeaponMultiplier(DamageSource src, EntityAgent attacker)
         {
-            var st = attacker.RightHandItemSlot?.Itemstack;
-            if (st?.Collectible?.Code == null || !st.Collectible.HasBehavior<CollectibleBehaviorFangWeapon>()) return 1.0f;
+            bool isProjectile = src?.SourceEntity is EntityProjectile;
+            var st = FangForgeSystem.ResolveAttackWeaponStack(src);
+            if (st?.Collectible?.Code == null) return 1.0f;
 
             var reg = FangForgeSystem.GetRegistry(entity.Api);
             if (reg == null) return 1.0f;
 
             float mult = 1.0f;
-            int rank = CollectibleBehaviorFangWeapon.GetRank(st);
-            if (rank > 1) mult *= 1.0f + (rank - 1) * 0.16f;
+            // Melee weapons already apply Rank damage natively via CollectibleBehaviorFangWeapon.GetAttackPower!
+            // Thrown spears/projectiles bypass GetAttackPower, so apply Rank scaling here for projectiles only.
+            if (isProjectile)
+            {
+                int rank = CollectibleBehaviorFangWeapon.GetRank(st);
+                if (rank > 1) mult *= 1.0f + (rank - 1) * 0.16f;
+            }
 
             string targetCode = entity.Code?.ToString()?.ToLowerInvariant() ?? "";
 
@@ -408,10 +506,18 @@ namespace FangAndForge
                 {
                     if (tr.Type != "bonusDamageVsTags" || tr.Tags == null || tr.Tags.Length == 0) continue;
                     bool tagMatch = false;
+                    // Silent TryCreateTagSet: never logs warnings when a pack lists entity-code substrings!
                     if (entity.Api?.EntityTagRegistry != null && entity.Properties != null)
                     {
-                        entity.Api.EntityTagRegistry.TryCreateTagSetAndLogIssues(out var mask, tr.Tags.AsSpan());
-                        tagMatch = entity.Properties.Tags.Overlaps(mask);
+                        foreach (var tg in tr.Tags)
+                        {
+                            if (entity.Api.EntityTagRegistry.TryCreateTagSet(out var singleMask, new[] { tg }.AsSpan()) == TagRegistryError.None &&
+                                entity.Properties.Tags.Overlaps(singleMask))
+                            {
+                                tagMatch = true;
+                                break;
+                            }
+                        }
                     }
                     if (!tagMatch)
                     {
@@ -442,9 +548,16 @@ namespace FangAndForge
             string q = "clean";
             if (fireOrExplosiveDmg / total >= 0.45f) q = "scorched";
             else if (bluntOrCrushDmg / total >= 0.45f) q = "fracture";
-            else if (entity.Code?.Path != null && (entity.Code.Path.Contains("drifter") || entity.Code.Path.Contains("shiver") || entity.Code.Path.Contains("bowtorn")))
+            else if (IsTagPresent("rust-creature") || IsTagPresent("mechanical"))
                 q = "temporal_purge";
             entity.WatchedAttributes.SetString(AttrKillQuality, q);
+        }
+
+        bool IsTagPresent(string tag)
+        {
+            if (entity.Api?.EntityTagRegistry == null || entity.Properties == null) return false;
+            return entity.Api.EntityTagRegistry.TryCreateTagSet(out var mask, new[] { tag }.AsSpan()) == TagRegistryError.None
+                   && entity.Properties.Tags.Overlaps(mask);
         }
 
         public override void OnInteract(EntityAgent byEntity, ItemSlot slot, Vec3d hitPosition, EnumInteractMode mode, ref EnumHandling handled)
@@ -457,6 +570,21 @@ namespace FangAndForge
             string itemCode = slot?.Itemstack?.Collectible?.Code?.ToString() ?? "";
             bool isCaptureTool = itemCode is "fangforge:snare-rope" or "fangforge:bait-sedative";
             if (!isCaptureTool) return;
+
+            bool isMechanical = IsTagPresent("mechanical") || (entity.Properties?.Attributes?["isMechanical"]?.AsBool(false) ?? false);
+            bool isRustHorror = IsTagPresent("rust-creature");
+            if (isMechanical)
+            {
+                player.SendMessage(0, $"[Fang & Forge] {entity.GetName()} is a mechanical construct and cannot be captured.", EnumChatType.Notification);
+                handled = EnumHandling.PreventDefault;
+                return;
+            }
+            if (isRustHorror && itemCode == "fangforge:bait-sedative")
+            {
+                player.SendMessage(0, $"[Fang & Forge] Sedative Hunt Bait does not affect temporal horrors — use a Hunter's Capture Snare instead.", EnumChatType.Notification);
+                handled = EnumHandling.PreventDefault;
+                return;
+            }
 
             var hp = entity.GetBehavior<EntityBehaviorHealth>();
             float hpPct = (hp != null && hp.MaxHealth > 0f) ? (hp.Health / hp.MaxHealth) : 1.0f;
@@ -492,7 +620,7 @@ namespace FangAndForge
             entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/translocate-active"), entity, null, true, 16f);
             player.SendMessage(0, $"[Fang & Forge] CAPTURED {entity.GetName()}! Received {drops.Length} pristine capture material stack(s)!", EnumChatType.Notification);
 
-            if (entity.Api is ICoreServerAPI sapi)
+            if (entity.Api is ICoreServerAPI sapi && !FangForgeSystem.IsVillagerLinkDisabled(sapi))
             {
                 var ev = new TreeAttribute();
                 ev.SetLong("entityId", entity.EntityId);

@@ -23,7 +23,8 @@ namespace FangAndForge
     /// <summary>
     /// Zero-Harmony Monster Hunter carving &amp; dynamic Crown-size loot behavior implementing VS 1.22's
     /// native IHarvestableDrops interface. Works seamlessly on BOTH vanilla VS beasts/horrors (using
-    /// fangforgeScale / animalWeight) AND modded creatures like Aetherkin (reading live aetherScale).
+    /// fangforgeScale / animalWeight) AND modded creatures like Aetherkin (reading live aetherScale),
+    /// across both server and client sides and across corpse save/reload!
     /// </summary>
     public sealed class EntityBehaviorCrownHarvest : EntityBehavior, IHarvestableDrops
     {
@@ -37,15 +38,20 @@ namespace FangAndForge
 
         public DropProfile Profile => profile;
 
-        public EntityBehaviorCrownHarvest(Entity entity, DropProfile profile) : base(entity)
+        public EntityBehaviorCrownHarvest(Entity entity, DropProfile profile, bool allowRollNewScale = true) : base(entity)
         {
             this.profile = profile;
-            InitializeScaleIfNeeded();
+            InitializeScaleIfNeeded(allowRollNewScale);
+
+            if (entity.Api?.Side == EnumAppSide.Client)
+            {
+                entity.WatchedAttributes.RegisterModifiedListener(AttrScale, ApplyVanillaVisualScale);
+            }
         }
 
         public override string PropertyName() => "fangforgecrownharvest";
 
-        void InitializeScaleIfNeeded()
+        void InitializeScaleIfNeeded(bool allowRollNewScale)
         {
             if (profile?.ScaleConfig == null || entity?.Api == null) return;
             var sc = profile.ScaleConfig;
@@ -54,10 +60,9 @@ namespace FangAndForge
             if (entity.WatchedAttributes.HasAttribute("aetherScale")) return;
             if (!string.IsNullOrEmpty(sc.ScaleAttr) && sc.ScaleAttr != AttrScale && entity.WatchedAttributes.HasAttribute(sc.ScaleAttr)) return;
 
-            if (entity.Api.Side == EnumAppSide.Server && !entity.WatchedAttributes.HasAttribute(AttrScale))
+            if (allowRollNewScale && entity.Api.Side == EnumAppSide.Server && !entity.WatchedAttributes.HasAttribute(AttrScale))
             {
                 double u = entity.World.Rand.NextDouble();
-                // Slight bell-curve bias with exciting rare Mini & Gold Crown outliers
                 double shaped = (u + entity.World.Rand.NextDouble()) * 0.5;
                 if (u < 0.08) shaped = u * 0.4;       // ~8% Mini Crown chance
                 else if (u > 0.90) shaped = 0.85 + (u - 0.90) * 1.5; // ~10% Gold Crown chance
@@ -74,9 +79,10 @@ namespace FangAndForge
             ApplyVanillaVisualScale();
         }
 
-        void ApplyVanillaVisualScale()
+        public void ApplyVanillaVisualScale()
         {
             if (entity.WatchedAttributes.HasAttribute("aetherScale")) return; // Owned by Aetherkin
+            if (!entity.WatchedAttributes.HasAttribute(AttrScale)) return;
             float s = entity.WatchedAttributes.GetFloat(AttrScale, 1.0f);
             if (Math.Abs(s - lastAppliedScale) < 0.005f || entity.Properties?.Client == null) return;
             lastAppliedScale = s;
@@ -116,36 +122,6 @@ namespace FangAndForge
         {
             string owner = entity.WatchedAttributes.GetString("aetherOwnerUid", "");
             return !string.IsNullOrEmpty(owner);
-        }
-
-        public override void OnEntityReceiveDamage(DamageSource damageSource, ref float damage)
-        {
-            base.OnEntityReceiveDamage(damageSource, ref damage);
-            if (entity.Api.Side != EnumAppSide.Server || damage <= 0f) return;
-
-            var hp = entity.GetBehavior<EntityBehaviorHealth>();
-            float maxHp = hp?.MaxHealth ?? 20f;
-            bool heavyStrike = damage >= Math.Max(4.5f, maxHp * 0.24f);
-            bool bluntOrPierce = damageSource?.Type is EnumDamageType.BluntAttack or EnumDamageType.PiercingAttack;
-
-            if ((heavyStrike || (bluntOrPierce && damage >= maxHp * 0.16f)) &&
-                !entity.WatchedAttributes.GetBool(AttrPartBreak, false))
-            {
-                entity.WatchedAttributes.SetBool(AttrPartBreak, true);
-                string kind = damageSource?.Type switch
-                {
-                    EnumDamageType.BluntAttack => "blunt",
-                    EnumDamageType.PiercingAttack => "pierce",
-                    _ => "slash"
-                };
-                entity.WatchedAttributes.SetString(AttrPartBreakType, kind);
-                entity.WatchedAttributes.MarkPathDirty(AttrPartBreak);
-
-                if (damageSource?.GetCauseEntity() is EntityPlayer ep && ep.Player is IServerPlayer sp)
-                {
-                    sp.SendMessage(0, $"[Fang & Forge] Part Break! ({entity.GetName()} — bonus carve unlocked)", EnumChatType.Notification);
-                }
-            }
         }
 
         public override void OnEntityDeath(DamageSource damageSourceForDeath)
@@ -199,7 +175,7 @@ namespace FangAndForge
 
                 int qty = entry.QtyMin == entry.QtyMax ? entry.QtyMin : rand.Next(entry.QtyMin, entry.QtyMax + 1);
                 if (isDelicate && entry.Rarity is "common" or "uncommon") qty = Math.Max(1, (int)Math.Ceiling(qty * 1.35f));
-                AddDrop(results, codes, entry, qty, scale, crown, byPlayer);
+                AddDropMerged(results, codes, entry, qty, scale, crown, byPlayer);
             }
 
             // Reward hunters who broke parts before capturing with a bonus Bone/Marrow Armor Sphere!
@@ -207,7 +183,7 @@ namespace FangAndForge
             if (brokenCount >= 1)
             {
                 string sphereCode = brokenCount >= 2 ? "fangforge:armorsphere-marrow" : "fangforge:armorsphere-bone";
-                AddDrop(results, codes, new DropEntry { Code = sphereCode, Rarity = "uncommon", QtyMin = 1, QtyMax = 1, Chance = 1f }, 1, scale, crown, byPlayer);
+                AddDropMerged(results, codes, new DropEntry { Code = sphereCode, Rarity = "uncommon", QtyMin = 1, QtyMax = 1, Chance = 1f }, 1, scale, crown, byPlayer);
             }
             return results.ToArray();
         }
@@ -257,7 +233,6 @@ namespace FangAndForge
             if (knifeTier >= 5) rareMult *= 1.22f;
             else if (knifeTier >= 4) rareMult *= 1.12f;
 
-            // Kill-Quality bonus from EntityBehaviorMonsterCombat (clean / fracture / temporal_purge / scorched)
             string quality = entity.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrKillQuality, "clean");
             int elderTier = entity.WatchedAttributes.GetInt("aetherElderTier", 0);
             var combat = entity.GetBehavior<EntityBehaviorMonsterCombat>();
@@ -288,7 +263,7 @@ namespace FangAndForge
                         ? entry.QtyMin
                         : rand.Next(entry.QtyMin, entry.QtyMax + 1);
                     int qty = isRare ? baseQty : Math.Max(1, (int)Math.Round(baseQty * (p == 0 ? yieldMult : 0.75f)));
-                    AddDrop(results, droppedCodes, entry, qty, scale, crown, byPlayer);
+                    AddDropMerged(results, droppedCodes, entry, qty, scale, crown, byPlayer);
                 }
             }
 
@@ -299,7 +274,7 @@ namespace FangAndForge
                     if (!PassesGate(pb, crown, scale, bonded)) continue;
                     if (rand.NextDouble() > pb.Chance) continue;
                     int qty = pb.QtyMin == pb.QtyMax ? pb.QtyMin : rand.Next(pb.QtyMin, pb.QtyMax + 1);
-                    AddDrop(results, droppedCodes, pb, Math.Max(1, qty), scale, crown, byPlayer);
+                    AddDropMerged(results, droppedCodes, pb, Math.Max(1, qty), scale, crown, byPlayer);
                 }
             }
 
@@ -310,7 +285,7 @@ namespace FangAndForge
                     ? "fangforge:armorsphere-crown"
                     : "fangforge:armorsphere-marrow";
                 int qty = brokenCount >= 3 ? 2 : 1;
-                AddDrop(results, droppedCodes, new DropEntry { Code = sphere, Rarity = "rare", QtyMin = qty, QtyMax = qty, Chance = 1f }, qty, scale, crown, byPlayer);
+                AddDropMerged(results, droppedCodes, new DropEntry { Code = sphere, Rarity = "rare", QtyMin = qty, QtyMax = qty, Chance = 1f }, qty, scale, crown, byPlayer);
             }
 
             // Publish fangforge:crown-carve event
@@ -341,43 +316,61 @@ namespace FangAndForge
             return results.ToArray();
         }
 
-        void AddDrop(List<ItemStack> results, List<string> codes, DropEntry entry, int qty, float scale, CrownTier crown, IPlayer byPlayer)
+        void AddDropMerged(List<ItemStack> results, List<string> codes, DropEntry entry, int qty, float scale, CrownTier crown, IPlayer byPlayer)
         {
             var loc = new AssetLocation(entry.Code);
             CollectibleObject obj = (CollectibleObject)entity.World.GetItem(loc) ?? entity.World.GetBlock(loc);
             if (obj == null) return;
 
+            if (!codes.Contains(entry.Code)) codes.Add(entry.Code);
+
+            // Merge stackable non-trophy drops across multi-pull carves so Sovereign Wyrms drop crisp stacks!
+            if (!entry.StampTrophyRecord)
+            {
+                int remaining = qty;
+                int maxStack = Math.Max(1, obj.MaxStackSize);
+                for (int i = 0; i < results.Count && remaining > 0; i++)
+                {
+                    var existing = results[i];
+                    if (existing.Collectible != obj) continue;
+                    if (existing.Attributes.HasAttribute("fangforgeRecordSpecies")) continue;
+                    int room = maxStack - existing.StackSize;
+                    if (room <= 0) continue;
+                    int add = Math.Min(room, remaining);
+                    existing.StackSize += add;
+                    remaining -= add;
+                }
+                while (remaining > 0)
+                {
+                    int take = Math.Min(maxStack, remaining);
+                    results.Add(new ItemStack(obj, take));
+                    remaining -= take;
+                }
+                return;
+            }
+
             var stack = new ItemStack(obj, qty);
-            if (entry.StampTrophyRecord)
+            StampTrophy(stack, byPlayer);
+
+            if (entity.Api is ICoreServerAPI sapi && !FangForgeSystem.IsVillagerLinkDisabled(sapi))
             {
                 float len = (profile.ScaleConfig?.BaseLengthBlocks ?? 1.6f) * scale;
-                stack.Attributes.SetString("fangforgeRecordSpecies", entity.Code?.ToString() ?? "");
-                stack.Attributes.SetFloat("fangforgeRecordScale", scale);
-                stack.Attributes.SetFloat("fangforgeRecordLength", len);
-                stack.Attributes.SetString("fangforgeRecordCrown", CrownLabel(crown));
-                stack.Attributes.SetString("fangforgeRecordHunter", byPlayer?.PlayerName ?? "Hunter");
-                stack.Attributes.SetDouble("fangforgeRecordDay", entity.World.Calendar?.TotalDays ?? 0.0);
-
-                if (entity.Api is ICoreServerAPI sapi)
-                {
-                    var rec = new TreeAttribute();
-                    rec.SetString("species", entity.Code?.ToString() ?? "");
-                    rec.SetFloat("scale", scale);
-                    rec.SetFloat("lengthBlocks", len);
-                    rec.SetString("crownTier", CrownLabel(crown));
-                    rec.SetString("hunterName", byPlayer?.PlayerName ?? "Hunter");
-                    rec.SetString("playerUid", byPlayer?.PlayerUID ?? "");
-                    rec.SetDouble("day", entity.World.Calendar?.TotalDays ?? 0.0);
-                    rec.SetDouble("x", entity.Pos.X);
-                    rec.SetDouble("y", entity.Pos.Y);
-                    rec.SetDouble("z", entity.Pos.Z);
-                    rec.SetString("trophyCode", entry.Code);
-                    sapi.Event.PushEvent("fangforge:crown-record", rec);
-                }
+                var rec = new TreeAttribute();
+                rec.SetString("species", entity.Code?.ToString() ?? "");
+                rec.SetFloat("scale", scale);
+                rec.SetFloat("lengthBlocks", len);
+                rec.SetString("crownTier", CrownLabel(crown));
+                rec.SetString("hunterName", byPlayer?.PlayerName ?? "Hunter");
+                rec.SetString("playerUid", byPlayer?.PlayerUID ?? "");
+                rec.SetDouble("day", entity.World.Calendar?.TotalDays ?? 0.0);
+                rec.SetDouble("x", entity.Pos.X);
+                rec.SetDouble("y", entity.Pos.Y);
+                rec.SetDouble("z", entity.Pos.Z);
+                rec.SetString("trophyCode", entry.Code);
+                sapi.Event.PushEvent("fangforge:crown-record", rec);
             }
 
             results.Add(stack);
-            codes.Add(entry.Code);
         }
 
         static bool PassesGate(DropEntry entry, CrownTier crown, float scale, bool bonded)

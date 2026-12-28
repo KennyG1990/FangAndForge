@@ -7,14 +7,14 @@ using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
-using Vintagestory.API.Server;
 
 namespace FangAndForge
 {
     /// <summary>
     /// Generic Monster Hunter upgradable weapon &amp; socketed Jewel behavior (`fangforgeweapon`).
-    /// Supports Rank I-IV upgrades in grid recipes, socketable Trophy/Resonance Jewels,
-    /// dynamic durability scaling, tag bonus damage, and zero-DLL custom hit/kill trait hooks.
+    /// Supports Rank I-IV upgrades in grid recipes (preserving durability ratio &amp; refusing
+    /// wasted upgrades past Rank IV), socketable Trophy Jewels (never silently destroying full
+    /// sockets), native GetAttackPower scaling, dynamic durability scaling, and zero-DLL custom hooks.
     /// </summary>
     public sealed class CollectibleBehaviorFangWeapon : CollectibleBehavior
     {
@@ -38,6 +38,31 @@ namespace FangAndForge
         public static string[] GetSockets(ItemStack stack) =>
             (stack?.Attributes?[AttrSockets] as StringArrayAttribute)?.value ?? Array.Empty<string>();
 
+        int GetMaxSocketsForRank(ItemStack stack, int rank)
+        {
+            var line = FangForgeSystem.GetRegistry(api)?.WeaponLines.TryGetValue(collObj.Code?.ToString() ?? "", out var wl) == true ? wl : null;
+            var rdef = line?.Ranks?.FirstOrDefault(r => r.Rank == rank);
+            return rdef?.Sockets ?? Math.Min(3, rank);
+        }
+
+        public override float GetAttackPower(ItemStack itemstack, float baseAttackPower, ref EnumHandling bhHandling)
+        {
+            int rank = GetRank(itemstack);
+            var line = FangForgeSystem.GetRegistry(api)?.WeaponLines.TryGetValue(collObj.Code?.ToString() ?? "", out var wl) == true ? wl : null;
+            var rdef = line?.Ranks?.FirstOrDefault(r => r.Rank == rank);
+            if (rdef != null && rdef.Damage > 0f)
+            {
+                bhHandling = EnumHandling.PreventDefault;
+                return rdef.Damage;
+            }
+            if (rank > 1)
+            {
+                bhHandling = EnumHandling.PreventDefault;
+                return baseAttackPower * (1.0f + (rank - 1) * 0.16f);
+            }
+            return base.GetAttackPower(itemstack, baseAttackPower, ref bhHandling);
+        }
+
         public override int GetMaxDurability(ItemStack itemstack, int durability, ref EnumHandling bhHandling)
         {
             int rank = GetRank(itemstack);
@@ -56,58 +81,68 @@ namespace FangAndForge
             return base.GetMaxDurability(itemstack, durability, ref bhHandling);
         }
 
-        public override void OnCreatedByCrafting(ItemSlot[] allInputSlots, ItemSlot outputSlot, IRecipeBase byRecipe, ref EnumHandling bhHandling)
+        static void ClassifyInputs(ItemSlot[] allInputSlots, out ItemSlot weaponSlot, out ItemSlot jewelSlot, out ItemSlot upgradeSlot)
         {
-            base.OnCreatedByCrafting(allInputSlots, outputSlot, byRecipe, ref bhHandling);
-            if (outputSlot?.Itemstack == null || allInputSlots == null) return;
-
-            ItemStack inputWeapon = null;
-            ItemStack jewelInput = null;
-            bool hasUpgradeMat = false;
-
+            weaponSlot = null;
+            jewelSlot = null;
+            upgradeSlot = null;
+            if (allInputSlots == null) return;
             foreach (var slot in allInputSlots)
             {
                 var st = slot?.Itemstack;
                 if (st?.Collectible == null) continue;
                 string code = st.Collectible.Code?.ToString() ?? "";
-                if (st.Collectible.HasBehavior<CollectibleBehaviorFangWeapon>())
-                {
-                    inputWeapon = st;
-                }
-                else if (code.Contains(":jewel-", StringComparison.OrdinalIgnoreCase))
-                {
-                    jewelInput = st;
-                }
+                if (st.Collectible.HasBehavior<CollectibleBehaviorFangWeapon>()) weaponSlot = slot;
+                else if (code.Contains(":jewel-", StringComparison.OrdinalIgnoreCase)) jewelSlot = slot;
                 else if (code.Contains("armorsphere-", StringComparison.OrdinalIgnoreCase) ||
                          code.Contains("crown", StringComparison.OrdinalIgnoreCase) ||
                          code.Contains("mantle", StringComparison.OrdinalIgnoreCase) ||
                          code.Contains("gem", StringComparison.OrdinalIgnoreCase) ||
                          code.Contains("heart", StringComparison.OrdinalIgnoreCase))
                 {
-                    hasUpgradeMat = true;
+                    upgradeSlot = slot;
                 }
             }
+        }
+
+        public override void OnCreatedByCrafting(ItemSlot[] allInputSlots, ItemSlot outputSlot, IRecipeBase byRecipe, ref EnumHandling bhHandling)
+        {
+            base.OnCreatedByCrafting(allInputSlots, outputSlot, byRecipe, ref bhHandling);
+            if (outputSlot?.Itemstack == null || allInputSlots == null) return;
+
+            ClassifyInputs(allInputSlots, out var weaponSlot, out var jewelSlot, out var upgradeSlot);
+            var inputWeapon = weaponSlot?.Itemstack;
 
             if (inputWeapon != null)
             {
                 int prevRank = GetRank(inputWeapon);
                 var prevSockets = new List<string>(GetSockets(inputWeapon));
+                int oldMaxDur = Math.Max(1, inputWeapon.Collectible.GetMaxDurability(inputWeapon));
+                int oldRemDur = inputWeapon.Collectible.GetRemainingDurability(inputWeapon);
+                double durRatio = GameMath.Clamp((double)oldRemDur / oldMaxDur, 0.01, 1.0);
 
-                if (jewelInput != null)
+                if (jewelSlot?.Itemstack != null)
                 {
-                    int maxSockets = Math.Min(3, prevRank);
-                    if (prevSockets.Count < maxSockets)
+                    int maxSockets = GetMaxSocketsForRank(inputWeapon, prevRank);
+                    if (prevSockets.Count >= maxSockets)
                     {
-                        prevSockets.Add(jewelInput.Collectible.Code.ToString());
+                        // Full sockets: refuse crafting output cleanly so existing jewels are NEVER destroyed!
+                        outputSlot.Itemstack = null;
+                        bhHandling = EnumHandling.PreventSubsequent;
+                        return;
                     }
-                    else if (prevSockets.Count > 0)
-                    {
-                        prevSockets[prevSockets.Count - 1] = jewelInput.Collectible.Code.ToString();
-                    }
+                    prevSockets.Add(jewelSlot.Itemstack.Collectible.Code.ToString());
                     outputSlot.Itemstack.Attributes.SetInt(AttrRank, prevRank);
                 }
-                else if (hasUpgradeMat)
+                else if (upgradeSlot?.Itemstack != null)
                 {
+                    if (prevRank >= 4)
+                    {
+                        // Already Rank IV max: refuse crafting output cleanly so Armor Spheres are never wasted!
+                        outputSlot.Itemstack = null;
+                        bhHandling = EnumHandling.PreventSubsequent;
+                        return;
+                    }
                     outputSlot.Itemstack.Attributes.SetInt(AttrRank, Math.Min(4, prevRank + 1));
                 }
                 else
@@ -119,11 +154,37 @@ namespace FangAndForge
                 {
                     outputSlot.Itemstack.Attributes[AttrSockets] = new StringArrayAttribute(prevSockets.ToArray());
                 }
+
+                // Preserve exact durability percentage across upgrades/socketing (blocks free full-repair exploit!)
+                int newMaxDur = Math.Max(1, outputSlot.Itemstack.Collectible.GetMaxDurability(outputSlot.Itemstack));
+                int preservedDur = GameMath.Clamp((int)Math.Round(newMaxDur * durRatio), 1, newMaxDur);
+                outputSlot.Itemstack.Attributes.SetInt("durability", preservedDur);
             }
             else if (!outputSlot.Itemstack.Attributes.HasAttribute(AttrRank))
             {
                 outputSlot.Itemstack.Attributes.SetInt(AttrRank, 1);
             }
+        }
+
+        public override bool ConsumeCraftingIngredients(ItemSlot[] slots, ItemSlot matchingSlot, IRecipeBase byRecipe, ref EnumHandling bhHandling)
+        {
+            ClassifyInputs(slots, out var weaponSlot, out var jewelSlot, out var upgradeSlot);
+            var inputWeapon = weaponSlot?.Itemstack;
+            if (inputWeapon != null)
+            {
+                int prevRank = GetRank(inputWeapon);
+                if (jewelSlot?.Itemstack != null && GetSockets(inputWeapon).Length >= GetMaxSocketsForRank(inputWeapon, prevRank))
+                {
+                    bhHandling = EnumHandling.PreventDefault;
+                    return true;
+                }
+                if (upgradeSlot?.Itemstack != null && prevRank >= 4)
+                {
+                    bhHandling = EnumHandling.PreventDefault;
+                    return true;
+                }
+            }
+            return base.ConsumeCraftingIngredients(slots, matchingSlot, byRecipe, ref bhHandling);
         }
 
         public override void GetHeldItemName(StringBuilder sb, ItemStack itemStack)
@@ -163,7 +224,7 @@ namespace FangAndForge
             }
 
             var sockets = GetSockets(st);
-            dsc.AppendLine($"Resonance Sockets ({sockets.Length}/{maxSockets}): {(sockets.Length == 0 ? "Empty" : string.Join(", ", sockets.Select(FormatJewelName)))}");
+            dsc.AppendLine($"Trophy Sockets ({sockets.Length}/{maxSockets}): {(sockets.Length == 0 ? "Empty" : string.Join(", ", sockets.Select(FormatJewelName)))}");
 
             if (line?.InnateTraits != null && line.InnateTraits.Count > 0)
             {
@@ -176,7 +237,7 @@ namespace FangAndForge
                     }
                     else if (tr.Type == "customHook" && !string.IsNullOrEmpty(tr.HookId))
                     {
-                        dsc.AppendLine($"Innate Resonance: {FormatHookLabel(tr.HookId)}");
+                        dsc.AppendLine($"Innate Trait: {FormatHookLabel(tr.HookId)}");
                     }
                 }
             }
@@ -199,8 +260,8 @@ namespace FangAndForge
 
     /// <summary>
     /// Generic Monster Hunter upgradable armor behavior (`fangforgearmor`).
-    /// Supports Lv 1-5 Armor Sphere upgrades, durability scaling, set membership tooltips,
-    /// and seamless Crown/Trophy provenance.
+    /// Supports Lv 1-5 Armor Sphere upgrades (preserving durability ratio &amp; refusing wasted
+    /// upgrades past Lv 5), durability scaling, and set membership tooltips.
     /// </summary>
     public sealed class CollectibleBehaviorFangArmor : CollectibleBehavior
     {
@@ -230,30 +291,63 @@ namespace FangAndForge
             return base.GetMaxDurability(itemstack, durability, ref bhHandling);
         }
 
-        public override void OnCreatedByCrafting(ItemSlot[] allInputSlots, ItemSlot outputSlot, IRecipeBase byRecipe, ref EnumHandling bhHandling)
+        static void ClassifyArmorInputs(ItemSlot[] allInputSlots, out ItemSlot armorSlot, out ItemSlot sphereSlot)
         {
-            base.OnCreatedByCrafting(allInputSlots, outputSlot, byRecipe, ref bhHandling);
-            if (outputSlot?.Itemstack == null || allInputSlots == null) return;
-
-            ItemStack inputArmor = null;
-            bool hasSphere = false;
+            armorSlot = null;
+            sphereSlot = null;
+            if (allInputSlots == null) return;
             foreach (var slot in allInputSlots)
             {
                 var st = slot?.Itemstack;
                 if (st?.Collectible == null) continue;
                 string code = st.Collectible.Code?.ToString() ?? "";
-                if (st.Collectible.HasBehavior<CollectibleBehaviorFangArmor>()) inputArmor = st;
-                else if (code.Contains("armorsphere-", StringComparison.OrdinalIgnoreCase)) hasSphere = true;
+                if (st.Collectible.HasBehavior<CollectibleBehaviorFangArmor>()) armorSlot = slot;
+                else if (code.Contains("armorsphere-", StringComparison.OrdinalIgnoreCase)) sphereSlot = slot;
             }
+        }
 
-            if (inputArmor != null && hasSphere)
+        public override void OnCreatedByCrafting(ItemSlot[] allInputSlots, ItemSlot outputSlot, IRecipeBase byRecipe, ref EnumHandling bhHandling)
+        {
+            base.OnCreatedByCrafting(allInputSlots, outputSlot, byRecipe, ref bhHandling);
+            if (outputSlot?.Itemstack == null || allInputSlots == null) return;
+
+            ClassifyArmorInputs(allInputSlots, out var armorSlot, out var sphereSlot);
+            var inputArmor = armorSlot?.Itemstack;
+
+            if (inputArmor != null && sphereSlot?.Itemstack != null)
             {
-                outputSlot.Itemstack.Attributes.SetInt(AttrArmorLevel, Math.Min(5, GetLevel(inputArmor) + 1));
+                int prevLv = GetLevel(inputArmor);
+                if (prevLv >= 5)
+                {
+                    outputSlot.Itemstack = null;
+                    bhHandling = EnumHandling.PreventSubsequent;
+                    return;
+                }
+
+                int oldMaxDur = Math.Max(1, inputArmor.Collectible.GetMaxDurability(inputArmor));
+                int oldRemDur = inputArmor.Collectible.GetRemainingDurability(inputArmor);
+                double durRatio = GameMath.Clamp((double)oldRemDur / oldMaxDur, 0.01, 1.0);
+
+                outputSlot.Itemstack.Attributes.SetInt(AttrArmorLevel, Math.Min(5, prevLv + 1));
+                int newMaxDur = Math.Max(1, outputSlot.Itemstack.Collectible.GetMaxDurability(outputSlot.Itemstack));
+                int preservedDur = GameMath.Clamp((int)Math.Round(newMaxDur * durRatio), 1, newMaxDur);
+                outputSlot.Itemstack.Attributes.SetInt("durability", preservedDur);
             }
             else if (!outputSlot.Itemstack.Attributes.HasAttribute(AttrArmorLevel))
             {
                 outputSlot.Itemstack.Attributes.SetInt(AttrArmorLevel, 1);
             }
+        }
+
+        public override bool ConsumeCraftingIngredients(ItemSlot[] slots, ItemSlot matchingSlot, IRecipeBase byRecipe, ref EnumHandling bhHandling)
+        {
+            ClassifyArmorInputs(slots, out var armorSlot, out var sphereSlot);
+            if (armorSlot?.Itemstack != null && sphereSlot?.Itemstack != null && GetLevel(armorSlot.Itemstack) >= 5)
+            {
+                bhHandling = EnumHandling.PreventDefault;
+                return true;
+            }
+            return base.ConsumeCraftingIngredients(slots, matchingSlot, byRecipe, ref bhHandling);
         }
 
         public override void GetHeldItemName(StringBuilder sb, ItemStack itemStack)
@@ -310,14 +404,20 @@ namespace FangAndForge
     }
 
     /// <summary>
-    /// Evaluates active 2-piece &amp; 3-piece Monster Hunter armor set bonuses on players every 1.0s
-    /// (both vanilla Fang &amp; Forge sets AND external mod sets registered via packs / ObjectCache).
+    /// Evaluates active 2-piece &amp; 3-piece Monster Hunter armor set bonuses on players.
+    /// Uses distinct stat keys (`fangforgeset2` &amp; `fangforgeset3`) so 2pc and 3pc stack cleanly,
+    /// and caches the worn armor signature so entity stats (like `maxhealthExtraPoints`) are ONLY
+    /// updated when worn armor actually changes — zero per-second health thrashing!
     /// </summary>
     public sealed class EntityBehaviorFangArmorSets : EntityBehavior
     {
-        const string StatKey = "fangforgeset";
+        const string StatKey2pc = "fangforgeset2";
+        const string StatKey3pc = "fangforgeset3";
+
         float tickAccum;
-        readonly HashSet<string> appliedStats = new(StringComparer.OrdinalIgnoreCase);
+        string lastEquipmentSig = "";
+        readonly HashSet<string> appliedStats2 = new(StringComparer.OrdinalIgnoreCase);
+        readonly HashSet<string> appliedStats3 = new(StringComparer.OrdinalIgnoreCase);
 
         public EntityBehaviorFangArmorSets(Entity entity) : base(entity) { }
 
@@ -340,70 +440,91 @@ namespace FangAndForge
 
             var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var levelSums = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var sigBuilder = new StringBuilder();
 
             foreach (var slot in charInv)
             {
                 var st = slot?.Itemstack;
                 if (st?.Collectible?.Code == null) continue;
-                var set = reg.FindArmorSetForPiece(st.Collectible.Code.ToString(), out _);
+                string code = st.Collectible.Code.ToString();
+                var set = reg.FindArmorSetForPiece(code, out _);
                 if (set == null) continue;
+                int lv = CollectibleBehaviorFangArmor.GetLevel(st);
                 counts[set.SetId] = counts.TryGetValue(set.SetId, out int c) ? c + 1 : 1;
-                levelSums[set.SetId] = levelSums.TryGetValue(set.SetId, out int l) ? l + CollectibleBehaviorFangArmor.GetLevel(st) : CollectibleBehaviorFangArmor.GetLevel(st);
+                levelSums[set.SetId] = levelSums.TryGetValue(set.SetId, out int l) ? l + lv : lv;
+                sigBuilder.Append(set.SetId).Append(':').Append(lv).Append(';');
             }
 
-            // Clear stale stat keys cleanly
-            foreach (var stat in appliedStats) entity.Stats.Remove(stat, StatKey);
-            appliedStats.Clear();
+            string curSig = sigBuilder.ToString();
+            bool statsChanged = curSig != lastEquipmentSig;
 
-            var hooks = entity.Api.ObjectCache.TryGetValue("fangforge.armorBonuses", out var hObj)
+            if (statsChanged)
+            {
+                lastEquipmentSig = curSig;
+                foreach (var stat in appliedStats2) entity.Stats.Remove(stat, StatKey2pc);
+                foreach (var stat in appliedStats3) entity.Stats.Remove(stat, StatKey3pc);
+                appliedStats2.Clear();
+                appliedStats3.Clear();
+
+                foreach (var kv in counts)
+                {
+                    int pieces = kv.Value;
+                    if (pieces < 2 || !reg.ArmorSets.TryGetValue(kv.Key, out var set)) continue;
+                    float avgLevel = levelSums[kv.Key] / (float)pieces;
+                    float levelBoost = 1.0f + (avgLevel - 1.0f) * 0.12f;
+
+                    ApplyStats(set.Bonus2pc, StatKey2pc, appliedStats2, levelBoost);
+                    if (pieces >= 3)
+                    {
+                        ApplyStats(set.Bonus3pc, StatKey3pc, appliedStats3, levelBoost);
+                    }
+                }
+            }
+
+            // Always run periodic custom hooks (e.g., blizzard warmth / temporal calm)
+            var hooks = entity.Api.ObjectCache.TryGetValue(FangForgeSystem.ArmorBonusesCacheKey, out var hObj)
                 ? hObj as Dictionary<string, Action<ITreeAttribute>>
                 : null;
+            if (hooks == null || hooks.Count == 0) return;
 
             foreach (var kv in counts)
             {
                 int pieces = kv.Value;
                 if (pieces < 2 || !reg.ArmorSets.TryGetValue(kv.Key, out var set)) continue;
-
                 float avgLevel = levelSums[kv.Key] / (float)pieces;
-                float levelBoost = 1.0f + (avgLevel - 1.0f) * 0.12f;
-
-                ApplyBonus(set.Bonus2pc, set.SetId, pieces, avgLevel, levelBoost, ep, hooks);
-                if (pieces >= 3)
-                {
-                    ApplyBonus(set.Bonus3pc, set.SetId, pieces, avgLevel, levelBoost, ep, hooks);
-                }
+                InvokeCustomHook(set.Bonus2pc, set.SetId, pieces, avgLevel, ep, hooks);
+                if (pieces >= 3) InvokeCustomHook(set.Bonus3pc, set.SetId, pieces, avgLevel, ep, hooks);
             }
         }
 
-        void ApplyBonus(
+        void ApplyStats(ArmorBonusDef bonus, string statKey, HashSet<string> tracker, float levelBoost)
+        {
+            if (bonus?.Stats == null) return;
+            foreach (var st in bonus.Stats)
+            {
+                entity.Stats.Set(st.Key, statKey, st.Value * levelBoost, false);
+                tracker.Add(st.Key);
+            }
+        }
+
+        static void InvokeCustomHook(
             ArmorBonusDef bonus,
             string setId,
             int pieces,
             float avgLevel,
-            float levelBoost,
             EntityPlayer ep,
             Dictionary<string, Action<ITreeAttribute>> hooks)
         {
-            if (bonus == null) return;
-            if (bonus.Stats != null)
-            {
-                foreach (var st in bonus.Stats)
-                {
-                    entity.Stats.Set(st.Key, StatKey, st.Value * levelBoost, false);
-                    appliedStats.Add(st.Key);
-                }
-            }
+            if (bonus == null || string.IsNullOrEmpty(bonus.CustomHook)) return;
+            if (!hooks.TryGetValue(bonus.CustomHook, out var cb)) return;
 
-            if (hooks != null && !string.IsNullOrEmpty(bonus.CustomHook) && hooks.TryGetValue(bonus.CustomHook, out var cb))
-            {
-                var ctx = new TreeAttribute();
-                ctx.SetString("playerUid", ep.PlayerUID);
-                ctx.SetString("setId", setId);
-                ctx.SetInt("pieces", pieces);
-                ctx.SetFloat("avgLevel", avgLevel);
-                ctx.SetString("event", "tick");
-                try { cb(ctx); } catch { /* isolate external hook exceptions */ }
-            }
+            var ctx = new TreeAttribute();
+            ctx.SetString("playerUid", ep.PlayerUID);
+            ctx.SetString("setId", setId);
+            ctx.SetInt("pieces", pieces);
+            ctx.SetFloat("avgLevel", avgLevel);
+            ctx.SetString("event", "tick");
+            try { cb(ctx); } catch { /* isolate external hook exceptions */ }
         }
     }
 }

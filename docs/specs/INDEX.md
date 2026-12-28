@@ -17,12 +17,12 @@ status: Design Ready (VS 1.22+)
 | Document | Scope | Key Counts |
 |---|---|---|
 | [INDEX.md](INDEX.md) *(this file)* | Core architecture, Pack Loader, Crown-Size & Part-Break engines, Upgrade/Set-Bonus runtimes, Kin & Craft hooks, milestones | 6 core systems · 5 milestones (`P01`–`P05`) |
-| [PLUGIN_API.md](PLUGIN_API.md) | Exact JSON Pack schema (`assets/*/config/fangforge/packs/*.json`), `WatchedAttributes`, `ObjectCache` delegate registries & EventBus contract | 6 pack sections · 4 `ObjectCache` buses · 3 events |
+| [PLUGIN_API.md](PLUGIN_API.md) | Exact JSON Pack schema (`assets/*/config/fangforge/packs/*.json`), `WatchedAttributes`, `ObjectCache` delegate registries & EventBus contract | 5 pack sections · 3 `ObjectCache` buses · 3 events |
 | [COMBAT_MECHANICS.md](COMBAT_MECHANICS.md) | Targeted hit-zones (`head`/`wings`/`tail`/`carapace`/`limbs`/`core`), Slash/Blunt/Pierce matchups, Stagger/Topple/Aerial Grounding, Calm/Enraged/Exhausted/Limping states, weaknesses & Capture vs. Slay (decoupled from *Edge & Sinew*) | 6 hit-zones · 4 monster states · 5 affinities |
 | [COMBAT_REWARDS_AND_MATERIALS.md](COMBAT_REWARDS_AND_MATERIALS.md) | Combat Action → Material Rewards: break-specific guaranteed drops, mid-fight Tail Severs, Elder multi-break caches, Clean-Carve vs. Heavy Fracture, Capture vs. Slay split, Hunt Grades & Guild Crates | Vanilla + Aetherkin break tables · `C`–`S+` Grades |
 | [VANILLA_DROPS.md](VANILLA_DROPS.md) | Complete vanilla VS `1.22` creature drop rosters (Bears, Wolves & Hyenas, Great Ungulates, Temporal Horrors) | 4 creature groups · **31** distinct materials |
 | [VANILLA_GEAR_AND_UPGRADES.md](VANILLA_GEAR_AND_UPGRADES.md) | Standalone vanilla-creature armor sets (Lv 1–5), branching Rank I–IV weapon lines, and slottable Trophy Jewels | 5 armor sets (15 pcs) · 11 weapons · 10 jewels |
-| [VANILLA_BUILDING_AND_TROPHIES.md](VANILLA_BUILDING_AND_TROPHIES.md) | Universal Crown Trophy Plaques, Antler Chandeliers/Arches, Bearskin Hearth Rugs, Horror-Brass Ward Lanterns & Conduit Hooks | 4 building suites · universal plaques · 3 totems |
+| [VANILLA_BUILDING_AND_TROPHIES.md](VANILLA_BUILDING_AND_TROPHIES.md) | Universal Crown Trophy Plaques, Antler Chandeliers/Arches, Bearskin Hearth Rugs, Horror-Brass Ward Lanterns & Explosive Hunter Ordnance | 4 building suites · universal plaques · 2 ordnance charges |
 
 ---
 
@@ -34,12 +34,11 @@ flowchart TD
     Packs --> Drops["Crown Harvest Engine\nEntityBehaviorCrownHarvest\n(IHarvestableDrops · Zero Harmony)"]
     Packs --> Weapons["Weapon & Socket Engine\nCollectibleBehaviorUpgradableWeapon\n+ BlockEntityUpgradeAnvil"]
     Packs --> Armor["Armor & Set-Bonus Engine\nItemUpgradableArmor (Lv 1-5)\n+ EntityBehaviorArmorSetBonus"]
-    Packs --> Trophies["Trophy Hall & Conduit Engine\nBlockEntityTrophyPlaque\n+ fangforgeCharge Bus"]
+    Packs --> Trophies["Trophy Hall & Ordnance Engine\nBlockEntityTrophyPlaque\n+ ItemHunterBomb (Blast/Flash)"]
 
     Drops -->|"fangforge:crown-carve\nfangforge:crown-record"| Bus["Zero-DLL Runtime Bus\napi.ObjectCache + api.Event"]
     Weapons <-->|"fangforge.weaponTraits"| Bus
     Armor <-->|"fangforge.armorBonuses"| Bus
-    Trophies <-->|"fangforge.infusionSpells"| Bus
     Bus -.->|"Optional Zero-DLL Link"| Society["Kin & Craft Villagers\n(trophyhunter / blacksmith / armorer)"]
 ```
 
@@ -110,4 +109,4 @@ When **Kin & Craft (`villagersample`)** is installed alongside **Fang & Forge**,
 | **P02 — Vanilla Vertical Slice** | Live vanilla Bear/Wolf/Ungulate/Horror drops, live knife carving, first branching weapons (*Ursine Rend-Falx*, *Wolf-Fang Spear*), first armor set (*Ursine Warplate* Lv 1–5 + 2pc/3pc), first *Trophy Plaque* | Verified live standalone AND co-enabled with Aetherkin in VS `1.22.7`. |
 | **P03 — Full Gear & Socket Jewels** | All 5 vanilla armor sets, all 11 vanilla weapon lines (Ranks I–IV), all 10 Trophy Jewels, `BlockEntityUpgradeAnvil`, plus full Aetherkin Pack hookup | Upgrading Rank I → IV & Lv 1 → 5 preserves sockets/durability across both vanilla and Aetherkin gear. |
 | **P04 — Trophy Halls & Architecture** | Antler Chandeliers/Arches, Bearskin Hearth Rugs, Horror-Brass Ward Lanterns, full multi-species Crown Plaque rendering | Plaques persist & render live Crown records across save/reload for both vanilla and Aetherkin trophies. |
-| **P05 — Conduits & Kin & Craft** | Zero-mana-bar Hunter Totems, `fangforge.infusionSpells` bridge (unlocking Aetherkin Phase E Resonance Magic), and Kin & Craft `trophyhunter` village economy | Charge recharge & spell dispatch work cleanly across mods; villagers log and gossip about Gold Crown trophies. |
+| **P05 — Hunter Ordnance & Kin & Craft** | Expanded Monster Hunter-style physical traps/explosive ordnance (zero player magic) and Kin & Craft `trophyhunter` village economy | Blast barrels, flash-charges & traps work reliably across vanilla and modded creatures; villagers log and gossip about Gold Crown trophies. |

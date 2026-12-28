@@ -10,7 +10,7 @@ status: Design Ready (VS 1.22+)
 
 > *Complete Monster Hunter-style anatomical drop tables shipped directly inside **Fang & Forge (`fangforge`)** so players enjoy deep hunting, Part-Break rolls, and Crown-size trophies across all vanilla wildlife and temporal horrors even with zero other mods installed.*
 
-**Built-in Pack File:** `assets/fangforge/config/fangforge/packs/vanilla_drops.json`
+**Built-in Pack File:** `assets/fangforge/config/fangforge/packs/vanilla.json`
 **Item Asset Files:** `assets/fangforge/itemtypes/materials/{bear,canid,ungulate,horror}.json` (**31 distinct named vanilla-creature materials** + **3 Armor Spheres**).
 All probabilities below are base **Mature adult wild carve rates** before Crown (`1.0×` → `2.0×` yield / `2.6×` rare), Knife-Tier (`+12%` Iron / `+22%` Steel), and Part-Break (`+1` guaranteed break roll) multipliers. Vanilla meat, fat, bone, and raw hide drops remain intact alongside Fang & Forge carves!
 
@@ -45,15 +45,15 @@ All probabilities below are base **Mature adult wild carve rates** before Crown 
 | `fangforge:canid-packsinew` | **Pack-Runner Sinew** | Common | Carve | `1–3` (`90%`) | Agile spear wraps, *Packhunter* boot bindings, *Swift-Stride Jewel* |
 | `fangforge:canid-dewclaw` | **Razor Dewclaw** | Uncommon | Carve | `1–2` (`75%`) | *Wolf-Fang Spear* barbs, climbing/sprint boot cleats, skinning knife upgrades |
 | `fangforge:canid-alphafang` | **Alpha Pack-Fang** | Uncommon | Carve · **Part Break** | `1–2` (`70%`) | *Pack-Stalker Falx* & *Wolf-Fang Spear* tips, Trophy jaw display |
-| `fangforge:canid-howlsac` | **Howling Throat-Sac** | Rare | **Hunt-Exclusive Organ** (Carve) | `1` (`36%`) | *Wolf-Howl Hunting Horn* (Totem Conduit!), *Pack-Rally Jewel*, decoy whistles |
+| `fangforge:canid-howlsac` | **Howling Throat-Sac** | Rare | **Hunt-Exclusive Organ** (Carve) | `1` (`36%`) | *Concussive Flash-Charge* (Explosive Acoustic Ordnance), *Pack-Rally Jewel*, decoy whistles |
 | `fangforge:canid-ribplate` | **Pack-Stalker Ribcage** | Rare | Carve (`Large+`) | `1` (`30%`) | *Packhunter* chest bracing, Rank II–III Canid weapons, Bone Chandelier ribs |
 | `fangforge:canid-alphamantle` | **Alpha Sovereign Mantle** | Mantle / Gem *(Gold Crown boosted)* | Carve (`Silver+` / `Gold Crown`) | `1` (`14%` Silver / `32%` Gold) | *Packhunter* Chest centerpiece, Rank III–IV *Alpha Fang Spear*, Lv 4–5 Armor, **Alpha Trophy Plaque** |
 
 ---
 
-## 3. Great Ungulates (`game:deer-elk-*`, `game:deer-moose-*`, `game:sheep-bighorn-*`, `game:pig-wild-*`) — **8 Materials**
+## 3. Great Ungulates (`game:deer-*-adult-*`, `game:sheep-bighorn-adult-*`, `game:pig-*-adult-*`) — **8 Materials**
 
-**Covered Entities:** `game:deer-elk-*`, `game:deer-moose-*`, `game:sheep-bighorn-*`, `game:pig-wild-*` *(juveniles yield Common only; Bull Moose gets `carvePulls: 2`!)*.
+**Covered Entities:** `game:deer-*-adult-*` (including Elk & Moose), `game:sheep-bighorn-adult-*`, `game:sheep-mouflon-adult-*`, `game:pig-*-adult-*`, `game:pig-*-elder-*` *(juveniles yield none; Cervidae adults get `carvePulls: 2`!)*.
 **Genetic Scale Window:** `0.85× – 1.24×` (`Silver Crown ≥ 1.15×`, `Gold Crown ≥ 1.20×`).
 
 | Item Code | Display Name | Rarity | Acquisition / Source Species | Base Qty / Chance (Adult) | Primary Crafting Uses |
@@ -82,7 +82,7 @@ All probabilities below are base **Mature adult wild carve rates** before Crown 
 | `fangforge:horror-resonator` | **Bell Resonator Shard** | Rare | Carve (`bell-*` `85%`, Deep/Nightmare `20%`) | `1–2` (`85%` Bell) | *Horror-Resonator Blade*, **Horror-Brass Ward Lanterns & Storm Chimes**, *Temporal Ward Jewel* |
 | `fangforge:horror-ichor` | **Nightmare Rust-Ichor** | Rare | **Hunt-Exclusive Organ** (`tainted` / `corrupt` / `nightmare`) | `1` (`38%`) | Weapon tempering oil (*Rust-Bane* anti-horror edge), *Stability Drain Resist Jewel* |
 | `fangforge:horror-sawblade` | **Locust Saw-Mandible** | Rare | Carve · **Part Break** (`locust-corrupt`, `locust-sawblade`) | `1` (`45%`; `90%` Sawblade) | *Rust-Bane* serrated falx/mace heads, mechanical saw/chisel inlays |
-| `fangforge:horror-gearheart` | **Bronze Gear-Heart** | Mantle / Gem | Carve (`nightmare` / `bell` / `sawblade`, Silver+ Crown) | `1` (`18%`; `45%` Bell) | *Rust-Bane Horror Mail* Chest core, *Horror-Ward Bell Conduit*, Rank III–IV Horror weapons |
+| `fangforge:horror-gearheart` | **Bronze Gear-Heart** | Mantle / Gem | Carve (`nightmare` / `bell` / `sawblade`, Silver+ Crown) | `1` (`18%`; `45%` Bell) | *Rust-Bane Horror Mail* Chest core, *Horror-Brass Ward Lantern*, Rank III–IV Horror weapons |
 | `fangforge:horror-coregem` | **Temporal Core-Gem** | Crown Ancient | **Hunt-Exclusive** (Gold Crown `nightmare` / `bell`) | `1` (`16%`; `35%` Gold Crown Bell) | Rank IV *Masterwork Resonator Blade*, *Crown Armor Sphere*, Lv 5 Horror Mail |
 
 ---

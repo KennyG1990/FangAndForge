@@ -13,7 +13,7 @@ namespace FangAndForge
     public sealed class FangForgePack
     {
         public string PackId { get; set; } = "unknown";
-        public int Priority { get; set; } = 100;
+        public int? Priority { get; set; }
         public string[] RequiredMods { get; set; } = Array.Empty<string>();
         public List<DropProfile> DropProfiles { get; set; } = new();
         public List<ArmorSetDef> ArmorSets { get; set; } = new();
@@ -135,6 +135,7 @@ namespace FangAndForge
 
     /// <summary>
     /// Discovers and merges all `assets/*/config/fangforge/packs/*.json` packs across every loaded mod
+    /// plus server/user `ModConfig/fangforge/packs/*.json` overrides (synced to multiplayer clients)
     /// with zero compile-time DLL coupling.
     /// </summary>
     public sealed class FangForgeRegistry
@@ -146,16 +147,16 @@ namespace FangAndForge
         public readonly Dictionary<string, JewelDef> Jewels = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, TrophyDef> Trophies = new(StringComparer.OrdinalIgnoreCase);
 
+        readonly List<FangForgePack> assetPacks = new();
+        readonly List<string> serverModConfigRawJson = new();
+
+        public IReadOnlyList<string> ServerModConfigRawJson => serverModConfigRawJson;
+
         public void LoadAll(ICoreAPI api)
         {
-            Packs.Clear();
-            DropProfiles.Clear();
-            ArmorSets.Clear();
-            WeaponLines.Clear();
-            Jewels.Clear();
-            Trophies.Clear();
+            assetPacks.Clear();
+            serverModConfigRawJson.Clear();
 
-            var loaded = new List<FangForgePack>();
             var locations = api.Assets.GetLocations("config/fangforge/packs/");
             foreach (var loc in locations)
             {
@@ -171,7 +172,8 @@ namespace FangAndForge
                         api.Logger.Notification("[fangforge] Skipping pack {0} (missing optional mod).", pack.PackId);
                         continue;
                     }
-                    loaded.Add(pack);
+                    pack.Priority ??= 100;
+                    assetPacks.Add(pack);
                 }
                 catch (Exception ex)
                 {
@@ -179,11 +181,55 @@ namespace FangAndForge
                 }
             }
 
+            var modConfigPacks = new List<FangForgePack>();
             // Layer 2: User / Server / Modpack editable ModConfig/fangforge/packs/*.json!
-            LoadModConfigPacks(api, loaded);
+            // Server is authoritative and syncs these to multiplayer clients via INetworkChannel.
+            LoadModConfigPacks(api, modConfigPacks, captureRawJson: api.Side == EnumAppSide.Server);
+
+            RebuildMerged(api, modConfigPacks);
+        }
+
+        /// <summary>Client-side multiplayer sync hook: replaces local ModConfig layer with server-authoritative packs.</summary>
+        public void ApplySyncedModConfigPacks(ICoreAPI api, string[] rawPackJsons)
+        {
+            var synced = new List<FangForgePack>();
+            if (rawPackJsons != null)
+            {
+                foreach (string raw in rawPackJsons)
+                {
+                    if (string.IsNullOrWhiteSpace(raw)) continue;
+                    try
+                    {
+                        var pack = JsonConvert.DeserializeObject<FangForgePack>(raw);
+                        if (pack == null) continue;
+                        if (pack.RequiredMods != null && pack.RequiredMods.Any(m => !api.ModLoader.IsModEnabled(m))) continue;
+                        pack.Priority ??= 150;
+                        synced.Add(pack);
+                    }
+                    catch (Exception ex)
+                    {
+                        api.Logger.Warning("[fangforge] Failed to parse server-synced pack: {0}", ex.Message);
+                    }
+                }
+            }
+            RebuildMerged(api, synced);
+        }
+
+        void RebuildMerged(ICoreAPI api, List<FangForgePack> extraPacks)
+        {
+            Packs.Clear();
+            DropProfiles.Clear();
+            ArmorSets.Clear();
+            WeaponLines.Clear();
+            Jewels.Clear();
+            Trophies.Clear();
+
+            var combined = new List<FangForgePack>(assetPacks.Count + extraPacks.Count);
+            combined.AddRange(assetPacks);
+            combined.AddRange(extraPacks);
 
             // Higher priority packs merge last and match first for entity drop profiles
-            foreach (var pack in loaded.OrderBy(p => p.Priority))
+            foreach (var pack in combined.OrderBy(p => p.Priority ?? 100))
             {
                 Packs.Add(pack);
                 if (pack.DropProfiles != null)
@@ -236,7 +282,7 @@ namespace FangAndForge
             {
                 var t = new TreeAttribute();
                 t.SetString("packId", p.PackId);
-                t.SetInt("priority", p.Priority);
+                t.SetInt("priority", p.Priority ?? 100);
                 t.SetInt("dropProfiles", p.DropProfiles?.Count ?? 0);
                 t.SetInt("armorSets", p.ArmorSets?.Count ?? 0);
                 t.SetInt("weaponLines", p.WeaponLines?.Count ?? 0);
@@ -284,7 +330,7 @@ namespace FangAndForge
             return null;
         }
 
-        static void LoadModConfigPacks(ICoreAPI api, List<FangForgePack> loaded)
+        void LoadModConfigPacks(ICoreAPI api, List<FangForgePack> loaded, bool captureRawJson)
         {
             try
             {
@@ -302,11 +348,13 @@ namespace FangAndForge
                 {
                     try
                     {
-                        var pack = JsonConvert.DeserializeObject<FangForgePack>(File.ReadAllText(file));
+                        string raw = File.ReadAllText(file);
+                        var pack = JsonConvert.DeserializeObject<FangForgePack>(raw);
                         if (pack == null) continue;
                         if (pack.RequiredMods != null && pack.RequiredMods.Any(m => !api.ModLoader.IsModEnabled(m))) continue;
-                        if (pack.Priority == 0) pack.Priority = 150; // Server/ModConfig overrides defaults cleanly
+                        pack.Priority ??= 150; // Preserve explicit priority (even 0); default omitted overrides to 150
                         loaded.Add(pack);
+                        if (captureRawJson) serverModConfigRawJson.Add(raw);
                         api.Logger.Notification("[fangforge] Loaded ModConfig compat pack: {0} ({1})", pack.PackId, Path.GetFileName(file));
                     }
                     catch (Exception ex)

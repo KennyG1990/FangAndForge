@@ -338,6 +338,104 @@
     }
   },
   {
+    "ingredientPattern": "WS",
+    "shapeless": true,
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "fangforge:spear-*",
+        "name": "branch"
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:armorsphere-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:spear-{branch}",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WJ",
+    "shapeless": true,
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "fangforge:spear-*",
+        "name": "branch"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:spear-{branch}",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " P ,BTB, P ",
+    "ingredients": {
+      "P": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "game:blastingpowder",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "fangforge:bear-tallowgland",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:bomb-barrel",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": " R ,BHB, R ",
+    "ingredients": {
+      "R": {
+        "type": "item",
+        "code": "fangforge:horror-resonator",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "game:blastingpowder",
+        "quantity": 1
+      },
+      "H": {
+        "type": "item",
+        "code": "fangforge:canid-howlsac",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:bomb-concussive",
+      "quantity": 2
+    }
+  },
+  {
     "ingredientPattern": " S ,RCR, S ",
     "ingredients": {
       "S": {
@@ -368,8 +466,8 @@
     "ingredientPattern": " F ,HGH, F ",
     "ingredients": {
       "F": {
-        "type": "item",
-        "code": "game:flower-*",
+        "type": "block",
+        "code": "game:flower-*-free",
         "quantity": 1
       },
       "H": {

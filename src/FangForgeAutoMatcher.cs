@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Datastructures;
 using Vintagestory.GameContent;
 
 namespace FangAndForge
@@ -11,22 +12,31 @@ namespace FangAndForge
     /// When a player installs ANY third-party Vintage Story creature mod that has no bespoke
     /// `config/fangforge/packs/*.json` or `ModConfig/fangforge/packs/*.json` profile yet,
     /// Fang &amp; Forge automatically classifies sturdy wild creatures by Habitat, Tags, MaxHealth,
-    /// and EntityCode into one of 5 Universal Hunt Archetypes — granting live Hit-Zones,
-    /// Part Breaks, Crown-Size variance, Capture loops, and Fang &amp; Forge crafting materials out of the box!
+    /// and EntityCode into one of 5 cached Universal Hunt Archetypes — requiring positive
+    /// creature/harvestable signals so friendly 3rd-party NPCs are never turned into loot targets!
     /// </summary>
     public static class FangForgeAutoMatcher
     {
         static readonly string[] ExcludedKeywords =
         {
-            "player", "trader", "villager", "resident", "boat", "raft", "projectile",
-            "arrow", "spear", "thrown", "item", "mannequin", "dummy", "elevator",
-            "butterfly", "grub", "worm", "bee", "chicken", "hare", "baby", "cub", "pup", "calf", "lamb", "piglet"
+            "player", "trader", "villager", "resident", "npc", "human", "seraph", "guard", "merchant",
+            "boat", "raft", "projectile", "arrow", "spear", "thrown", "item", "mannequin", "dummy",
+            "elevator", "butterfly", "grub", "worm", "bee", "chicken", "hare", "baby", "cub", "pup",
+            "calf", "lamb", "piglet", "hacked"
+        };
+
+        static readonly Dictionary<string, DropProfile> CachedArchetypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["archetype:temporal-horror"] = BuildUniversalArchetypeProfile("archetype:temporal-horror", 2, false, 2.0f),
+            ["archetype:sky-stalker"] = BuildUniversalArchetypeProfile("archetype:sky-stalker", 2, true, 3.2f),
+            ["archetype:armored-titan"] = BuildUniversalArchetypeProfile("archetype:armored-titan", 2, false, 3.0f),
+            ["archetype:apex-predator"] = BuildUniversalArchetypeProfile("archetype:apex-predator", 1, false, 1.8f),
+            ["archetype:great-beast"] = BuildUniversalArchetypeProfile("archetype:great-beast", 1, false, 2.0f),
         };
 
         public static DropProfile TryClassifyUnknownEntity(Entity entity, FangForgeRegistry registry)
         {
             if (entity?.Code == null || entity.Properties == null) return null;
-            // Only auto-classify non-vanilla or unmapped sturdy creatures (>= 12 HP)
             string fullCode = entity.Code.ToString().ToLowerInvariant();
             if (entity.Code.Domain == "game" || entity.Code.Domain == "villagersample") return null;
 
@@ -42,9 +52,22 @@ namespace FangAndForge
             bool HasAnyTag(params string[] names)
             {
                 if (entity.Api?.EntityTagRegistry == null) return false;
-                entity.Api.EntityTagRegistry.TryCreateTagSetAndLogIssues(out var mask, names.AsSpan());
-                return entity.Properties.Tags.Overlaps(mask);
+                for (int i = 0; i < names.Length; i++)
+                {
+                    if (entity.Api.EntityTagRegistry.TryCreateTagSet(out var mask, new[] { names[i] }.AsSpan()) == TagRegistryError.None &&
+                        entity.Properties.Tags.Overlaps(mask))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
+
+            // Positive creature guard: require animal/huntable/horror tag OR native harvestable behavior
+            // so friendly 3rd-party humanoid NPCs or decorative entities are NEVER misclassified!
+            bool isConfirmedCreature = HasAnyTag("animal", "huntable", "ferocious", "predator", "rust-creature", "mechanical")
+                                       || entity.GetBehavior<EntityBehaviorHarvestable>() != null;
+            if (!isConfirmedCreature) return null;
 
             bool isHorror = HasAnyTag("rust-creature", "mechanical")
                             || fullCode.Contains("drifter") || fullCode.Contains("horror") || fullCode.Contains("golem") || fullCode.Contains("clockwork");
@@ -52,7 +75,7 @@ namespace FangAndForge
                          || HasAnyTag("habitat-air")
                          || fullCode.Contains("dragon") || fullCode.Contains("wyvern") || fullCode.Contains("griffin");
             bool isHeavy = maxHp >= 45f || entity.Properties.Weight >= 220f;
-            bool isPredator = HasAnyTag("ferocious")
+            bool isPredator = HasAnyTag("ferocious", "predator")
                               || fullCode.Contains("wolf") || fullCode.Contains("cat") || fullCode.Contains("tiger")
                               || fullCode.Contains("lion") || fullCode.Contains("bear") || fullCode.Contains("raptor") || fullCode.Contains("shark");
 
@@ -66,12 +89,11 @@ namespace FangAndForge
                             ? "archetype:apex-predator"
                             : "archetype:great-beast";
 
-            return BuildUniversalArchetypeProfile(archetypeKey, maxHp, isAir);
+            return CachedArchetypes[archetypeKey];
         }
 
-        static DropProfile BuildUniversalArchetypeProfile(string archetypeKey, float maxHp, bool isAir)
+        static DropProfile BuildUniversalArchetypeProfile(string archetypeKey, int pulls, bool isAir, float baseLength)
         {
-            int pulls = maxHp >= 90f ? 3 : maxHp >= 40f ? 2 : 1;
             var zones = isAir
                 ? new[] { "head", "wings", "tail", "carapace", "core" }
                 : new[] { "head", "tail", "carapace", "limbs", "core" };
@@ -125,7 +147,7 @@ namespace FangAndForge
                     MinSpawnScale = 0.88f,
                     MaxSpawnScale = 1.24f,
                     MaxScale = 1.32f,
-                    BaseLengthBlocks = maxHp >= 60f ? 3.2f : 1.8f,
+                    BaseLengthBlocks = baseLength,
                     SilverThreshold = 1.15f,
                     GoldThreshold = 1.21f,
                     MiniThreshold = 0.90f

@@ -1,15 +1,26 @@
 using System;
 using System.Collections.Generic;
+using ProtoBuf;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.Server;
+using Vintagestory.GameContent;
 
 namespace FangAndForge
 {
+    [ProtoContract]
+    public sealed class ModConfigPacksPacket
+    {
+        [ProtoMember(1)]
+        public string[] RawPackJsons { get; set; } = Array.Empty<string>();
+    }
+
     /// <summary>
-    /// Fang &amp; Forge ModSystem — standalone Monster Hunter carving, Crown-size drops, upgradable gear,
-    /// armor set bonuses, and zero-dependency JSON pack registry for Vintage Story 1.22+.
+    /// Fang &amp; Forge ModSystem — standalone Monster Hunter World-style combat hit-zones, carving,
+    /// Crown-size drops, upgradable physical &amp; explosive hunter gear, armor set bonuses,
+    /// and zero-dependency JSON pack registry for Vintage Story 1.22+.
     /// Runs before extension mods (ExecuteOrder = 0.2) so external bridges can register hooks cleanly.
     /// </summary>
     public sealed class FangForgeSystem : ModSystem
@@ -17,11 +28,13 @@ namespace FangAndForge
         public const string RegistryCacheKey = "fangforge.registry";
         public const string WeaponTraitsCacheKey = "fangforge.weaponTraits";
         public const string ArmorBonusesCacheKey = "fangforge.armorBonuses";
-        public const string InfusionSpellsCacheKey = "fangforge.infusionSpells";
+        public const string PacksChannelName = "fangforge:packs";
 
         readonly FangForgeRegistry registry = new();
         readonly HashSet<string> loggedAutoMatched = new(StringComparer.OrdinalIgnoreCase);
         ICoreServerAPI sapi;
+        ICoreClientAPI capi;
+        IServerNetworkChannel serverChannel;
 
         public override double ExecuteOrder() => 0.2;
 
@@ -30,22 +43,48 @@ namespace FangAndForge
                 ? obj as FangForgeRegistry
                 : null;
 
+        public static bool IsVillagerLinkDisabled(ICoreAPI api)
+        {
+            if (api?.ObjectCache == null) return false;
+            if (!api.ObjectCache.TryGetValue("villagers.off", out var obj) || obj == null) return false;
+            if (obj is bool b) return b;
+            if (obj is ICollection<string> set) return set.Contains("fangforge");
+            if (obj is string s) return s.Contains("fangforge", StringComparison.OrdinalIgnoreCase);
+            return false;
+        }
+
+        public static ItemStack ResolveAttackWeaponStack(DamageSource damageSource)
+        {
+            if (damageSource == null) return null;
+            if (damageSource.SourceEntity is EntityProjectile proj)
+            {
+                if (proj.WeaponStack?.Collectible?.HasBehavior<CollectibleBehaviorFangWeapon>() == true)
+                    return proj.WeaponStack;
+                if (proj.ProjectileStack?.Collectible?.HasBehavior<CollectibleBehaviorFangWeapon>() == true)
+                    return proj.ProjectileStack;
+            }
+            var attacker = damageSource.GetCauseEntity() as EntityAgent;
+            var hand = attacker?.RightHandItemSlot?.Itemstack;
+            return hand?.Collectible?.HasBehavior<CollectibleBehaviorFangWeapon>() == true ? hand : null;
+        }
+
         public override void Start(ICoreAPI api)
         {
             base.Start(api);
             api.ObjectCache[RegistryCacheKey] = registry;
             api.ObjectCache[WeaponTraitsCacheKey] = new Dictionary<string, Action<ITreeAttribute>>(StringComparer.OrdinalIgnoreCase);
             api.ObjectCache[ArmorBonusesCacheKey] = new Dictionary<string, Action<ITreeAttribute>>(StringComparer.OrdinalIgnoreCase);
-            api.ObjectCache[InfusionSpellsCacheKey] = new Dictionary<string, Action<ITreeAttribute>>(StringComparer.OrdinalIgnoreCase);
 
+            api.RegisterItemClass("ItemHunterBomb", typeof(ItemHunterBomb));
             api.RegisterCollectibleBehaviorClass("fangforgeweapon", typeof(CollectibleBehaviorFangWeapon));
             api.RegisterCollectibleBehaviorClass("fangforgearmor", typeof(CollectibleBehaviorFangArmor));
             api.RegisterCollectibleBehaviorClass("fangforgetrophy", typeof(CollectibleBehaviorFangTrophy));
             api.RegisterEntityBehaviorClass("fangforgearmorsets", typeof(EntityBehaviorFangArmorSets));
+            api.RegisterEntityBehaviorClass("fangforgecrownharvest", typeof(EntityBehaviorCrownHarvest));
             api.RegisterEntityBehaviorClass("fangforgemonstercombat", typeof(EntityBehaviorMonsterCombat));
 
             RegisterBuiltInHooks(api);
-            api.Logger.Notification("[fangforge] Core engine initialized on {0} (zero-DLL pack & hook buses ready).", api.Side);
+            api.Logger.Notification("[fangforge] Core engine initialized on {0} (zero-DLL pack & ordnance engine ready).", api.Side);
         }
 
         public override void AssetsFinalize(ICoreAPI api)
@@ -58,26 +97,52 @@ namespace FangAndForge
         {
             base.StartServerSide(api);
             sapi = api;
-            api.Event.OnEntitySpawn += OnEntityActive;
-            api.Event.OnEntityLoaded += OnEntityActive;
+            serverChannel = api.Network.RegisterChannel(PacksChannelName)
+                .RegisterMessageType<ModConfigPacksPacket>();
+
+            api.Event.OnEntitySpawn += e => OnEntityActive(e, isLoaded: false, isServer: true);
+            api.Event.OnEntityLoaded += e => OnEntityActive(e, isLoaded: true, isServer: true);
             api.Event.OnEntityDeath += OnEntityDeath;
             api.Event.PlayerNowPlaying += OnPlayerPlaying;
+        }
+
+        public override void StartClientSide(ICoreClientAPI api)
+        {
+            base.StartClientSide(api);
+            capi = api;
+            api.Network.RegisterChannel(PacksChannelName)
+                .RegisterMessageType<ModConfigPacksPacket>()
+                .SetMessageHandler<ModConfigPacksPacket>(OnReceiveSyncedPacks);
+
+            api.Event.OnEntitySpawn += e => OnEntityActive(e, isLoaded: false, isServer: false);
+            api.Event.OnEntityLoaded += e => OnEntityActive(e, isLoaded: true, isServer: false);
+        }
+
+        void OnReceiveSyncedPacks(ModConfigPacksPacket pkt)
+        {
+            if (capi == null || pkt == null) return;
+            registry.ApplySyncedModConfigPacks(capi, pkt.RawPackJsons);
         }
 
         void OnPlayerPlaying(IServerPlayer player)
         {
             var pe = player?.Entity;
-            if (pe == null) return;
-            if (pe.GetBehavior<EntityBehaviorFangArmorSets>() == null)
+            if (pe != null && pe.GetBehavior<EntityBehaviorFangArmorSets>() == null)
             {
                 pe.AddBehavior(new EntityBehaviorFangArmorSets(pe));
+                pe.CacheServerBehaviors();
+            }
+            if (serverChannel != null)
+            {
+                var arr = new string[registry.ServerModConfigRawJson.Count];
+                for (int i = 0; i < arr.Length; i++) arr[i] = registry.ServerModConfigRawJson[i];
+                serverChannel.SendPacket(new ModConfigPacksPacket { RawPackJsons = arr }, player);
             }
         }
 
-        void OnEntityActive(Entity entity)
+        void OnEntityActive(Entity entity, bool isLoaded, bool isServer)
         {
-            if (entity == null || !entity.Alive || entity.Code == null) return;
-            if (entity.GetBehavior<EntityBehaviorCrownHarvest>() != null) return;
+            if (entity == null || entity.Code == null) return;
 
             string code = entity.Code.ToString();
             var prof = registry.FindDropProfile(code);
@@ -85,17 +150,33 @@ namespace FangAndForge
             {
                 // Layer 3 Zero-Config Universal Archetype Auto-Matcher for unknown 3rd-party creature mods!
                 prof = FangForgeAutoMatcher.TryClassifyUnknownEntity(entity, registry);
-                if (prof != null && loggedAutoMatched.Add(code))
+                if (isServer && prof != null && loggedAutoMatched.Add(code))
                 {
                     sapi?.Logger.Notification("[fangforge] Auto-matched 3rd-party creature {0} -> {1} (override anytime via ModConfig/fangforge/packs/)", code, prof.Family);
                 }
             }
             if (prof == null) return;
 
-            entity.AddBehavior(new EntityBehaviorCrownHarvest(entity, prof));
-            if (entity.GetBehavior<EntityBehaviorMonsterCombat>() == null)
+            bool addedAny = false;
+            // Attach CrownHarvest even on dead corpses loaded from disk so players never lose carve loot on reload!
+            // Roll genetic Crown scale on any LIVE entity lacking fangforgeScale (including chunk-worldgen OnEntityLoaded!).
+            if (entity.GetBehavior<EntityBehaviorCrownHarvest>() == null)
+            {
+                bool allowRollNewScale = isServer && entity.Alive;
+                entity.AddBehavior(new EntityBehaviorCrownHarvest(entity, prof, allowRollNewScale));
+                addedAny = true;
+            }
+
+            // Attach combat mechanics only to living creatures (both server and client for live HUD tooltips!)
+            if (entity.Alive && entity.GetBehavior<EntityBehaviorMonsterCombat>() == null)
             {
                 entity.AddBehavior(new EntityBehaviorMonsterCombat(entity, prof));
+                addedAny = true;
+            }
+
+            if (isServer && addedAny)
+            {
+                entity.CacheServerBehaviors();
             }
         }
 
@@ -103,8 +184,8 @@ namespace FangAndForge
         {
             if (entity == null || damageSource == null) return;
             var attacker = damageSource.GetCauseEntity() as EntityAgent;
-            var weaponStack = attacker?.RightHandItemSlot?.Itemstack;
-            if (weaponStack?.Collectible?.Code == null || !weaponStack.Collectible.HasBehavior<CollectibleBehaviorFangWeapon>()) return;
+            var weaponStack = ResolveAttackWeaponStack(damageSource);
+            if (attacker == null || weaponStack?.Collectible?.Code == null) return;
 
             string wcode = weaponStack.Collectible.Code.ToString();
             if (!registry.WeaponLines.TryGetValue(wcode, out var line) || line.InnateTraits == null) return;
@@ -148,9 +229,12 @@ namespace FangAndForge
                 {
                     var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
                     if (pl == null) return;
-                    // Gentle winter resilience: keeps Ursine Warplate wearers sturdy in freezing blizzards
-                    double temp = pl.WatchedAttributes.GetDouble("bodyTemp", 37.0);
-                    if (temp < 36.2) pl.WatchedAttributes.SetDouble("bodyTemp", Math.Min(36.8, temp + 0.12));
+                    // Use native EntityBehaviorBodyTemperature safely (never corrupting the WatchedAttributes["bodyTemp"] tree!)
+                    var bt = pl.GetBehavior<EntityBehaviorBodyTemperature>();
+                    if (bt != null && bt.CurBodyTemperature < 36.4f)
+                    {
+                        bt.CurBodyTemperature = Math.Min(36.9f, bt.CurBodyTemperature + 0.14f);
+                    }
                 };
             }
         }
