@@ -16,8 +16,10 @@ status: Design Ready (VS 1.22+)
 
 | Document | Scope | Key Counts |
 |---|---|---|
-| [INDEX.md](INDEX.md) *(this file)* | Core architecture, Pack Loader, Crown-Size & Part-Break engines, Upgrade/Set-Bonus runtimes, Kin & Craft hooks, milestones | 5 core systems · 5 milestones (`P01`–`P05`) |
-| [PLUGIN_API.md](PLUGIN_API.md) | Exact JSON Pack schema (`assets/*/config/fangforge/packs/*.json`), `WatchedAttributes`, `ObjectCache` delegate registries & EventBus contract | 5 pack types · 4 `ObjectCache` buses · 2 events |
+| [INDEX.md](INDEX.md) *(this file)* | Core architecture, Pack Loader, Crown-Size & Part-Break engines, Upgrade/Set-Bonus runtimes, Kin & Craft hooks, milestones | 6 core systems · 5 milestones (`P01`–`P05`) |
+| [PLUGIN_API.md](PLUGIN_API.md) | Exact JSON Pack schema (`assets/*/config/fangforge/packs/*.json`), `WatchedAttributes`, `ObjectCache` delegate registries & EventBus contract | 6 pack sections · 4 `ObjectCache` buses · 3 events |
+| [COMBAT_MECHANICS.md](COMBAT_MECHANICS.md) | Targeted hit-zones (`head`/`wings`/`tail`/`carapace`/`limbs`/`core`), Slash/Blunt/Pierce matchups, Stagger/Topple/Aerial Grounding, Calm/Enraged/Exhausted/Limping states, weaknesses & Capture vs. Slay (decoupled from *Edge & Sinew*) | 6 hit-zones · 4 monster states · 5 affinities |
+| [COMBAT_REWARDS_AND_MATERIALS.md](COMBAT_REWARDS_AND_MATERIALS.md) | Combat Action → Material Rewards: break-specific guaranteed drops, mid-fight Tail Severs, Elder multi-break caches, Clean-Carve vs. Heavy Fracture, Capture vs. Slay split, Hunt Grades & Guild Crates | Vanilla + Aetherkin break tables · `C`–`S+` Grades |
 | [VANILLA_DROPS.md](VANILLA_DROPS.md) | Complete vanilla VS `1.22` creature drop rosters (Bears, Wolves & Hyenas, Great Ungulates, Temporal Horrors) | 4 creature groups · **31** distinct materials |
 | [VANILLA_GEAR_AND_UPGRADES.md](VANILLA_GEAR_AND_UPGRADES.md) | Standalone vanilla-creature armor sets (Lv 1–5), branching Rank I–IV weapon lines, and slottable Trophy Jewels | 5 armor sets (15 pcs) · 11 weapons · 10 jewels |
 | [VANILLA_BUILDING_AND_TROPHIES.md](VANILLA_BUILDING_AND_TROPHIES.md) | Universal Crown Trophy Plaques, Antler Chandeliers/Arches, Bearskin Hearth Rugs, Horror-Brass Ward Lanterns & Conduit Hooks | 4 building suites · universal plaques · 3 totems |
@@ -71,7 +73,7 @@ To bring Monster Hunter's signature **Miniature Gold Crown**, **Silver Crown**, 
 
 ## 3. Part-Break, Knife-Tier & Ethical Stewardship Rules
 
-- **Combat Part-Break (`fangforgePartBreak`):** Any melee/ranged attack dealing heavy blunt force (`Warhammer/Mace`, `≥ 25%` single-hit HP chunk), piercing crit (`Spear/Bow`), or weapon carrying a Part-Breaker Jewel sets `WatchedAttributes["fangforgePartBreak"] = true` (with a crisp bone-crack particle + audio cue on the server!). Carving a broken beast guarantees **`+1` roll on its `partBreakDrops` table** (tusks, horns, antlers, claws, skull-plates, saw-mandibles).
+- **Targeted Hit-Zones & Combat Part-Break (`EntityBehaviorMonsterCombat`):** Rather than a single boolean hit flag, Fang & Forge resolves exact struck zones (`head`, `wings`, `tail`, `carapace`, `limbs`, `core`) using zero-Harmony local-space `HitPosition` geometry — triggering Slash Tail Severs (dropping carvable severed tails mid-fight!), Blunt Armor Cracks, Limb Topples, Aerial Wing-Grounding, and Elder Multi-Break Bonus Caches (while setting `fangforgePartBreak = true` + `fangforgeBreaks[]` cleanly for simple pack compatibility). See [COMBAT_MECHANICS.md](COMBAT_MECHANICS.md) and [COMBAT_REWARDS_AND_MATERIALS.md](COMBAT_REWARDS_AND_MATERIALS.md) for full details.
 - **Carving Knife Tier:** Copper/Bronze knives carve standard tables; **Iron / Meteoric Iron** knives grant `+12%` rare roll chance; **Steel** knives grant `+22%` rare roll chance (and `+15%` bonus on hard-shelled Horrors and Crown Plates).
 - **Domesticated / Bonded Safeguard:** Entities marked with `WatchedAttributes["aetherOwnerUid"]` (non-empty) OR vanilla high-generation livestock (`generation >= 3` when configured with `suppressCrownOnDomesticated: true`) yield Common/Uncommon parts only and **never** drop Crown-Ancient trophies or Gold Crown records — keeping Crown hunting out in the wild frontier.
 

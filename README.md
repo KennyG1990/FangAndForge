@@ -6,7 +6,7 @@
 
 <img src="docs/media/fangforge-emblem.png" alt="Fang & Forge Emblem" width="260" />
 
-**[Core Architecture Spec](docs/specs/INDEX.md)** · **[Zero-DLL Plug-In API](docs/specs/PLUGIN_API.md)** · **[Vanilla Drop Tables](docs/specs/VANILLA_DROPS.md)** · **[Weapons & Armor](docs/specs/VANILLA_GEAR_AND_UPGRADES.md)** · **[Building & Trophies](docs/specs/VANILLA_BUILDING_AND_TROPHIES.md)**
+**[Core Spec](docs/specs/INDEX.md)** · **[Combat Mechanics](docs/specs/COMBAT_MECHANICS.md)** · **[Combat Rewards & Materials](docs/specs/COMBAT_REWARDS_AND_MATERIALS.md)** · **[Zero-DLL Plug-In API](docs/specs/PLUGIN_API.md)** · **[Vanilla Drops](docs/specs/VANILLA_DROPS.md)** · **[Weapons & Armor](docs/specs/VANILLA_GEAR_AND_UPGRADES.md)** · **[Building & Trophies](docs/specs/VANILLA_BUILDING_AND_TROPHIES.md)**
 
 </div>
 

@@ -76,6 +76,7 @@ A single pack JSON file may declare any combination of `dropProfiles`, `armorSet
 - `scaleConfig.scaleAttr`: WatchedAttribute to read first (`"aetherScale"` for Aetherkin; omit or set `"fangforgeScale"` to let Fang & Forge manage genetic size variance on vanilla entities).
 - `minCrown`: Optional gate (`"none" | "prime" | "silver" | "gold" | "ancient"`).
 - `stampTrophyRecord`: When `true`, stamps `fangforgeRecord*` Crown metadata onto the dropped `ItemStack` and fires `fangforge:crown-record`.
+- `combatProfile` *(optional)*: Declares targeted `hitZones` (`head`/`wings`/`tail`/`carapace`/`limbs`/`core`), Slash/Blunt/Pierce multipliers, monster states (`Calm`/`Enraged`/`Exhausted`/`Limping`), elemental `weaknesses`, `elderBreakBonuses`, and `captureDrops` — see [COMBAT_REWARDS_AND_MATERIALS.md](COMBAT_REWARDS_AND_MATERIALS.md) for the complete JSON schema. Packs omitting `combatProfile` gracefully fall back to simple `fangforgePartBreak` + `partBreakDrops`.
 
 ### B. Armor Set Bonus Profile (`armorSets`)
 
@@ -207,7 +208,8 @@ Fang & Forge initializes these dictionaries during `Start(ICoreAPI api)` (`Execu
 
 | Event Name | Direction | Payload (`ITreeAttribute`) | Consumers |
 |---|---|---|---|
-| `fangforge:crown-carve` | Outbound (Server) | `entityId`, `species`, `scale`, `crownTier`, `partBreak`, `knifeTier`, `playerUid`, `isBonded`, `droppedCodes` (`string[]`) | Aetherkin ecology telemetry, stats trackers, quest mods |
+| `fangforge:crown-carve` | Outbound (Server) | `entityId`, `species`, `scale`, `crownTier`, `partBreak`, `breaks`, `killQuality`, `huntGrade`, `knifeTier`, `playerUid`, `isBonded`, `droppedCodes` (`string[]`) | Aetherkin ecology telemetry, Guild Bounties, stats trackers |
+| `fangforge:crown-capture` | Outbound (Server) | `entityId`, `species`, `scale`, `crownTier`, `breaks`, `captureTool`, `huntGrade`, `playerUid`, `droppedCodes` (`string[]`) | Kin & Craft Hunter Guild Capture Bounties, Aetherkin stewardship telemetry |
 | `fangforge:crown-record` | Outbound (Server) | `species`, `scale`, `lengthBlocks`, `crownTier`, `hunterName`, `playerUid`, `day`, `x`, `y`, `z`, `trophyCode` | Kin & Craft village gossip/bounties, server hunt chronicles |
 
 ### C. Worked Example: Zero-DLL Bridge in Aetherkin (`AetherFangForgeBridge.cs`)
