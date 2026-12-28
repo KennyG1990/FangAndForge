@@ -235,6 +235,16 @@ namespace FangAndForge
                         int pct = (int)Math.Round((tr.Multiplier - 1f) * 100f);
                         dsc.AppendLine($"Innate Trait: +{pct}% damage vs {string.Join("/", tr.Tags)}");
                     }
+                    else if (tr.Type == "partBreakMult")
+                    {
+                        int pct = (int)Math.Round((tr.Multiplier - 1f) * 100f);
+                        dsc.AppendLine($"Innate Trait: +{pct}% Part-Break buildup");
+                    }
+                    else if (tr.Type == "sluggerBonus")
+                    {
+                        int pct = (int)Math.Round((tr.Multiplier - 1f) * 100f);
+                        dsc.AppendLine($"Innate Trait: +{pct}% Blunt KO buildup · +{tr.Value:0.0}s Topple");
+                    }
                     else if (tr.Type == "customHook" && !string.IsNullOrEmpty(tr.HookId))
                     {
                         dsc.AppendLine($"Innate Trait: {FormatHookLabel(tr.HookId)}");

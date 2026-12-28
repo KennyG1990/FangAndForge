@@ -30,7 +30,7 @@
     "base": "game:item/tool/spear/metal-iron"
   },
   "textures": {
-    "ingot": {
+    "iron": {
       "base": "fangforge:item/weapons/canid-spear"
     }
   },

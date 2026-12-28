@@ -75,6 +75,8 @@ namespace FangAndForge
             api.ObjectCache[WeaponTraitsCacheKey] = new Dictionary<string, Action<ITreeAttribute>>(StringComparer.OrdinalIgnoreCase);
             api.ObjectCache[ArmorBonusesCacheKey] = new Dictionary<string, Action<ITreeAttribute>>(StringComparer.OrdinalIgnoreCase);
 
+            api.RegisterBlockClass("BlockTrophyPlaque", typeof(BlockTrophyPlaque));
+            api.RegisterBlockEntityClass("FangForgeTrophyPlaque", typeof(BlockEntityTrophyPlaque));
             api.RegisterItemClass("ItemHunterBomb", typeof(ItemHunterBomb));
             api.RegisterItemClass("ItemHarpoonGun", typeof(ItemHarpoonGun));
             api.RegisterItemClass("ItemHarpoonBolt", typeof(ItemHarpoonBolt));
@@ -106,6 +108,7 @@ namespace FangAndForge
             api.Event.OnEntityLoaded += e => OnEntityActive(e, isLoaded: true, isServer: true);
             api.Event.OnEntityDeath += OnEntityDeath;
             api.Event.PlayerNowPlaying += OnPlayerPlaying;
+            api.Event.PlayerRespawn += OnPlayerEnsureArmorBehavior;
             FangForgeHarpoonManager.Start(api);
         }
 
@@ -134,7 +137,7 @@ namespace FangAndForge
             registry.ApplySyncedModConfigPacks(capi, pkt.RawPackJsons);
         }
 
-        void OnPlayerPlaying(IServerPlayer player)
+        static void OnPlayerEnsureArmorBehavior(IServerPlayer player)
         {
             var pe = player?.Entity;
             if (pe != null && pe.GetBehavior<EntityBehaviorFangArmorSets>() == null)
@@ -142,6 +145,11 @@ namespace FangAndForge
                 pe.AddBehavior(new EntityBehaviorFangArmorSets(pe));
                 pe.CacheServerBehaviors();
             }
+        }
+
+        void OnPlayerPlaying(IServerPlayer player)
+        {
+            OnPlayerEnsureArmorBehavior(player);
             if (serverChannel != null)
             {
                 var arr = new string[registry.ServerModConfigRawJson.Count];
@@ -153,6 +161,18 @@ namespace FangAndForge
         void OnEntityActive(Entity entity, bool isLoaded, bool isServer)
         {
             if (entity == null || entity.Code == null) return;
+
+            // Attach armor set evaluator to every server-side player entity immediately on spawn/load
+            // (so set bonuses work before PlayerNowPlaying finishes and survive respawns cleanly).
+            if (isServer && entity is EntityPlayer ep)
+            {
+                if (ep.GetBehavior<EntityBehaviorFangArmorSets>() == null)
+                {
+                    ep.AddBehavior(new EntityBehaviorFangArmorSets(ep));
+                    ep.CacheServerBehaviors();
+                }
+                return;
+            }
 
             string code = entity.Code.ToString();
             var prof = registry.FindDropProfile(code);
@@ -244,6 +264,30 @@ namespace FangAndForge
                     if (bt != null && bt.CurBodyTemperature < 36.4f)
                     {
                         bt.CurBodyTemperature = Math.Min(36.9f, bt.CurBodyTemperature + 0.14f);
+                    }
+                };
+
+                armorHooks["fangforge:stalker_sprint_3pc"] = ctx =>
+                {
+                    var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
+                    if (pl == null) return;
+                    // Pack-Stalker endurance: offset sprinting fatigue gently via native EntityBehaviorHunger
+                    var hunger = pl.GetBehavior<EntityBehaviorHunger>();
+                    if (hunger != null && pl.Controls.Sprint && hunger.Saturation < hunger.MaxSaturation * 0.92f)
+                    {
+                        hunger.Saturation = Math.Min(hunger.MaxSaturation, hunger.Saturation + 0.65f);
+                    }
+                };
+
+                armorHooks["fangforge:clockwork_stability_3pc"] = ctx =>
+                {
+                    var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
+                    if (pl == null) return;
+                    // Gearheart Anchor: passively damp temporal stability drain during rifts & storms
+                    double stab = pl.WatchedAttributes.GetDouble("temporalStability", 1.0);
+                    if (stab < 0.995)
+                    {
+                        pl.WatchedAttributes.SetDouble("temporalStability", Math.Min(1.0, stab + 0.008));
                     }
                 };
             }

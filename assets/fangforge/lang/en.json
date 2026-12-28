@@ -54,5 +54,21 @@
   "item-harpoongun-steel": "Heavy Steel Anchor-Harpoon",
   "item-harpoonbolt-iron": "Iron Barbed Harpoon Bolt",
   "item-harpoonbolt-steel": "Steel Chain-Harpoon Bolt",
-  "item-harpoonbolt-elder": "Apex Elder-Anchor Harpoon Bolt"
+  "item-harpoonbolt-elder": "Apex Elder-Anchor Harpoon Bolt",
+  "item-maul-ursine": "Ursine Bone-Crusher Maul",
+  "item-maul-monarch": "Monarch Antler Great-Hammer",
+  "item-maul-clockwork": "Gearheart Impact Maul",
+  "item-armor-head-stalker": "Canid Stalker Hood",
+  "item-armor-body-stalker": "Canid Stalker Harness",
+  "item-armor-legs-stalker": "Canid Stalker Leggings",
+  "item-armor-head-clockwork": "Rust-Warden Visored Helm",
+  "item-armor-body-clockwork": "Rust-Warden Plate Cuirass",
+  "item-armor-legs-clockwork": "Rust-Warden Plate Greaves",
+  "item-jewel-partbreaker": "Part-Breaker Trophy Jewel",
+  "item-jewel-slugger": "KO Slugger Trophy Jewel",
+  "item-jewel-wyrmslayer": "Wyrm-Slayer Grand Jewel",
+  "block-trophyplaque-*": "Hunter's Wall Trophy Plaque",
+  "block-lodgeblock-scaleshingle": "Armored Scale-Shingle Roof Block",
+  "block-lodgeblock-hearthbrick": "Tallow-Kiln Lodge Hearthbrick",
+  "block-lodgeblock-antlerlamp": "Horned Trophy Chandelier"
 }

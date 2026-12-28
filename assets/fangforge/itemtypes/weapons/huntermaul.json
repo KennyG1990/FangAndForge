@@ -1,0 +1,91 @@
+{
+  "code": "maul",
+  "tags": [
+    "weapon",
+    "weapon-melee",
+    "weapon-blunt"
+  ],
+  "damagedby": [
+    "blockbreaking",
+    "attacking"
+  ],
+  "variantgroups": [
+    {
+      "code": "branch",
+      "states": [
+        "ursine",
+        "monarch",
+        "clockwork"
+      ]
+    }
+  ],
+  "behaviors": [
+    {
+      "name": "fangforgeweapon"
+    }
+  ],
+  "shape": {
+    "base": "fangforge:item/weapons/huntermaul"
+  },
+  "texturesByType": {
+    "maul-ursine": {
+      "handle": { "base": "game:block/wood/debarked/aged" },
+      "head": { "base": "fangforge:item/weapons/maul-ursine" },
+      "metal": { "base": "game:block/metal/sheet/iron1" }
+    },
+    "maul-monarch": {
+      "handle": { "base": "game:block/wood/debarked/walnut" },
+      "head": { "base": "fangforge:item/weapons/maul-monarch" },
+      "metal": { "base": "game:block/metal/sheet/tinbronze1" }
+    },
+    "maul-clockwork": {
+      "handle": { "base": "game:block/wood/debarked/veryaged" },
+      "head": { "base": "fangforge:item/weapons/maul-clockwork" },
+      "metal": { "base": "game:block/metal/sheet/brass1" }
+    }
+  },
+  "heldTpHitAnimation": "breaktool",
+  "attackRange": 2.65,
+  "attackpowerbytype": {
+    "maul-ursine": 5.0,
+    "maul-monarch": 5.2,
+    "maul-clockwork": 5.5
+  },
+  "durabilitybytype": {
+    "maul-ursine": 500,
+    "maul-monarch": 520,
+    "maul-clockwork": 560
+  },
+  "tooltierbytype": {
+    "maul-ursine": 3,
+    "maul-monarch": 4,
+    "maul-clockwork": 4
+  },
+  "creativeinventory": {
+    "general": ["*"],
+    "items": ["*"],
+    "tools": ["*"],
+    "fangforge": ["*"]
+  },
+  "attributes": {
+    "heldItemPitchFollow": 0.9
+  },
+  "guiTransform": {
+    "translation": { "x": 2, "y": 2, "z": 0 },
+    "rotation": { "x": -48, "y": 42, "z": -132 },
+    "origin": { "x": 0.5, "y": 0.72, "z": 0.5 },
+    "scale": 1.32
+  },
+  "fpHandTransform": {
+    "translation": { "x": 0.05, "y": -0.35, "z": 0.2 },
+    "rotation": { "x": 14, "y": -18, "z": 0 },
+    "origin": { "x": 0.5, "y": 0.5, "z": 0.5 },
+    "scale": 1.55
+  },
+  "tpHandTransform": {
+    "translation": { "x": -0.78, "y": -0.45, "z": -0.58 },
+    "rotation": { "x": 86, "y": 4, "z": -8 },
+    "origin": { "x": 0.5, "y": 0.45, "z": 0.5 },
+    "scale": 0.86
+  }
+}

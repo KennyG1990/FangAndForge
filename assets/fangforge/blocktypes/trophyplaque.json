@@ -1,0 +1,38 @@
+{
+  "code": "trophyplaque",
+  "class": "BlockTrophyPlaque",
+  "entityClass": "FangForgeTrophyPlaque",
+  "behaviors": [
+    { "name": "HorizontalOrientable" }
+  ],
+  "variantgroups": [
+    { "code": "side", "loadFromProperties": "game:abstract/horizontalorientation" }
+  ],
+  "shape": {
+    "base": "fangforge:block/trophyplaque"
+  },
+  "shapeByType": {
+    "*-north": { "base": "fangforge:block/trophyplaque", "rotateY": 0 },
+    "*-east":  { "base": "fangforge:block/trophyplaque", "rotateY": 270 },
+    "*-south": { "base": "fangforge:block/trophyplaque", "rotateY": 180 },
+    "*-west":  { "base": "fangforge:block/trophyplaque", "rotateY": 90 }
+  },
+  "drawtype": "JSON",
+  "blockmaterial": "Wood",
+  "resistance": 2.0,
+  "lightAbsorption": 0,
+  "sidesolid": { "all": false },
+  "sideopaque": { "all": false },
+  "collisionbox": { "x1": 0.125, "y1": 0.125, "z1": 0.0, "x2": 0.875, "y2": 0.906, "z2": 0.3125, "rotateYByType": { "*-north": 0, "*-east": 270, "*-south": 180, "*-west": 90 } },
+  "selectionbox": { "x1": 0.125, "y1": 0.125, "z1": 0.0, "x2": 0.875, "y2": 0.906, "z2": 0.375, "rotateYByType": { "*-north": 0, "*-east": 270, "*-south": 180, "*-west": 90 } },
+  "creativeinventory": {
+    "general": ["*-north"],
+    "decorative": ["*-north"],
+    "fangforge": ["*-north"]
+  },
+  "sounds": {
+    "place": "game:block/planks",
+    "hit": "game:block/planks",
+    "break": "game:block/planks"
+  }
+}

@@ -347,6 +347,58 @@
         "stats": { "walkspeed": 0.08, "maxhealthExtraPoints": 3.0 },
         "customHook": "fangforge:ursine_warmth_3pc"
       }
+    },
+    {
+      "setId": "fangforge:stalker",
+      "displayName": "Canid Stalker Harness",
+      "pieces": {
+        "head": "fangforge:armor-head-stalker",
+        "body": "fangforge:armor-body-stalker",
+        "legs": "fangforge:armor-legs-stalker"
+      },
+      "upgradeParts": {
+        "lv2": "fangforge:canid-pelt",
+        "lv3": "fangforge:canid-dewclaw",
+        "lv4": "fangforge:canid-ribplate",
+        "lv5": "fangforge:canid-alphamantle"
+      },
+      "bonus2pc": {
+        "name": "Pack Stride",
+        "summary": "+12% Walk Speed & +15% Ranged Accuracy",
+        "stats": { "walkspeed": 0.12, "rangedWeaponsAcc": 0.15 }
+      },
+      "bonus3pc": {
+        "name": "Apex Pursuit",
+        "summary": "+18% Ranged Damage, +10% Melee Damage & Sprint Stamina Recovery",
+        "stats": { "rangedWeaponsDamage": 0.18, "meleeWeaponsDamage": 0.10 },
+        "customHook": "fangforge:stalker_sprint_3pc"
+      }
+    },
+    {
+      "setId": "fangforge:clockwork",
+      "displayName": "Rust-Warden Clockwork Plate",
+      "pieces": {
+        "head": "fangforge:armor-head-clockwork",
+        "body": "fangforge:armor-body-clockwork",
+        "legs": "fangforge:armor-legs-clockwork"
+      },
+      "upgradeParts": {
+        "lv2": "fangforge:horror-carapace",
+        "lv3": "fangforge:horror-resonator",
+        "lv4": "fangforge:horror-gearheart",
+        "lv5": "fangforge:horror-coregem"
+      },
+      "bonus2pc": {
+        "name": "Temporal Aegis",
+        "summary": "+4 Max Health & +15% Healing Effectiveness",
+        "stats": { "maxhealthExtraPoints": 4.0, "healingeffectivness": 0.15 }
+      },
+      "bonus3pc": {
+        "name": "Gearheart Anchor",
+        "summary": "+5 Max Health & Passive Temporal Stability Anchoring",
+        "stats": { "maxhealthExtraPoints": 5.0 },
+        "customHook": "fangforge:clockwork_stability_3pc"
+      }
     }
   ],
   "weaponLines": [
@@ -415,6 +467,49 @@
       "innateTraits": [
         { "type": "bonusDamageVsTags", "tags": ["animal", "predator", "rust-creature"], "multiplier": 1.24 }
       ]
+    },
+    {
+      "code": "fangforge:maul-ursine",
+      "weaponClass": "maul",
+      "ranks": [
+        { "rank": 1, "damage": 5.0, "tier": 3, "durability": 500, "sockets": 1, "majorSockets": 0 },
+        { "rank": 2, "damage": 6.0, "tier": 4, "durability": 880, "sockets": 2, "majorSockets": 0 },
+        { "rank": 3, "damage": 7.0, "tier": 5, "durability": 1340, "sockets": 2, "majorSockets": 1 },
+        { "rank": 4, "damage": 8.1, "tier": 6, "durability": 1820, "sockets": 3, "majorSockets": 2 }
+      ],
+      "innateTraits": [
+        { "type": "bonusDamageVsTags", "tags": ["animal", "predator"], "multiplier": 1.24 },
+        { "type": "sluggerBonus", "multiplier": 1.15, "value": 1.0 }
+      ]
+    },
+    {
+      "code": "fangforge:maul-monarch",
+      "weaponClass": "maul",
+      "ranks": [
+        { "rank": 1, "damage": 5.2, "tier": 4, "durability": 520, "sockets": 1, "majorSockets": 0 },
+        { "rank": 2, "damage": 6.2, "tier": 4, "durability": 920, "sockets": 2, "majorSockets": 1 },
+        { "rank": 3, "damage": 7.2, "tier": 5, "durability": 1400, "sockets": 3, "majorSockets": 1 },
+        { "rank": 4, "damage": 8.4, "tier": 6, "durability": 1900, "sockets": 3, "majorSockets": 2 }
+      ],
+      "innateTraits": [
+        { "type": "partBreakMult", "multiplier": 1.25 },
+        { "type": "sluggerBonus", "multiplier": 1.20, "value": 1.2 }
+      ]
+    },
+    {
+      "code": "fangforge:maul-clockwork",
+      "weaponClass": "maul",
+      "ranks": [
+        { "rank": 1, "damage": 5.5, "tier": 4, "durability": 560, "sockets": 1, "majorSockets": 1 },
+        { "rank": 2, "damage": 6.6, "tier": 5, "durability": 980, "sockets": 2, "majorSockets": 1 },
+        { "rank": 3, "damage": 7.7, "tier": 5, "durability": 1480, "sockets": 3, "majorSockets": 1 },
+        { "rank": 4, "damage": 8.9, "tier": 6, "durability": 2040, "sockets": 3, "majorSockets": 2 }
+      ],
+      "innateTraits": [
+        { "type": "bonusDamageVsTags", "tags": ["rust-creature", "mechanical"], "multiplier": 1.35 },
+        { "type": "partBreakMult", "multiplier": 1.20 },
+        { "type": "customHook", "hookId": "fangforge:rustbane_stability", "value": 0.03 }
+      ]
     }
   ],
   "jewels": [
@@ -435,6 +530,24 @@
       "slotSize": "minor",
       "displayLabel": "Frostguard",
       "traits": [{ "type": "warmth", "value": 2.0 }]
+    },
+    {
+      "code": "fangforge:jewel-partbreaker",
+      "slotSize": "minor",
+      "displayLabel": "Part-Breaker",
+      "traits": [{ "type": "partBreakMult", "multiplier": 1.30 }]
+    },
+    {
+      "code": "fangforge:jewel-slugger",
+      "slotSize": "minor",
+      "displayLabel": "KO Slugger",
+      "traits": [{ "type": "sluggerBonus", "multiplier": 1.25, "value": 1.5 }]
+    },
+    {
+      "code": "fangforge:jewel-wyrmslayer",
+      "slotSize": "major",
+      "displayLabel": "Wyrm-Slayer",
+      "traits": [{ "type": "bonusDamageVsTags", "tags": ["dragon", "wyvern", "drake", "wyrm", "leviathan", "basilisk", "aetherkin"], "multiplier": 1.22 }]
     }
   ]
 }

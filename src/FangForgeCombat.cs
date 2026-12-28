@@ -274,20 +274,20 @@ namespace FangAndForge
             var hp = entity.GetBehavior<EntityBehaviorHealth>();
             float maxHp = Math.Max(10f, hp?.MaxHealth ?? 20f);
 
-            // 1. Track Kill Quality damage mix
+            // 1. Resolve true weapon damage class (VS 1.22.8 EntityAgent melee sends BluntAttack for all tools!)
+            ResolveEffectiveDamageClass(damageSource, attacker, out bool isSlash, out bool isBlunt, out bool isPierce);
             var dtype = damageSource?.Type ?? EnumDamageType.SlashingAttack;
             bool isExplosion = damageSource?.Source == EnumDamageSource.Explosion;
+
+            // Track Kill Quality damage mix
             if (isExplosion) fireOrExplosiveDmg += damage;
-            else if (dtype is EnumDamageType.BluntAttack or EnumDamageType.Crushing) bluntOrCrushDmg += damage;
             else if (dtype is EnumDamageType.Fire or EnumDamageType.Heat or EnumDamageType.Frost) fireOrExplosiveDmg += damage;
+            else if (isBlunt) bluntOrCrushDmg += damage;
             else cleanPrecisionDmg += damage;
             UpdateKillQuality();
 
             // 2. Resolve targeted Hit-Zone cleanly in local entity space (SelectionBox-normalized!)
             string zone = ResolveHitZone(damageSource, attacker);
-            bool isSlash = dtype == EnumDamageType.SlashingAttack;
-            bool isBlunt = dtype is EnumDamageType.BluntAttack or EnumDamageType.Crushing;
-            bool isPierce = dtype == EnumDamageType.PiercingAttack;
 
             // 3. Apply Hit-Zone & State damage multipliers BEFORE EntityBehaviorHealth subtracts HP!
             float dmgMult = 1.0f;
@@ -356,10 +356,16 @@ namespace FangAndForge
                 }
             }
 
-            // Apply Fang & Forge weapon tag bonuses (plus Rank scaling for thrown projectiles!)
+            // Apply Fang & Forge weapon tag bonuses & active combat jewels (Part-Breaker / Slugger / Wyrm-Slayer!)
+            double sluggerToppleBonusSec = 0.0;
             if (attacker != null || damageSource?.SourceEntity is EntityProjectile)
             {
-                dmgMult *= ComputeFangWeaponMultiplier(damageSource, attacker);
+                dmgMult *= ComputeFangWeaponMultiplier(damageSource, attacker, out float jewelPartMult, out float jewelSluggerMult, out sluggerToppleBonusSec);
+                partMult *= jewelPartMult;
+                if (isBlunt && zone is "head" or "carapace" or "limbs")
+                {
+                    partMult *= jewelSluggerMult;
+                }
             }
 
             damage *= dmgMult;
@@ -380,7 +386,7 @@ namespace FangAndForge
                     partDamage[zone] = next;
                     if (next >= threshold)
                     {
-                        TriggerPartBreak(zone, attackerPlayer, nowH);
+                        TriggerPartBreak(zone, attackerPlayer, nowH, isBlunt ? sluggerToppleBonusSec : 0.0);
                     }
                 }
             }
@@ -483,18 +489,19 @@ namespace FangAndForge
             return Math.Max(5.0f, maxHp * frac);
         }
 
-        void TriggerPartBreak(string zone, IServerPlayer player, double nowH)
+        void TriggerPartBreak(string zone, IServerPlayer player, double nowH, double extraToppleSec = 0.0)
         {
             brokenParts.Add(zone);
             SaveBrokenParts();
 
+            double toppleDur = (zone == "limbs" ? 4.5 : 2.5) + Math.Max(0.0, extraToppleSec);
             string msg = zone switch
             {
                 "head" => $"HEAD BREAK on {entity.GetName()}! Horns/Skull fractured — bonus trophy carve unlocked!",
                 "tail" => $"TAIL SEVERED on {entity.GetName()}! Grab the severed tail material on the ground!",
                 "wings" => $"WING SHRED on {entity.GetName()}! Forced out of the sky for recovery!",
                 "carapace" => $"CARAPACE CRACKED on {entity.GetName()}! Armor exposed to Slash weapons!",
-                "limbs" => $"LIMB BREAK on {entity.GetName()}! Toppled for 4.5s!",
+                "limbs" => $"LIMB BREAK on {entity.GetName()}! Toppled for {toppleDur:0.0}s!",
                 _ => $"CORE FRACTURED on {entity.GetName()}!"
             };
 
@@ -504,7 +511,7 @@ namespace FangAndForge
 
             if (zone == "limbs" || zone == "head")
             {
-                toppledUntilHours = nowH + RealSecondsToGameHours(zone == "limbs" ? 4.5 : 2.5);
+                toppledUntilHours = nowH + RealSecondsToGameHours(toppleDur);
                 entity.WatchedAttributes.SetDouble(AttrToppledUntil, toppledUntilHours);
                 entity.WatchedAttributes.MarkPathDirty(AttrToppledUntil);
             }
@@ -522,10 +529,7 @@ namespace FangAndForge
             {
                 ApplyBladderVent(8.0);
             }
-            if (zone is "tail" or "head" or "carapace")
-            {
-                SpawnMidFightBreakDrop(zone, player);
-            }
+            SpawnMidFightBreakDrop(zone, player);
         }
 
         void SpawnMidFightBreakDrop(string zone, IServerPlayer player)
@@ -553,8 +557,70 @@ namespace FangAndForge
             }
         }
 
-        float ComputeFangWeaponMultiplier(DamageSource src, EntityAgent attacker)
+        void ResolveEffectiveDamageClass(DamageSource src, EntityAgent attacker, out bool isSlash, out bool isBlunt, out bool isPierce)
         {
+            var dtype = src?.Type ?? EnumDamageType.BluntAttack;
+            isSlash = dtype == EnumDamageType.SlashingAttack;
+            isPierce = dtype == EnumDamageType.PiercingAttack;
+            isBlunt = dtype is EnumDamageType.BluntAttack or EnumDamageType.Crushing;
+
+            // Explicit non-Blunt damage types (SlashingAttack, PiercingAttack, Fire, Heat, Frost, Poison, Electricity, Acid, Crushing, Explosion) keep their explicit type.
+            if (dtype != EnumDamageType.BluntAttack || src?.Source == EnumDamageSource.Explosion) return;
+            if (src?.SourceEntity is EntityProjectile)
+            {
+                isPierce = true;
+                isBlunt = false;
+                return;
+            }
+
+            // VS 1.22.8 EntityAgent melee swings always emit EnumDamageType.BluntAttack — classify from wielded weapon!
+            var hand = attacker?.RightHandItemSlot?.Itemstack;
+            var coll = hand?.Collectible;
+            if (coll == null) return;
+
+            var reg = FangForgeSystem.GetRegistry(entity.Api);
+            string code = coll.Code?.ToString() ?? "";
+            if (reg != null && reg.WeaponLines.TryGetValue(code, out var wl))
+            {
+                string wc = (wl.WeaponClass ?? "").ToLowerInvariant();
+                if (wc is "falx" or "sword" or "blade" or "axe" or "glaive") { isSlash = true; isBlunt = false; return; }
+                if (wc is "spear" or "lance" or "harpoon" or "bow") { isPierce = true; isBlunt = false; return; }
+                if (wc is "maul" or "hammer" or "club") { isBlunt = true; return; }
+            }
+
+            var tool = coll.Tool;
+            if (tool is EnumTool.Sword or EnumTool.Axe or EnumTool.Knife or EnumTool.Shears or EnumTool.Scythe)
+            {
+                isSlash = true;
+                isBlunt = false;
+            }
+            else if (tool is EnumTool.Spear or EnumTool.Bow or EnumTool.Sling)
+            {
+                isPierce = true;
+                isBlunt = false;
+            }
+            else if (tool is EnumTool.Hammer || code.Contains("maul", StringComparison.OrdinalIgnoreCase) || code.Contains("club", StringComparison.OrdinalIgnoreCase))
+            {
+                isBlunt = true;
+            }
+            else if (code.Contains("falx", StringComparison.OrdinalIgnoreCase) || code.Contains("blade", StringComparison.OrdinalIgnoreCase) || code.Contains("cleaver", StringComparison.OrdinalIgnoreCase))
+            {
+                isSlash = true;
+                isBlunt = false;
+            }
+            else if (code.Contains("spear", StringComparison.OrdinalIgnoreCase))
+            {
+                isPierce = true;
+                isBlunt = false;
+            }
+        }
+
+        float ComputeFangWeaponMultiplier(DamageSource src, EntityAgent attacker, out float jewelPartMult, out float jewelSluggerMult, out double toppleBonusSec)
+        {
+            jewelPartMult = 1.0f;
+            jewelSluggerMult = 1.0f;
+            toppleBonusSec = 0.0;
+
             bool isProjectile = src?.SourceEntity is EntityProjectile;
             var st = FangForgeSystem.ResolveAttackWeaponStack(src);
             if (st?.Collectible?.Code == null) return 1.0f;
@@ -572,12 +638,26 @@ namespace FangAndForge
             }
 
             string targetCode = entity.Code?.ToString()?.ToLowerInvariant() ?? "";
+            float partAccum = 1.0f;
+            float sluggerAccum = 1.0f;
+            double toppleAccum = 0.0;
 
             void ApplyTraits(List<TraitDef> traits)
             {
                 if (traits == null) return;
                 foreach (var tr in traits)
                 {
+                    if (tr.Type == "partBreakMult" && tr.Multiplier > 0f)
+                    {
+                        partAccum *= tr.Multiplier;
+                        continue;
+                    }
+                    if (tr.Type == "sluggerBonus")
+                    {
+                        if (tr.Multiplier > 0f) sluggerAccum *= tr.Multiplier;
+                        if (tr.Value > 0.0) toppleAccum += tr.Value;
+                        continue;
+                    }
                     if (tr.Type != "bonusDamageVsTags" || tr.Tags == null || tr.Tags.Length == 0) continue;
                     bool tagMatch = false;
                     // Silent TryCreateTagSet: never logs warnings when a pack lists entity-code substrings!
@@ -612,6 +692,10 @@ namespace FangAndForge
             {
                 if (reg.Jewels.TryGetValue(jcode, out var jdef)) ApplyTraits(jdef.Traits);
             }
+
+            jewelPartMult = partAccum;
+            jewelSluggerMult = sluggerAccum;
+            toppleBonusSec = toppleAccum;
             return mult;
         }
 

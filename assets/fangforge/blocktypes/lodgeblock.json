@@ -1,0 +1,51 @@
+{
+  "code": "lodgeblock",
+  "variantgroups": [
+    {
+      "code": "kind",
+      "states": [
+        "scaleshingle",
+        "hearthbrick",
+        "antlerlamp"
+      ]
+    }
+  ],
+  "drawtype": "Cube",
+  "blockmaterialByType": {
+    "lodgeblock-hearthbrick": "Stone",
+    "*": "Wood"
+  },
+  "resistanceByType": {
+    "lodgeblock-hearthbrick": 4.2,
+    "lodgeblock-scaleshingle": 3.2,
+    "*": 2.0
+  },
+  "lightAbsorption": 99,
+  "lightHsvByType": {
+    "lodgeblock-hearthbrick": [5, 6, 12],
+    "lodgeblock-antlerlamp": [6, 5, 16],
+    "*": [0, 0, 0]
+  },
+  "textures": {
+    "all": {
+      "base": "fangforge:block/lodge-{kind}"
+    }
+  },
+  "creativeinventory": {
+    "general": ["*"],
+    "decorative": ["*"],
+    "fangforge": ["*"]
+  },
+  "soundsByType": {
+    "lodgeblock-hearthbrick": {
+      "place": "game:block/stone",
+      "hit": "game:block/stone",
+      "break": "game:block/stone"
+    },
+    "*": {
+      "place": "game:block/planks",
+      "hit": "game:block/planks",
+      "break": "game:block/planks"
+    }
+  }
+}
