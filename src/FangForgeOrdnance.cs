@@ -38,14 +38,9 @@ namespace FangAndForge
             }
             else
             {
-                // Throw forward 4.5 blocks along player aim
-                double yaw = byEntity.Pos.Yaw;
-                double pitch = byEntity.Pos.Pitch;
-                origin = byEntity.Pos.XYZ.Add(byEntity.LocalEyePos).Add(
-                    Math.Sin(yaw) * Math.Cos(pitch) * 4.5,
-                    -Math.Sin(pitch) * 4.5,
-                    Math.Cos(yaw) * Math.Cos(pitch) * 4.5
-                );
+                // Throw forward 4.5 blocks along VS's canonical view vector (Pitch=PI is level!)
+                Vec3f view = byEntity.Pos.GetViewVector();
+                origin = byEntity.Pos.XYZ.Add(byEntity.LocalEyePos).Add(view.X * 4.5, view.Y * 4.5, view.Z * 4.5);
             }
 
             double radius = isConcussive ? 7.0 : 4.2;

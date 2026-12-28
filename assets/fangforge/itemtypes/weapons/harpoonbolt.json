@@ -1,0 +1,26 @@
+{
+  "code": "harpoonbolt",
+  "class": "ItemHarpoonBolt",
+  "maxstacksize": 16,
+  "variantgroups": [
+    {
+      "code": "tier",
+      "states": [
+        "iron",
+        "steel",
+        "elder"
+      ]
+    }
+  ],
+  "textures": {
+    "all": {
+      "base": "fangforge:item/weapons/harpoonbolt-{tier}"
+    }
+  },
+  "creativeinventory": {
+    "general": [ "*" ],
+    "items": [ "*" ],
+    "tools": [ "*" ],
+    "fangforge": [ "*" ]
+  }
+}

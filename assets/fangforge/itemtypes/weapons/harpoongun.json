@@ -1,0 +1,85 @@
+{
+  "code": "harpoongun",
+  "class": "ItemHarpoonGun",
+  "tags": [
+    "weapon",
+    "weapon-ranged",
+    "weapon-harpoon"
+  ],
+  "damagedby": [
+    "attacking"
+  ],
+  "variantgroups": [
+    {
+      "code": "tier",
+      "states": [
+        "iron",
+        "steel"
+      ]
+    }
+  ],
+  "behaviors": [
+    {
+      "name": "fangforgeweapon"
+    }
+  ],
+  "shape": {
+    "base": "fangforge:item/weapons/harpoongun"
+  },
+  "texturesByType": {
+    "harpoongun-iron": {
+      "metal": { "base": "fangforge:item/weapons/harpoongun-iron" },
+      "wood": { "base": "game:block/wood/debarked/aged" },
+      "brass": { "base": "game:block/metal/sheet/brass1" },
+      "rope": { "base": "game:block/cloth/reedrope" }
+    },
+    "harpoongun-steel": {
+      "metal": { "base": "fangforge:item/weapons/harpoongun-steel" },
+      "wood": { "base": "game:block/wood/debarked/veryaged" },
+      "brass": { "base": "game:block/metal/sheet/steel1" },
+      "rope": { "base": "game:block/metal/plate/iron" }
+    }
+  },
+  "heldTpIdleAnimation": "holdbothhands",
+  "heldRightReadyAnimation": "aim",
+  "attackRange": 2.4,
+  "attackpowerbytype": {
+    "harpoongun-iron": 3.5,
+    "harpoongun-steel": 4.5
+  },
+  "durabilitybytype": {
+    "harpoongun-iron": 380,
+    "harpoongun-steel": 560
+  },
+  "tooltierbytype": {
+    "harpoongun-iron": 4,
+    "harpoongun-steel": 5
+  },
+  "creativeinventory": {
+    "general": [ "*" ],
+    "items": [ "*" ],
+    "tools": [ "*" ],
+    "fangforge": [ "*" ]
+  },
+  "attributes": {
+    "heldItemPitchFollow": 1.0
+  },
+  "guiTransform": {
+    "translation": { "x": 1, "y": 1, "z": 0 },
+    "rotation": { "x": -35, "y": 48, "z": 18 },
+    "origin": { "x": 0.5, "y": 0.25, "z": 0.45 },
+    "scale": 1.35
+  },
+  "fpHandTransform": {
+    "translation": { "x": 0.05, "y": -0.15, "z": 0.15 },
+    "rotation": { "x": 0, "y": 90, "z": 0 },
+    "origin": { "x": 0.5, "y": 0.25, "z": 0.5 },
+    "scale": 1.5
+  },
+  "tpHandTransform": {
+    "translation": { "x": -0.75, "y": -0.18, "z": -0.58 },
+    "rotation": { "x": 0, "y": 90, "z": -8 },
+    "origin": { "x": 0.5, "y": 0.25, "z": 0.5 },
+    "scale": 0.95
+  }
+}

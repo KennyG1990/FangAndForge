@@ -49,5 +49,10 @@
   "item-snare-rope": "Hunter's Capture Snare",
   "item-bait-sedative": "Sedative Hunt Bait",
   "item-bomb-barrel": "Hunter's Blast Barrel",
-  "item-bomb-concussive": "Concussive Flash-Charge"
+  "item-bomb-concussive": "Concussive Flash-Charge",
+  "item-harpoongun-iron": "Iron Hunting Harpoon Gun",
+  "item-harpoongun-steel": "Heavy Steel Anchor-Harpoon",
+  "item-harpoonbolt-iron": "Iron Barbed Harpoon Bolt",
+  "item-harpoonbolt-steel": "Steel Chain-Harpoon Bolt",
+  "item-harpoonbolt-elder": "Apex Elder-Anchor Harpoon Bolt"
 }

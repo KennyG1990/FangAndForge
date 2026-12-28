@@ -564,5 +564,115 @@
       "code": "fangforge:trophyblock-horrorward",
       "quantity": 2
     }
+  },
+  {
+    "ingredientPattern": "III,PNR, S ",
+    "ingredients": {
+      "I": { "type": "item", "code": "game:ingot-iron", "quantity": 1 },
+      "P": { "type": "item", "code": "game:plank-*", "quantity": 1 },
+      "N": { "type": "item", "code": "game:metalnailsandstrips-iron", "quantity": 1 },
+      "R": { "type": "item", "code": "game:rope", "quantity": 1 },
+      "S": { "type": "item", "code": "fangforge:bear-sinew", "quantity": 1 }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoongun-iron",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "SSS,PNC, G ",
+    "ingredients": {
+      "S": { "type": "item", "code": "game:ingot-steel", "quantity": 1 },
+      "P": { "type": "item", "code": "game:plank-*", "quantity": 1 },
+      "N": { "type": "item", "code": "game:metalnailsandstrips-steel", "quantity": 1 },
+      "C": { "type": "item", "code": "game:metalchain-steel", "quantity": 1 },
+      "G": { "type": "item", "code": "fangforge:horror-gearheart", "quantity": 1 }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoongun-steel",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " I , R , N ",
+    "ingredients": {
+      "I": { "type": "item", "code": "game:ingot-iron", "quantity": 1 },
+      "R": { "type": "item", "code": "game:rope", "quantity": 1 },
+      "N": { "type": "item", "code": "game:metalnailsandstrips-iron", "quantity": 1 }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoonbolt-iron",
+      "quantity": 4
+    }
+  },
+  {
+    "ingredientPattern": " S , C , N ",
+    "ingredients": {
+      "S": { "type": "item", "code": "game:ingot-steel", "quantity": 1 },
+      "C": { "type": "item", "code": "game:metalchain-iron", "quantity": 1 },
+      "N": { "type": "item", "code": "game:metalnailsandstrips-steel", "quantity": 1 }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoonbolt-steel",
+      "quantity": 4
+    }
+  },
+  {
+    "ingredientPattern": " B ,SCS, P ",
+    "ingredients": {
+      "B": { "type": "item", "code": "fangforge:bear-skullplate", "quantity": 1 },
+      "S": { "type": "item", "code": "game:ingot-steel", "quantity": 1 },
+      "C": { "type": "item", "code": "game:metalchain-steel", "quantity": 1 },
+      "P": { "type": "item", "code": "game:blastingpowder", "quantity": 1 }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoonbolt-elder",
+      "quantity": 4
+    }
+  },
+  {
+    "ingredientPattern": "WS",
+    "shapeless": true,
+    "ingredients": {
+      "W": { "type": "item", "code": "fangforge:harpoongun-*", "name": "tier" },
+      "S": { "type": "item", "code": "fangforge:armorsphere-*" }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoongun-{tier}",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WJ",
+    "shapeless": true,
+    "ingredients": {
+      "W": { "type": "item", "code": "fangforge:harpoongun-*", "name": "tier" },
+      "J": { "type": "item", "code": "fangforge:jewel-*" }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoongun-{tier}",
+      "quantity": 1
+    }
   }
 ]

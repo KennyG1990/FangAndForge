@@ -389,6 +389,32 @@
       "innateTraits": [
         { "type": "bonusDamageVsTags", "tags": ["animal"], "multiplier": 1.20 }
       ]
+    },
+    {
+      "code": "fangforge:harpoongun-iron",
+      "weaponClass": "harpoon",
+      "ranks": [
+        { "rank": 1, "damage": 3.5, "tier": 4, "durability": 380, "sockets": 1, "majorSockets": 0 },
+        { "rank": 2, "damage": 4.2, "tier": 4, "durability": 680, "sockets": 2, "majorSockets": 0 },
+        { "rank": 3, "damage": 5.0, "tier": 5, "durability": 1020, "sockets": 2, "majorSockets": 1 },
+        { "rank": 4, "damage": 5.9, "tier": 6, "durability": 1400, "sockets": 3, "majorSockets": 2 }
+      ],
+      "innateTraits": [
+        { "type": "bonusDamageVsTags", "tags": ["animal", "predator"], "multiplier": 1.18 }
+      ]
+    },
+    {
+      "code": "fangforge:harpoongun-steel",
+      "weaponClass": "harpoon",
+      "ranks": [
+        { "rank": 1, "damage": 4.5, "tier": 5, "durability": 560, "sockets": 1, "majorSockets": 1 },
+        { "rank": 2, "damage": 5.4, "tier": 5, "durability": 980, "sockets": 2, "majorSockets": 1 },
+        { "rank": 3, "damage": 6.4, "tier": 6, "durability": 1480, "sockets": 3, "majorSockets": 1 },
+        { "rank": 4, "damage": 7.5, "tier": 6, "durability": 2000, "sockets": 3, "majorSockets": 2 }
+      ],
+      "innateTraits": [
+        { "type": "bonusDamageVsTags", "tags": ["animal", "predator", "rust-creature"], "multiplier": 1.24 }
+      ]
     }
   ],
   "jewels": [

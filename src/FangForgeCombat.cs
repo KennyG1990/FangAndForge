@@ -46,6 +46,7 @@ namespace FangAndForge
         double enrageUntilHours;
         double exhaustedUntilHours;
         double toppledUntilHours;
+        double lastAerialNotifySec;
         float tickAccum;
         bool captured;
 
@@ -131,6 +132,27 @@ namespace FangAndForge
             else
             {
                 toppledUntilHours = toppled;
+            }
+            // Clear any stale harpoon tether attributes persisted across a save/reload!
+            if (entity.WatchedAttributes.HasAttribute(FangForgeHarpoonManager.AttrTetherUntil))
+            {
+                FangForgeHarpoonManager.ClearEntityTetherAttributes(entity);
+            }
+        }
+
+        public void ApplyHarpoonImpact(float bonusPartDmg, string zone, IServerPlayer player)
+        {
+            if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive || bonusPartDmg <= 0f || string.IsNullOrEmpty(zone)) return;
+            if (brokenParts.Contains(zone) || !IsZoneBreakable(zone)) return;
+            var hp = entity.GetBehavior<EntityBehaviorHealth>();
+            float maxHp = Math.Max(10f, hp?.MaxHealth ?? 20f);
+            float threshold = GetBreakThreshold(zone, maxHp);
+            float next = (partDamage.TryGetValue(zone, out float prev) ? prev : 0f) + bonusPartDmg;
+            if (zone == "tail") next = Math.Min(next, threshold * 0.95f); // Tail sever strictly requires Slash!
+            partDamage[zone] = next;
+            if (next >= threshold)
+            {
+                TriggerPartBreak(zone, player, NowHours());
             }
         }
 
@@ -308,6 +330,32 @@ namespace FangAndForge
             if (isExhausted) partMult *= 1.35f;
             if (isToppled) dmgMult *= 1.18f;
 
+            // Monster Hunter Aerial / Rope-Swinging Boarding Strike Bonus (works with Atlas Core ropes & mid-air leaps!)
+            if (attacker != null && !isExplosion)
+            {
+                bool onAtlasRope = FangForgeAtlasBridge.IsOnRope(attacker);
+                bool airborne = !attacker.OnGround && !attacker.Swimming && !attacker.FeetInLiquid && attacker.MountedOn == null;
+                if (onAtlasRope || airborne)
+                {
+                    bool targetTethered = FangForgeHarpoonManager.IsEntityTethered(entity);
+                    float aerialDmg = targetTethered ? 1.45f : 1.35f;
+                    float aerialPart = targetTethered ? 1.65f : 1.50f;
+                    dmgMult *= aerialDmg;
+                    partMult *= aerialPart;
+                    entity.WatchedAttributes.SetFloat("fangforgeLastAerialMult", aerialDmg);
+                    SpawnCombatBurst(ColorUtil.ToRgba(240, 128, 244, 255), 14);
+                    double nowSec = (entity.World?.ElapsedMilliseconds ?? 0L) / 1000.0;
+                    if (attackerPlayer != null && nowSec - lastAerialNotifySec >= 1.5)
+                    {
+                        lastAerialNotifySec = nowSec;
+                        string tag = targetTethered ? "AERIAL BOARDING STRIKE" : (onAtlasRope ? "ROPE-SWING STRIKE" : "AERIAL STRIKE");
+                        attackerPlayer.SendMessage(0,
+                            $"[Fang & Forge] {tag}! (+{(int)Math.Round((aerialDmg - 1f) * 100)}% dmg · +{(int)Math.Round((aerialPart - 1f) * 100)}% part-break)",
+                            EnumChatType.Notification);
+                    }
+                }
+            }
+
             // Apply Fang & Forge weapon tag bonuses (plus Rank scaling for thrown projectiles!)
             if (attacker != null || damageSource?.SourceEntity is EntityProjectile)
             {
@@ -368,11 +416,8 @@ namespace FangAndForge
             {
                 Vec3d eye = attacker.Pos.XYZ.Add(attacker.LocalEyePos);
                 double dist = GameMath.Clamp(eye.DistanceTo(entity.Pos.XYZ), 0.7, 8.5);
-                hitWorld = eye.Add(
-                    Math.Sin(attacker.Pos.Yaw) * Math.Cos(attacker.Pos.Pitch) * dist,
-                    -Math.Sin(attacker.Pos.Pitch) * dist,
-                    Math.Cos(attacker.Pos.Yaw) * Math.Cos(attacker.Pos.Pitch) * dist
-                );
+                Vec3f view = attacker.Pos.GetViewVector();
+                hitWorld = eye.Add(view.X * dist, view.Y * dist, view.Z * dist);
             }
             else
             {
@@ -691,6 +736,11 @@ namespace FangAndForge
             if (!string.IsNullOrEmpty(raw))
             {
                 infotext.AppendLine($"Broken Parts: {raw.Replace(",", " · ")}");
+            }
+            if (FangForgeHarpoonManager.IsEntityTethered(entity))
+            {
+                int strainPct = (int)Math.Round(GameMath.Clamp(entity.WatchedAttributes.GetFloat(FangForgeHarpoonManager.AttrTetherStrain, 0f), 0f, 1f) * 100f);
+                infotext.AppendLine($"Harpoon Tethered · Line Tension: {strainPct}% (+45% Aerial Strike Bonus)");
             }
         }
     }

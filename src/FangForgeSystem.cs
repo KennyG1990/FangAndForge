@@ -76,6 +76,8 @@ namespace FangAndForge
             api.ObjectCache[ArmorBonusesCacheKey] = new Dictionary<string, Action<ITreeAttribute>>(StringComparer.OrdinalIgnoreCase);
 
             api.RegisterItemClass("ItemHunterBomb", typeof(ItemHunterBomb));
+            api.RegisterItemClass("ItemHarpoonGun", typeof(ItemHarpoonGun));
+            api.RegisterItemClass("ItemHarpoonBolt", typeof(ItemHarpoonBolt));
             api.RegisterCollectibleBehaviorClass("fangforgeweapon", typeof(CollectibleBehaviorFangWeapon));
             api.RegisterCollectibleBehaviorClass("fangforgearmor", typeof(CollectibleBehaviorFangArmor));
             api.RegisterCollectibleBehaviorClass("fangforgetrophy", typeof(CollectibleBehaviorFangTrophy));
@@ -104,6 +106,14 @@ namespace FangAndForge
             api.Event.OnEntityLoaded += e => OnEntityActive(e, isLoaded: true, isServer: true);
             api.Event.OnEntityDeath += OnEntityDeath;
             api.Event.PlayerNowPlaying += OnPlayerPlaying;
+            FangForgeHarpoonManager.Start(api);
+        }
+
+        public override void Dispose()
+        {
+            FangForgeHarpoonManager.Clear();
+            FangForgeAtlasBridge.ClearCache();
+            base.Dispose();
         }
 
         public override void StartClientSide(ICoreClientAPI api)
