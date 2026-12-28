@@ -121,12 +121,27 @@ namespace FangAndForge
             serverChannel = api.Network.RegisterChannel(PacksChannelName)
                 .RegisterMessageType<ModConfigPacksPacket>();
 
+            if (IsVillagerLinkDisabled(api))
+            {
+                api.Logger.Notification("[fangforge] Resting — switched off via Kin & Craft Linked Mods (villagers.off).");
+                return;
+            }
+
             api.Event.OnEntitySpawn += e => OnEntityActive(e, isLoaded: false, isServer: true);
             api.Event.OnEntityLoaded += e => OnEntityActive(e, isLoaded: true, isServer: true);
             api.Event.OnEntityDeath += OnEntityDeath;
             api.Event.PlayerNowPlaying += OnPlayerPlaying;
             api.Event.PlayerRespawn += OnPlayerEnsureArmorBehavior;
             FangForgeHarpoonManager.Start(api);
+
+            if (api.ModLoader.IsModEnabled("villagersample"))
+            {
+                api.Logger.Notification("[fangforge] Kin & Craft (villagersample) detected — Guild Hunter, Monster Blacksmith & Trophy Armorer trades and Crown record hooks active.");
+            }
+            if (FangForgeAtlasBridge.IsInstalled(api))
+            {
+                api.Logger.Notification("[fangforge] Atlas Core detected (atlasphysics.api) — zero-DLL two-way harpoon rope & vessel tug-of-war active.");
+            }
         }
 
         public override void Dispose()
@@ -144,6 +159,12 @@ namespace FangAndForge
                 .RegisterMessageType<ModConfigPacksPacket>()
                 .SetMessageHandler<ModConfigPacksPacket>(OnReceiveSyncedPacks);
 
+            if (IsVillagerLinkDisabled(api))
+            {
+                api.Logger.Notification("[fangforge] Client hooks resting — switched off via Kin & Craft Linked Mods (villagers.off).");
+                return;
+            }
+
             api.Event.OnEntitySpawn += e => OnEntityActive(e, isLoaded: false, isServer: false);
             api.Event.OnEntityLoaded += e => OnEntityActive(e, isLoaded: true, isServer: false);
         }
@@ -157,7 +178,7 @@ namespace FangAndForge
         static void OnPlayerEnsureArmorBehavior(IServerPlayer player)
         {
             var pe = player?.Entity;
-            if (pe != null && pe.GetBehavior<EntityBehaviorFangArmorSets>() == null)
+            if (pe != null && pe.SidedProperties?.Behaviors != null && pe.GetBehavior<EntityBehaviorFangArmorSets>() == null)
             {
                 pe.AddBehavior(new EntityBehaviorFangArmorSets(pe));
                 pe.CacheServerBehaviors();
@@ -177,7 +198,7 @@ namespace FangAndForge
 
         void OnEntityActive(Entity entity, bool isLoaded, bool isServer)
         {
-            if (entity == null || entity.Code == null) return;
+            if (entity == null || entity.Code == null || entity.SidedProperties?.Behaviors == null) return;
 
             // Attach armor set evaluator to every server-side player entity immediately on spawn/load
             // (so set bonuses work before PlayerNowPlaying finishes and survive respawns cleanly).
@@ -275,7 +296,7 @@ namespace FangAndForge
                 armorHooks["fangforge:ursine_warmth_3pc"] = ctx =>
                 {
                     var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
-                    if (pl == null) return;
+                    if (pl == null || !pl.Alive || pl.SidedProperties?.Behaviors == null) return;
                     // Use native EntityBehaviorBodyTemperature safely (never corrupting the WatchedAttributes["bodyTemp"] tree!)
                     var bt = pl.GetBehavior<EntityBehaviorBodyTemperature>();
                     if (bt != null && bt.CurBodyTemperature < 36.4f)
@@ -287,7 +308,7 @@ namespace FangAndForge
                 armorHooks["fangforge:stalker_sprint_3pc"] = ctx =>
                 {
                     var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
-                    if (pl == null) return;
+                    if (pl == null || !pl.Alive || pl.SidedProperties?.Behaviors == null) return;
                     // Pack-Stalker endurance: offset sprinting fatigue gently via native EntityBehaviorHunger
                     var hunger = pl.GetBehavior<EntityBehaviorHunger>();
                     if (hunger != null && pl.Controls.Sprint && hunger.Saturation < hunger.MaxSaturation * 0.92f)
@@ -299,7 +320,7 @@ namespace FangAndForge
                 armorHooks["fangforge:clockwork_stability_3pc"] = ctx =>
                 {
                     var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
-                    if (pl == null) return;
+                    if (pl == null || !pl.Alive) return;
                     // Gearheart Anchor: passively damp temporal stability drain during rifts & storms
                     double stab = pl.WatchedAttributes.GetDouble("temporalStability", 1.0);
                     if (stab < 0.995)
@@ -311,7 +332,7 @@ namespace FangAndForge
                 armorHooks["fangforge:tusker_grit_3pc"] = ctx =>
                 {
                     var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
-                    if (pl == null) return;
+                    if (pl == null || !pl.Alive || pl.SidedProperties?.Behaviors == null) return;
                     // Unstoppable Boar: sturdy battle-grit stamina recovery when wearing heavy brigandine
                     var hunger = pl.GetBehavior<EntityBehaviorHunger>();
                     if (hunger != null && hunger.Saturation < hunger.MaxSaturation * 0.85f)
@@ -323,7 +344,7 @@ namespace FangAndForge
                 armorHooks["fangforge:monarch_stride_3pc"] = ctx =>
                 {
                     var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
-                    if (pl == null) return;
+                    if (pl == null || !pl.Alive || pl.SidedProperties?.Behaviors == null) return;
                     // Winter Sovereign: high-pass cold resilience via native EntityBehaviorBodyTemperature
                     var bt = pl.GetBehavior<EntityBehaviorBodyTemperature>();
                     if (bt != null && bt.CurBodyTemperature < 36.5f)

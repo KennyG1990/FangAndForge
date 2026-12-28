@@ -1,3 +1,10 @@
 {
-  "about": "Fang & Forge — Monster Hunter World-style creature carving, Crown-size trophies, upgradeable physical weapons, explosive hunter ordnance, armor sets & trophy halls."
+  "about": "Monster Hunter-style 6-zone combat, Crown-size carving, Rank I-IV physical weapons, armor sets, ordnance, traps, and trophy halls.",
+  "interactions": [
+    "Adds Guild Hunter, Monster Blacksmith, and Trophy Armorer villager trades stocking traps, bolas, blast barrels, harpoon bolts, armor spheres, and plaques.",
+    "Enables 6-zone hit-zones, part breaks, tail severs, Crown carving, and Rank I-IV weapon & Lv 1-5 armor forging on vanilla wildlife and modded packs.",
+    "Pairs with Kin & Craft wildlife ecology: hunted creatures open regional habitat capacity for natural Society Sim repopulation.",
+    "Integrates with Aetherkin (42 profiles, 14 armor sets, 21 weapons) and Atlas Core / RopeWerks (two-way harpoon tug-of-war) with zero DLL coupling.",
+    "Honors Kin & Craft's server-wide switch (villagers.off) so Fang & Forge rests cleanly (pausing combat hooks, trades, and new crafting) when switched off."
+  ]
 }
