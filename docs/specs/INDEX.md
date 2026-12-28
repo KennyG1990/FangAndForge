@@ -16,13 +16,14 @@ status: Design Ready (VS 1.22+)
 
 | Document | Scope | Key Counts |
 |---|---|---|
-| [INDEX.md](INDEX.md) *(this file)* | Core architecture, Pack Loader, Crown-Size & Part-Break engines, Upgrade/Set-Bonus runtimes, Kin & Craft hooks, milestones | 6 core systems · 5 milestones (`P01`–`P05`) |
+| [INDEX.md](INDEX.md) *(this file)* | Core architecture, Pack Loader, Crown-Size & Part-Break engines, Upgrade/Set-Bonus runtimes, Kin & Craft hooks, milestones | 6 core systems · 6 milestones (`P01`–`P06`) |
 | [PLUGIN_API.md](PLUGIN_API.md) | Exact JSON Pack schema (`assets/*/config/fangforge/packs/*.json`), `WatchedAttributes`, `ObjectCache` delegate registries & EventBus contract | 5 pack sections · 3 `ObjectCache` buses · 3 events |
-| [COMBAT_MECHANICS.md](COMBAT_MECHANICS.md) | Targeted hit-zones (`head`/`wings`/`tail`/`carapace`/`limbs`/`core`), Slash/Blunt/Pierce matchups, Stagger/Topple/Aerial Grounding, Calm/Enraged/Exhausted/Limping states, weaknesses & Capture vs. Slay (decoupled from *Edge & Sinew*) | 6 hit-zones · 4 monster states · 5 affinities |
+| [COMBAT_MECHANICS.md](COMBAT_MECHANICS.md) | Targeted hit-zones (`head`/`wings`/`tail`/`carapace`/`limbs`/`core`), Slash/Blunt/Pierce matchups, Stagger/Topple/Aerial Grounding, Calm/Enraged/Exhausted/Limping states, weaknesses & Capture vs. Slay (unified with Fang & Forge's player melee & trauma design) | 6 hit-zones · 4 monster states · 5 affinities |
 | [COMBAT_REWARDS_AND_MATERIALS.md](COMBAT_REWARDS_AND_MATERIALS.md) | Combat Action → Material Rewards: break-specific guaranteed drops, mid-fight Tail Severs, Elder multi-break caches, Clean-Carve vs. Heavy Fracture, Capture vs. Slay split, Hunt Grades & Guild Crates | Vanilla + Aetherkin break tables · `C`–`S+` Grades |
 | [VANILLA_DROPS.md](VANILLA_DROPS.md) | Complete vanilla VS `1.22` creature drop rosters (Bears, Wolves & Hyenas, Great Ungulates, Temporal Horrors) | 4 creature groups · **31** distinct materials |
 | [VANILLA_GEAR_AND_UPGRADES.md](VANILLA_GEAR_AND_UPGRADES.md) | Standalone vanilla-creature armor sets (Lv 1–5), branching Rank I–IV weapon lines, and slottable Trophy Jewels | 5 armor sets (15 pcs) · 11 weapons · 10 jewels |
 | [VANILLA_BUILDING_AND_TROPHIES.md](VANILLA_BUILDING_AND_TROPHIES.md) | Universal Crown Trophy Plaques, Antler Chandeliers/Arches, Bearskin Hearth Rugs, Horror-Brass Ward Lanterns & Explosive Hunter Ordnance | 4 building suites · universal plaques · 2 ordnance charges |
+| [../design/five-ws.md](../design/five-ws.md) | Player directional melee, timed parries, weapon reach/armor matrix, 4-state physical trauma & field medicine ([Gameplay](../design/gameplay.md), [Outcomes](../design/outcomes.md), [Technical](../design/technical.md), [Impact](../design/impact.md), [Scope Check](../design/scope-check.md)) | 4 directional arcs · 4 trauma states · `P06` roadmap |
 
 ---
 
@@ -110,3 +111,4 @@ When **Kin & Craft (`villagersample`)** is installed alongside **Fang & Forge**,
 | **P03 — Full Gear & Socket Jewels** | All 5 vanilla armor sets, all 11 vanilla weapon lines (Ranks I–IV), all 10 Trophy Jewels, `BlockEntityUpgradeAnvil`, plus full Aetherkin Pack hookup | Upgrading Rank I → IV & Lv 1 → 5 preserves sockets/durability across both vanilla and Aetherkin gear. |
 | **P04 — Trophy Halls & Architecture** | Antler Chandeliers/Arches, Bearskin Hearth Rugs, Horror-Brass Ward Lanterns, full multi-species Crown Plaque rendering | Plaques persist & render live Crown records across save/reload for both vanilla and Aetherkin trophies. |
 | **P05 — Hunter Ordnance & Kin & Craft** | Expanded Monster Hunter-style physical traps/explosive ordnance (zero player magic) and Kin & Craft `trophyhunter` village economy | Blast barrels, flash-charges & traps work reliably across vanilla and modded creatures; villagers log and gossip about Gold Crown trophies. |
+| **P06 — Player Melee, Parries, Trauma & Field Medicine** | Phase 0 hooks/AI-interrupt spikes, multi-sample directional swing capsules feeding `ResolveHitZone`, timed parries, armor deflection matrix, 4-state trauma (`Bleed`/`Fracture`/`Concussion`/`Sepsis`) & field medicine | 500-bout arena soak, trauma save/reopen & clean uninstall stat reset pass with zero animation locks or errors. |

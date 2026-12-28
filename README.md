@@ -6,7 +6,7 @@
 
 <img src="docs/media/fangforge-emblem.png" alt="Fang & Forge Emblem" width="260" />
 
-**[Core Spec](docs/specs/INDEX.md)** · **[Hook Up Any Mod (5-Min Guide)](docs/MODDER_COMPAT_GUIDE.md)** · **[Combat Mechanics](docs/specs/COMBAT_MECHANICS.md)** · **[Combat Rewards & Materials](docs/specs/COMBAT_REWARDS_AND_MATERIALS.md)** · **[Plug-In API](docs/specs/PLUGIN_API.md)** · **[Vanilla Drops](docs/specs/VANILLA_DROPS.md)**
+**[Core Spec](docs/specs/INDEX.md)** · **[Hook Up Any Mod (5-Min Guide)](docs/MODDER_COMPAT_GUIDE.md)** · **[Combat Mechanics](docs/specs/COMBAT_MECHANICS.md)** · **[Melee & Field Medicine Design](docs/design/five-ws.md)** · **[Combat Rewards & Materials](docs/specs/COMBAT_REWARDS_AND_MATERIALS.md)** · **[Plug-In API](docs/specs/PLUGIN_API.md)** · **[Vanilla Drops](docs/specs/VANILLA_DROPS.md)**
 
 </div>
 
@@ -53,5 +53,6 @@ Want to plug your own creature mod into **Fang & Forge** with zero DLL dependenc
 
 ## Direction & Tracking
 
-- [North Star](docs/NORTH-STAR.md) — Vision, pillars, and milestones (`P01`–`P05`).
+- [North Star](docs/NORTH-STAR.md) — Vision, pillars, and milestones (`P01`–`P06`).
+- [Player Directional Melee, Trauma & Field Medicine Design](docs/design/five-ws.md) — Five W's, [Gameplay UX](docs/design/gameplay.md), [Outcomes](docs/design/outcomes.md), [Technical Intricacies](docs/design/technical.md), [Game Impact](docs/design/impact.md), and [Scope Check](docs/design/scope-check.md).
 - Work tracking lives on the repository's linked GitHub Project board (`.github/agent-board.json`).

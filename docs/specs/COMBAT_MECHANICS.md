@@ -12,15 +12,15 @@ status: Design Ready (VS 1.22+)
 
 ---
 
-## 1. Clean Architectural Separation from *Edge & Sinew*
+## 1. Unified Two-Layer Combat Architecture (Player Melee/Trauma + Monster Hit-Zones)
 
-**Fang & Forge** and **Edge & Sinew** solve complementary halves of Vintage Story combat and never fight over input or damage pipelines:
+**Fang & Forge** unifies both complementary halves of Vintage Story combat under one roof with clean internal module boundaries so neither layer fights over input or damage pipelines:
 
-| Responsibility | *Edge & Sinew* (Player Combat Mod) | **Fang & Forge** (`EntityBehaviorMonsterCombat`) |
+| Responsibility | **Player Combat & Trauma Layer** (`P06` — `docs/design/`) | **Monster Combat Layer** (`EntityBehaviorMonsterCombat`, Live) |
 |---|---|---|
-| **Domain** | Player-side directional melee swings, parries, weapon poise, stamina, player limb injuries | **Monster-side** hit-zones, part-break HP pools, topples, aerial grounding, monster states (Enraged/Exhausted/Limping), weaknesses & capture |
-| **Damage Hook** | Modifies outgoing player attack timing & player incoming limb damage | Reads `DamageSource` (`HitPosition`, `Type`, weapon tags) in monster's `OnEntityReceiveDamage` |
-| **Synergy When Co-Enabled** | Zero conflict — directional overhead/side swings from *Edge & Sinew* naturally strike Fang & Forge's **Head**, **Wing**, **Tail**, and **Forelimb** hit-zones with pinpoint accuracy! | Fully standalone even without *Edge & Sinew*; works identically with vanilla VS `1.22` melee, spears, bows, and shields. |
+| **Domain** | Player-side directional melee swing arcs, timed parries, weapon reach/poise, combat stamina, player trauma (`Bleed`/`Fracture`/`Concussion`/`Sepsis`) & field medicine | **Monster-side** 6-zone hit-zones, part-break HP pools, tail severs, topples, aerial grounding, monster tempo states (`Calm`/`Enraged`/`Exhausted`/`Limping`), weaknesses & capture |
+| **Damage Contract** | Supplies exact `DamageSource.HitPosition` capsule impact points and explicit `SlashingAttack`/`PiercingAttack`/`BluntAttack` damage types on outgoing swings; evaluates player incoming trauma | Reads `DamageSource` (`HitPosition`, `Type`, weapon tags) in monster `OnEntityReceiveDamage` via `ResolveHitZone` & `ResolveEffectiveDamageClass` |
+| **Standalone & Progressive Delivery** | Designed modularly behind Phase 0 spikes (`docs/design/technical.md` & `docs/design/scope-check.md`) so directional sweeps naturally target monster **Head**, **Wing**, **Tail**, and **Forelimb** hit-zones | Fully playable today with vanilla VS `1.22` melee, spears, mauls, bows, harpoons, and shields while automatically upgrading precision when directional sweeps supply `HitPosition` |
 
 ---
 
