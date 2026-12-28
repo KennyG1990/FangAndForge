@@ -1,0 +1,11 @@
+{
+  "type": "code",
+  "modid": "fangforge",
+  "name": "Fang & Forge",
+  "authors": ["Moshine", "Moshine"],
+  "description": "Monster Hunter-inspired creature carving, dynamic Crown-size loot tables, upgradeable beast weapons, armor sets with set bonuses, resonant building blocks, and a zero-dependency hunting-craft plugin engine for Vintage Story 1.22+ (with native Aetherkin & Kin & Craft integration).",
+  "version": "0.1.0",
+  "dependencies": {
+    "game": "1.22.0"
+  }
+}

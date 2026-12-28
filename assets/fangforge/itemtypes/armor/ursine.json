@@ -1,0 +1,209 @@
+{
+  "code": "armor",
+  "heldTpIdleAnimation": "holdunderarm",
+  "variantgroups": [
+    {
+      "code": "bodypart",
+      "states": [
+        "head",
+        "body",
+        "legs"
+      ]
+    },
+    {
+      "code": "set",
+      "states": [
+        "ursine"
+      ]
+    }
+  ],
+  "shapeByType": {
+    "armor-*": {
+      "base": "game:entity/humanoid/seraph/armor/hide/bear/{bodypart}"
+    }
+  },
+  "texturesByType": {
+    "*": {
+      "seraph": {
+        "base": "game:block/transparent"
+      },
+      "material": {
+        "base": "fangforge:entity/armor/ursine"
+      }
+    }
+  },
+  "behaviors": [
+    {
+      "name": "Wearable"
+    },
+    {
+      "name": "fangforgearmor"
+    }
+  ],
+  "attributes": {
+    "visibleDamageEffect": true,
+    "footStepSound": "game:wearable/leather*",
+    "clothesCategoryByType": {
+      "armor-head-*": "armorhead",
+      "armor-body-*": "armorbody",
+      "armor-legs-*": "armorlegs"
+    },
+    "warmth": 2.5,
+    "attachableToEntity": {
+      "texturePrefixCode": "fangforge-armor-{bodypart}-{set}",
+      "categoryCodeByType": {
+        "armor-head-*": "armorhead",
+        "armor-body-*": "armorbody",
+        "armor-legs-*": "armorlegs"
+      }
+    },
+    "protectionModifiers": {
+      "protectionTier": 3,
+      "relativeProtection": 0.82,
+      "flatDamageReduction": 1.1,
+      "perTierRelativeProtectionLoss": [
+        0.02,
+        0.08
+      ],
+      "perTierFlatDamageReductionLoss": [
+        0.02,
+        0.08
+      ]
+    },
+    "statModifiers": {
+      "rangedWeaponsAcc": -0.02,
+      "healingeffectivness": -0.05,
+      "hungerrate": 0.04,
+      "walkSpeed": -0.02
+    }
+  },
+  "storageFlags": 128,
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "clothing": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "renderAlphaTest": 0.25,
+  "durability": 750,
+  "tpHandTransformByType": {
+    "armor-head-*": {
+      "translation": {
+        "x": -0.82,
+        "y": -2.2,
+        "z": -0.5
+      },
+      "rotation": {
+        "x": 18,
+        "y": 169,
+        "z": 30
+      },
+      "origin": {
+        "x": 0.5,
+        "y": 1.7,
+        "z": 0.5
+      },
+      "scale": 0.64
+    },
+    "armor-body-*": {
+      "translation": {
+        "x": -1,
+        "y": -1.9,
+        "z": -0.5
+      },
+      "rotation": {
+        "x": 97,
+        "y": -168,
+        "z": 94
+      },
+      "origin": {
+        "x": 0.5,
+        "y": 1.5,
+        "z": 0.5
+      },
+      "scale": 0.67
+    },
+    "armor-legs-*": {
+      "translation": {
+        "x": -0.7,
+        "y": -0.6,
+        "z": -0.4
+      },
+      "rotation": {
+        "x": 95,
+        "y": -20,
+        "z": -91
+      },
+      "origin": {
+        "x": 0.5,
+        "y": 0.7,
+        "z": 0.5
+      },
+      "scale": 0.74
+    }
+  },
+  "guiTransformByType": {
+    "armor-head-*": {
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": -26,
+        "y": -46,
+        "z": -180
+      },
+      "origin": {
+        "x": 0.6,
+        "y": 1.72,
+        "z": 0.5
+      },
+      "scale": 2
+    },
+    "armor-body-*": {
+      "translation": {
+        "x": 3,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": -26,
+        "y": -46,
+        "z": -180
+      },
+      "origin": {
+        "x": 0.5,
+        "y": 1.11,
+        "z": 0.5
+      },
+      "scale": 1.37
+    },
+    "armor-legs-*": {
+      "translation": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": -26,
+        "y": -46,
+        "z": -180
+      },
+      "origin": {
+        "x": 0.5,
+        "y": 0.37,
+        "z": 0.53
+      },
+      "scale": 2.14
+    }
+  }
+}

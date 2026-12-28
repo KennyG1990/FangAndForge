@@ -1,0 +1,30 @@
+{
+  "code": "armorsphere",
+  "maxstacksize": 32,
+  "variantgroups": [
+    {
+      "code": "tier",
+      "states": [
+        "bone",
+        "marrow",
+        "crown"
+      ]
+    }
+  ],
+  "textures": {
+    "all": {
+      "base": "fangforge:item/upgrades/armorsphere-{tier}"
+    }
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  }
+}

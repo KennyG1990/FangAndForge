@@ -1,0 +1,42 @@
+{
+  "code": "ungulate",
+  "maxstacksize": 64,
+  "variantgroups": [
+    {
+      "code": "part",
+      "states": [
+        "primehide",
+        "ironhoof",
+        "marrow",
+        "boartusk",
+        "bristleplate",
+        "ramhorn",
+        "crownantler",
+        "monarchheart"
+      ]
+    }
+  ],
+  "textures": {
+    "all": {
+      "base": "fangforge:item/materials/ungulate-{part}"
+    }
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "behaviorsByType": {
+    "@.*(ramhorn|crownantler)$": [
+      {
+        "name": "fangforgetrophy"
+      }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "code": "horror",
+  "maxstacksize": 64,
+  "variantgroups": [
+    {
+      "code": "part",
+      "states": [
+        "carapace",
+        "sinew",
+        "bonebolt",
+        "resonator",
+        "ichor",
+        "sawblade",
+        "gearheart",
+        "coregem"
+      ]
+    }
+  ],
+  "textures": {
+    "all": {
+      "base": "fangforge:item/materials/horror-{part}"
+    }
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "behaviorsByType": {
+    "@.*(gearheart)$": [
+      {
+        "name": "fangforgetrophy"
+      }
+    ]
+  }
+}

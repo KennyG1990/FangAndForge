@@ -1,0 +1,171 @@
+{
+  "code": "falx",
+  "tags": [
+    "weapon",
+    "weapon-melee",
+    "weapon-sword",
+    "tool-sword"
+  ],
+  "damagedby": [
+    "blockbreaking",
+    "attacking"
+  ],
+  "tool": "sword",
+  "variantgroups": [
+    {
+      "code": "branch",
+      "states": [
+        "ursine",
+        "rustbane"
+      ]
+    }
+  ],
+  "behaviors": [
+    {
+      "name": "fangforgeweapon"
+    }
+  ],
+  "shape": {
+    "base": "game:item/tool/blade/falx"
+  },
+  "texturesByType": {
+    "falx-ursine": {
+      "falxstring": {
+        "base": "game:block/cloth/burlap/string"
+      },
+      "thongs": {
+        "base": "game:block/cloth/leather/longstiches"
+      },
+      "woodguard": {
+        "base": "game:block/wood/debarked/aged"
+      },
+      "handle": {
+        "base": "game:block/wood/debarked/aged"
+      },
+      "falxblade": {
+        "base": "fangforge:item/weapons/ursine-blade"
+      },
+      "cloth": {
+        "base": "game:block/transparent"
+      },
+      "handguard": {
+        "base": "game:block/metal/sheet/iron1"
+      },
+      "spinerivet": {
+        "base": "game:block/metal/sheet/iron1"
+      },
+      "pips": {
+        "base": "game:block/transparent"
+      }
+    },
+    "falx-rustbane": {
+      "falxstring": {
+        "base": "game:block/transparent"
+      },
+      "thongs": {
+        "base": "game:block/transparent"
+      },
+      "woodguard": {
+        "base": "game:block/transparent"
+      },
+      "handle": {
+        "base": "game:block/wood/debarked/veryaged"
+      },
+      "falxblade": {
+        "base": "fangforge:item/weapons/rustbane-blade"
+      },
+      "cloth": {
+        "base": "game:block/transparent"
+      },
+      "handguard": {
+        "base": "game:block/metal/sheet/brass1"
+      },
+      "spinerivet": {
+        "base": "game:block/metal/sheet/brass1"
+      },
+      "pips": {
+        "base": "game:block/transparent"
+      }
+    }
+  },
+  "heldTpHitAnimation": "falxhit",
+  "attackRange": 2.75,
+  "attackpowerbytype": {
+    "falx-ursine": 4.6,
+    "falx-rustbane": 4.8
+  },
+  "durabilitybytype": {
+    "falx-ursine": 460,
+    "falx-rustbane": 480
+  },
+  "tooltierbytype": {
+    "falx-ursine": 3,
+    "falx-rustbane": 3
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "tools": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "attributes": {
+    "heldItemPitchFollow": 0.9
+  },
+  "guiTransform": {
+    "translation": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "rotation": {
+      "x": -89,
+      "y": 47,
+      "z": 33
+    },
+    "origin": {
+      "x": 0.37,
+      "y": 0,
+      "z": 0.48
+    },
+    "scale": 1.48
+  },
+  "fpHandTransform": {
+    "translation": {
+      "x": -0.2,
+      "y": -0.2,
+      "z": 0.3
+    },
+    "rotation": {
+      "x": -18,
+      "y": 15,
+      "z": 90
+    },
+    "scale": 2.45
+  },
+  "tpHandTransform": {
+    "translation": {
+      "x": -0.77,
+      "y": 0.02,
+      "z": -0.57
+    },
+    "rotation": {
+      "x": -90,
+      "y": 0,
+      "z": -10
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0,
+      "z": 0.5
+    },
+    "scale": 0.9
+  }
+}

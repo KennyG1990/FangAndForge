@@ -1,0 +1,416 @@
+[
+  {
+    "ingredientPattern": " B ,BMB, B ",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:bone",
+        "quantity": 1
+      },
+      "M": {
+        "type": "item",
+        "code": "fangforge:bear-marrow",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armorsphere-bone",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": " Q ,QMQ, Q ",
+    "ingredients": {
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      },
+      "M": {
+        "type": "item",
+        "code": "fangforge:ungulate-marrow",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armorsphere-marrow",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": " F ,FQF, F ",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "fangforge:canid-alphafang",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-beastslayer",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " R ,RQR, R ",
+    "ingredients": {
+      "R": {
+        "type": "item",
+        "code": "fangforge:horror-resonator",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-horrorsbane",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " G ,GQG, G ",
+    "ingredients": {
+      "G": {
+        "type": "item",
+        "code": "fangforge:bear-tallowgland",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-frostguard",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HHH,CSC",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:bear-thickhide",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:bear-ridgeclaw",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:bear-sinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-head-ursine",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HCH,HSH,HHH",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:bear-thickhide",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:bear-ridgeclaw",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:bear-sinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-body-ursine",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HSH,H H,C C",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:bear-thickhide",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:bear-ridgeclaw",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:bear-sinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-legs-ursine",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " FC,FSC, S ",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "fangforge:bear-fang",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:bear-ridgeclaw",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:bear-sinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:falx-ursine",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " CR,CSR, S ",
+    "ingredients": {
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-carapace",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:horror-resonator",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:horror-sinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:falx-rustbane",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "  F, S ,W  ",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "fangforge:canid-alphafang",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:canid-packsinew",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:spear-canid",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "AS",
+    "shapeless": true,
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:armor-*-ursine",
+        "name": "part"
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:armorsphere-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-{part}-ursine",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WS",
+    "shapeless": true,
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "fangforge:falx-*",
+        "name": "branch"
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:armorsphere-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:falx-{branch}",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WJ",
+    "shapeless": true,
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "fangforge:falx-*",
+        "name": "branch"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:falx-{branch}",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HHH,HPH,WWW",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:bear-thickhide",
+        "quantity": 1
+      },
+      "P": {
+        "type": "item",
+        "code": "fangforge:bear-fang",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "fangforge:trophyblock-ursine",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": "A A,WWW,WWW",
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:ungulate-ramhorn",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "fangforge:trophyblock-antler",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": "CRC,RQR,CRC",
+    "ingredients": {
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-carapace",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:horror-resonator",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "fangforge:trophyblock-horrorward",
+      "quantity": 2
+    }
+  }
+]

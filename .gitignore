@@ -1,0 +1,13 @@
+bin/
+obj/
+run/
+dist/
+FangAndForge.csproj
+.vs/
+.vscode/
+.idea/
+*.user
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

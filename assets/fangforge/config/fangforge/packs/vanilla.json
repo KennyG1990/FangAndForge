@@ -1,0 +1,218 @@
+{
+  "packId": "fangforge:vanilla-core",
+  "priority": 0,
+  "requiredMods": [],
+  "dropProfiles": [
+    {
+      "entityPatterns": ["game:bear-*-adult"],
+      "family": "fangforge:ursidae",
+      "carvePulls": 2,
+      "suppressCrownOnBonded": false,
+      "scaleConfig": {
+        "scaleAttr": "fangforgeScale",
+        "minSpawnScale": 0.88,
+        "maxSpawnScale": 1.26,
+        "maxScale": 1.32,
+        "baseLengthBlocks": 2.1,
+        "indeterminate": false,
+        "silverThreshold": 1.15,
+        "goldThreshold": 1.22,
+        "miniThreshold": 0.90
+      },
+      "drops": [
+        { "code": "fangforge:bear-thickhide", "rarity": "common", "qtyMin": 1, "qtyMax": 3, "chance": 1.0 },
+        { "code": "fangforge:bear-sinew", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.95 },
+        { "code": "fangforge:bear-ridgeclaw", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.75 },
+        { "code": "fangforge:bear-fang", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.65 },
+        { "code": "fangforge:bear-tallowgland", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.42 },
+        { "code": "fangforge:bear-marrow", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.35 },
+        { "code": "fangforge:bear-skullplate", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.20, "minCrown": "silver", "stampTrophyRecord": true },
+        { "code": "fangforge:bear-crownpelt", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.32, "minCrown": "gold", "stampTrophyRecord": true }
+      ],
+      "partBreakDrops": [
+        { "code": "fangforge:bear-ridgeclaw", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 },
+        { "code": "fangforge:bear-skullplate", "qtyMin": 1, "qtyMax": 1, "chance": 0.45, "stampTrophyRecord": true }
+      ]
+    },
+    {
+      "entityPatterns": ["game:wolf-*", "game:hyena-*"],
+      "family": "fangforge:canidae",
+      "carvePulls": 1,
+      "suppressCrownOnBonded": false,
+      "scaleConfig": {
+        "scaleAttr": "fangforgeScale",
+        "minSpawnScale": 0.86,
+        "maxSpawnScale": 1.24,
+        "maxScale": 1.28,
+        "baseLengthBlocks": 1.4,
+        "indeterminate": false,
+        "silverThreshold": 1.14,
+        "goldThreshold": 1.20,
+        "miniThreshold": 0.88
+      },
+      "drops": [
+        { "code": "fangforge:canid-pelt", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
+        { "code": "fangforge:canid-packsinew", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.90 },
+        { "code": "fangforge:canid-dewclaw", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.70 },
+        { "code": "fangforge:canid-alphafang", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.60 },
+        { "code": "fangforge:canid-howlsac", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.32 },
+        { "code": "fangforge:canid-ribplate", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.28 },
+        { "code": "fangforge:canid-alphamantle", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.22, "minCrown": "silver", "stampTrophyRecord": true }
+      ],
+      "partBreakDrops": [
+        { "code": "fangforge:canid-alphafang", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 }
+      ]
+    },
+    {
+      "entityPatterns": ["game:moose-adult*", "game:deer-*-adult*", "game:sheep-bighorn-*", "game:pig-wild-*"],
+      "family": "fangforge:ungulata",
+      "carvePulls": 2,
+      "suppressCrownOnBonded": false,
+      "scaleConfig": {
+        "scaleAttr": "fangforgeScale",
+        "minSpawnScale": 0.88,
+        "maxSpawnScale": 1.25,
+        "maxScale": 1.30,
+        "baseLengthBlocks": 2.0,
+        "indeterminate": false,
+        "silverThreshold": 1.15,
+        "goldThreshold": 1.21,
+        "miniThreshold": 0.90
+      },
+      "drops": [
+        { "code": "fangforge:ungulate-primehide", "rarity": "common", "qtyMin": 1, "qtyMax": 3, "chance": 1.0 },
+        { "code": "fangforge:ungulate-ironhoof", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.85 },
+        { "code": "fangforge:ungulate-marrow", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.65 },
+        { "code": "fangforge:ungulate-boartusk", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.50 },
+        { "code": "fangforge:ungulate-bristleplate", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.38 },
+        { "code": "fangforge:ungulate-ramhorn", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.35, "stampTrophyRecord": true },
+        { "code": "fangforge:ungulate-crownantler", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.25, "minCrown": "silver", "stampTrophyRecord": true },
+        { "code": "fangforge:ungulate-monarchheart", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.28, "minCrown": "gold" }
+      ],
+      "partBreakDrops": [
+        { "code": "fangforge:ungulate-crownantler", "qtyMin": 1, "qtyMax": 1, "chance": 0.65, "stampTrophyRecord": true }
+      ]
+    },
+    {
+      "entityPatterns": ["game:drifter-*", "game:shiver-*", "game:bowtorn-*", "game:locust-*", "game:bell*"],
+      "family": "fangforge:temporal-horrors",
+      "carvePulls": 1,
+      "suppressCrownOnBonded": false,
+      "dropOnDeathIfNotHarvestable": true,
+      "scaleConfig": {
+        "scaleAttr": "fangforgeScale",
+        "minSpawnScale": 0.90,
+        "maxSpawnScale": 1.24,
+        "maxScale": 1.30,
+        "baseLengthBlocks": 1.5,
+        "indeterminate": false,
+        "silverThreshold": 1.14,
+        "goldThreshold": 1.20,
+        "miniThreshold": 0.92
+      },
+      "drops": [
+        { "code": "fangforge:horror-carapace", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
+        { "code": "fangforge:horror-sinew", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.85 },
+        { "code": "fangforge:horror-bonebolt", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.55 },
+        { "code": "fangforge:horror-resonator", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 1, "chance": 0.45 },
+        { "code": "fangforge:horror-ichor", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.35 },
+        { "code": "fangforge:horror-sawblade", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.25 },
+        { "code": "fangforge:horror-gearheart", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.18, "minCrown": "silver", "stampTrophyRecord": true },
+        { "code": "fangforge:horror-coregem", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.22, "minCrown": "gold" }
+      ],
+      "partBreakDrops": [
+        { "code": "fangforge:horror-resonator", "qtyMin": 1, "qtyMax": 1, "chance": 0.85 }
+      ]
+    }
+  ],
+  "armorSets": [
+    {
+      "setId": "fangforge:ursine",
+      "displayName": "Ursine Warplate",
+      "pieces": {
+        "head": "fangforge:armor-head-ursine",
+        "body": "fangforge:armor-body-ursine",
+        "legs": "fangforge:armor-legs-ursine"
+      },
+      "upgradeParts": {
+        "lv2": "fangforge:bear-thickhide",
+        "lv3": "fangforge:bear-ridgeclaw",
+        "lv4": "fangforge:bear-skullplate",
+        "lv5": "fangforge:bear-crownpelt"
+      },
+      "bonus2pc": {
+        "name": "Grizzly Fortitude",
+        "summary": "+12% Melee Damage & +15% Animal Loot Yield",
+        "stats": { "meleeWeaponsDamage": 0.12, "animalLootDropRate": 0.15 }
+      },
+      "bonus3pc": {
+        "name": "Apex Winterblood",
+        "summary": "+8% Walk Speed, Blizzard Core Warmth & +15% Health",
+        "stats": { "walkspeed": 0.08, "maxhealthExtraPoints": 3.0 },
+        "customHook": "fangforge:ursine_warmth_3pc"
+      }
+    }
+  ],
+  "weaponLines": [
+    {
+      "code": "fangforge:falx-ursine",
+      "weaponClass": "falx",
+      "ranks": [
+        { "rank": 1, "damage": 4.6, "tier": 3, "durability": 460, "sockets": 1, "majorSockets": 0 },
+        { "rank": 2, "damage": 5.5, "tier": 4, "durability": 820, "sockets": 2, "majorSockets": 0 },
+        { "rank": 3, "damage": 6.4, "tier": 5, "durability": 1240, "sockets": 2, "majorSockets": 1 },
+        { "rank": 4, "damage": 7.4, "tier": 6, "durability": 1700, "sockets": 3, "majorSockets": 2 }
+      ],
+      "innateTraits": [
+        { "type": "bonusDamageVsTags", "tags": ["animal", "predator"], "multiplier": 1.25 }
+      ]
+    },
+    {
+      "code": "fangforge:falx-rustbane",
+      "weaponClass": "falx",
+      "ranks": [
+        { "rank": 1, "damage": 4.8, "tier": 3, "durability": 480, "sockets": 1, "majorSockets": 0 },
+        { "rank": 2, "damage": 5.8, "tier": 4, "durability": 860, "sockets": 2, "majorSockets": 0 },
+        { "rank": 3, "damage": 6.8, "tier": 5, "durability": 1320, "sockets": 2, "majorSockets": 1 },
+        { "rank": 4, "damage": 7.8, "tier": 6, "durability": 1800, "sockets": 3, "majorSockets": 2 }
+      ],
+      "innateTraits": [
+        { "type": "bonusDamageVsTags", "tags": ["drifter", "shiver", "bowtorn", "locust"], "multiplier": 1.35 },
+        { "type": "customHook", "hookId": "fangforge:rustbane_stability", "value": 0.025 }
+      ]
+    },
+    {
+      "code": "fangforge:spear-canid",
+      "weaponClass": "spear",
+      "ranks": [
+        { "rank": 1, "damage": 4.4, "tier": 3, "durability": 420, "sockets": 1, "majorSockets": 0 },
+        { "rank": 2, "damage": 5.2, "tier": 4, "durability": 740, "sockets": 2, "majorSockets": 0 },
+        { "rank": 3, "damage": 6.0, "tier": 5, "durability": 1100, "sockets": 2, "majorSockets": 1 },
+        { "rank": 4, "damage": 6.9, "tier": 6, "durability": 1520, "sockets": 3, "majorSockets": 2 }
+      ],
+      "innateTraits": [
+        { "type": "bonusDamageVsTags", "tags": ["animal"], "multiplier": 1.20 }
+      ]
+    }
+  ],
+  "jewels": [
+    {
+      "code": "fangforge:jewel-beastslayer",
+      "slotSize": "minor",
+      "displayLabel": "Beast-Slayer",
+      "traits": [{ "type": "bonusDamageVsTags", "tags": ["animal"], "multiplier": 1.15 }]
+    },
+    {
+      "code": "fangforge:jewel-horrorsbane",
+      "slotSize": "major",
+      "displayLabel": "Horror's Bane",
+      "traits": [{ "type": "bonusDamageVsTags", "tags": ["drifter", "shiver", "bowtorn", "locust"], "multiplier": 1.25 }]
+    },
+    {
+      "code": "fangforge:jewel-frostguard",
+      "slotSize": "minor",
+      "displayLabel": "Frostguard",
+      "traits": [{ "type": "warmth", "value": 2.0 }]
+    }
+  ]
+}

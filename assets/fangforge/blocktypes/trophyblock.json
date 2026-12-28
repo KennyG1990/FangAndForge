@@ -1,0 +1,50 @@
+{
+  "code": "trophyblock",
+  "variantgroups": [
+    {
+      "code": "kind",
+      "states": [
+        "ursine",
+        "antler",
+        "horrorward"
+      ]
+    }
+  ],
+  "drawtype": "Cube",
+  "blockmaterial": "Wood",
+  "resistance": 2.5,
+  "lightAbsorption": 99,
+  "lightHsvByType": {
+    "trophyblock-horrorward": [
+      18,
+      4,
+      15
+    ],
+    "*": [
+      0,
+      0,
+      0
+    ]
+  },
+  "textures": {
+    "all": {
+      "base": "fangforge:block/trophy-{kind}"
+    }
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "decorative": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "sounds": {
+    "place": "game:block/planks",
+    "hit": "game:block/planks",
+    "break": "game:block/planks"
+  }
+}

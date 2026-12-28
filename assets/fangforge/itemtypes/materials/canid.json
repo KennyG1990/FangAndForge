@@ -1,0 +1,41 @@
+{
+  "code": "canid",
+  "maxstacksize": 64,
+  "variantgroups": [
+    {
+      "code": "part",
+      "states": [
+        "pelt",
+        "packsinew",
+        "dewclaw",
+        "alphafang",
+        "howlsac",
+        "ribplate",
+        "alphamantle"
+      ]
+    }
+  ],
+  "textures": {
+    "all": {
+      "base": "fangforge:item/materials/canid-{part}"
+    }
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "behaviorsByType": {
+    "@.*(alphamantle)$": [
+      {
+        "name": "fangforgetrophy"
+      }
+    ]
+  }
+}

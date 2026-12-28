@@ -1,0 +1,81 @@
+{
+  "code": "spear",
+  "class": "ItemSpear",
+  "tags": [
+    "weapon",
+    "weapon-melee",
+    "weapon-spear"
+  ],
+  "damagedby": [
+    "attacking"
+  ],
+  "tool": "spear",
+  "variantgroups": [
+    {
+      "code": "branch",
+      "states": [
+        "canid"
+      ]
+    }
+  ],
+  "behaviors": [
+    {
+      "name": "AnimationAuthoritative"
+    },
+    {
+      "name": "fangforgeweapon"
+    }
+  ],
+  "shape": {
+    "base": "game:item/tool/spear/metal-iron"
+  },
+  "textures": {
+    "ingot": {
+      "base": "fangforge:item/weapons/canid-spear"
+    }
+  },
+  "heldTpIdleAnimation": "spearidle",
+  "heldRightReadyAnimation": "spearidle",
+  "heldTpHitAnimation": "spearhit",
+  "attackRange": 3.6,
+  "attackpower": 4.4,
+  "durability": 420,
+  "tooltier": 3,
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "tools": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "attributes": {
+    "heldItemPitchFollow": 1,
+    "damage": 6.5,
+    "spearEntityCode": "game:spear-generic-iron"
+  },
+  "guiTransform": {
+    "translation": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "rotation": {
+      "x": -48,
+      "y": 40,
+      "z": -38
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0.5,
+      "z": 0.5
+    },
+    "scale": 1.15
+  }
+}

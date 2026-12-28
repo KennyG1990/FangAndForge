@@ -1,0 +1,42 @@
+{
+  "code": "bear",
+  "maxstacksize": 64,
+  "variantgroups": [
+    {
+      "code": "part",
+      "states": [
+        "thickhide",
+        "sinew",
+        "ridgeclaw",
+        "fang",
+        "tallowgland",
+        "marrow",
+        "skullplate",
+        "crownpelt"
+      ]
+    }
+  ],
+  "textures": {
+    "all": {
+      "base": "fangforge:item/materials/bear-{part}"
+    }
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "behaviorsByType": {
+    "@.*(skullplate|crownpelt)$": [
+      {
+        "name": "fangforgetrophy"
+      }
+    ]
+  }
+}
