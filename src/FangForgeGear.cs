@@ -32,6 +32,15 @@ namespace FangAndForge
             this.api = api;
         }
 
+        /// <summary>
+        /// Ensures behavior API binding even on vanilla subclasses like <see cref="Vintagestory.GameContent.ItemBow"/>
+        /// whose <c>OnLoaded</c> omits <c>base.OnLoaded(api)</c>.
+        /// </summary>
+        internal void EnsureApi(ICoreAPI api)
+        {
+            if (this.api == null && api != null) this.api = api;
+        }
+
         public static int GetRank(ItemStack stack) =>
             GameMath.Clamp(stack?.Attributes?.GetInt(AttrRank, 1) ?? 1, 1, 4);
 
@@ -285,6 +294,11 @@ namespace FangAndForge
         {
             base.OnLoaded(api);
             this.api = api;
+        }
+
+        internal void EnsureApi(ICoreAPI api)
+        {
+            if (this.api == null && api != null) this.api = api;
         }
 
         public static int GetLevel(ItemStack stack) =>

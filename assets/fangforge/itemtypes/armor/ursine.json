@@ -15,7 +15,9 @@
       "states": [
         "ursine",
         "stalker",
-        "clockwork"
+        "clockwork",
+        "tusker",
+        "monarch"
       ]
     }
   ],
@@ -31,6 +33,18 @@
     },
     "armor-*-clockwork": {
       "base": "game:entity/humanoid/seraph/armor/plate/{bodypart}"
+    },
+    "armor-head-tusker": {
+      "base": "game:entity/humanoid/seraph/armor/brigandine/head-iron"
+    },
+    "armor-*-tusker": {
+      "base": "game:entity/humanoid/seraph/armor/brigandine/{bodypart}"
+    },
+    "armor-head-monarch": {
+      "base": "game:entity/humanoid/seraph/armor/scale/head-iron"
+    },
+    "armor-*-monarch": {
+      "base": "game:entity/humanoid/seraph/armor/scale/{bodypart}"
     }
   },
   "texturesByType": {
@@ -55,6 +69,8 @@
     "visibleDamageEffect": true,
     "footStepSoundByType": {
       "armor-body-clockwork": "game:wearable/plate*",
+      "armor-body-tusker": "game:wearable/brigandine*",
+      "armor-body-monarch": "game:wearable/scale*",
       "armor-body-*": "game:wearable/leather*"
     },
     "clothesCategoryByType": {
@@ -65,7 +81,9 @@
     "warmthByType": {
       "armor-*-ursine": 2.5,
       "armor-*-stalker": 1.6,
-      "armor-*-clockwork": 1.0
+      "armor-*-clockwork": 1.0,
+      "armor-*-tusker": 2.0,
+      "armor-*-monarch": 2.8
     },
     "attachableToEntity": {
       "texturePrefixCode": "fangforge-armor-{bodypart}-{set}",
@@ -76,24 +94,59 @@
       },
       "disableElementsByType": {
         "armor-head-clockwork": [
-          "hidehat", "hoodshoulder", "hoodupperover", "Hair tile upper part",
-          "ponytailhigh", "ponytaillow", "Hair", "hair-uncovered",
-          "sidehigh", "sidelow", "bangs", "hidebeardfront"
+          "hidehat",
+          "hoodshoulder",
+          "hoodupperover",
+          "Hair tile upper part",
+          "ponytailhigh",
+          "ponytaillow",
+          "Hair",
+          "hair-uncovered",
+          "sidehigh",
+          "sidelow",
+          "bangs",
+          "hidebeardfront"
         ],
         "armor-head-*": [
-          "hidehat", "Hair tile upper part", "ponytailhigh", "ponytaillow",
-          "hair-uncovered", "sidehigh", "sidelow", "bangs"
+          "hidehat",
+          "Hair tile upper part",
+          "ponytailhigh",
+          "ponytaillow",
+          "hair-uncovered",
+          "sidehigh",
+          "sidelow",
+          "bangs"
         ],
         "armor-body-*": [
-          "Waist", "hideupperarm", "hidelowerarm", "mittenfrill-l", "mittenfrill-r",
-          "glovefrill-l", "glovefrill-r", "ShirtFrontTile", "ShirtBackTile",
-          "coatFrontTile", "coatBackTile", "shouldertextureFrontTile", "shouldertextureBackTile"
+          "Waist",
+          "hideupperarm",
+          "hidelowerarm",
+          "mittenfrill-l",
+          "mittenfrill-r",
+          "glovefrill-l",
+          "glovefrill-r",
+          "ShirtFrontTile",
+          "ShirtBackTile",
+          "coatFrontTile",
+          "coatBackTile",
+          "shouldertextureFrontTile",
+          "shouldertextureBackTile"
         ],
-        "armor-legs-clockwork": ["shoeL", "shoeR"],
-        "armor-legs-*": ["hideshoeL", "hideshoeR", "shoefluffL", "shoefluffR"]
+        "armor-legs-clockwork": [
+          "shoeL",
+          "shoeR"
+        ],
+        "armor-legs-*": [
+          "hideshoeL",
+          "hideshoeR",
+          "shoefluffL",
+          "shoefluffR"
+        ]
       },
       "keepElementsByType": {
-        "armor-head-*": ["hair-covered"]
+        "armor-head-*": [
+          "hair-covered"
+        ]
       }
     },
     "protectionModifiersByType": {
@@ -101,22 +154,66 @@
         "protectionTier": 3,
         "relativeProtection": 0.82,
         "flatDamageReduction": 1.1,
-        "perTierRelativeProtectionLoss": [0.02, 0.08],
-        "perTierFlatDamageReductionLoss": [0.02, 0.08]
+        "perTierRelativeProtectionLoss": [
+          0.02,
+          0.08
+        ],
+        "perTierFlatDamageReductionLoss": [
+          0.02,
+          0.08
+        ]
       },
       "armor-*-stalker": {
         "protectionTier": 2,
         "relativeProtection": 0.74,
         "flatDamageReduction": 0.75,
-        "perTierRelativeProtectionLoss": [0.03, 0.09],
-        "perTierFlatDamageReductionLoss": [0.03, 0.09]
+        "perTierRelativeProtectionLoss": [
+          0.03,
+          0.09
+        ],
+        "perTierFlatDamageReductionLoss": [
+          0.03,
+          0.09
+        ]
       },
       "armor-*-clockwork": {
         "protectionTier": 4,
-        "relativeProtection": 0.90,
+        "relativeProtection": 0.9,
         "flatDamageReduction": 1.55,
-        "perTierRelativeProtectionLoss": [0.015, 0.06],
-        "perTierFlatDamageReductionLoss": [0.015, 0.06]
+        "perTierRelativeProtectionLoss": [
+          0.015,
+          0.06
+        ],
+        "perTierFlatDamageReductionLoss": [
+          0.015,
+          0.06
+        ]
+      },
+      "armor-*-tusker": {
+        "protectionTier": 3,
+        "relativeProtection": 0.84,
+        "flatDamageReduction": 1.2,
+        "perTierRelativeProtectionLoss": [
+          0.02,
+          0.08
+        ],
+        "perTierFlatDamageReductionLoss": [
+          0.02,
+          0.08
+        ]
+      },
+      "armor-*-monarch": {
+        "protectionTier": 3,
+        "relativeProtection": 0.8,
+        "flatDamageReduction": 1.05,
+        "perTierRelativeProtectionLoss": [
+          0.02,
+          0.08
+        ],
+        "perTierFlatDamageReductionLoss": [
+          0.02,
+          0.08
+        ]
       }
     },
     "statModifiersByType": {
@@ -134,24 +231,46 @@
       },
       "armor-*-clockwork": {
         "rangedWeaponsAcc": -0.06,
-        "healingeffectivness": -0.10,
+        "healingeffectivness": -0.1,
         "hungerrate": 0.08,
         "walkSpeed": -0.05
+      },
+      "armor-*-tusker": {
+        "rangedWeaponsAcc": -0.02,
+        "healingeffectivness": -0.04,
+        "hungerrate": 0.03,
+        "walkSpeed": -0.02
+      },
+      "armor-*-monarch": {
+        "rangedWeaponsAcc": 0.05,
+        "healingeffectivness": 0.0,
+        "hungerrate": 0.02,
+        "walkSpeed": 0.03
       }
     }
   },
   "storageFlags": 128,
   "creativeinventory": {
-    "general": ["*"],
-    "items": ["*"],
-    "clothing": ["*"],
-    "fangforge": ["*"]
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "clothing": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
   },
   "renderAlphaTest": 0.25,
   "durabilityByType": {
     "armor-*-ursine": 750,
     "armor-*-stalker": 640,
-    "armor-*-clockwork": 1100
+    "armor-*-clockwork": 1100,
+    "armor-*-tusker": 880,
+    "armor-*-monarch": 820
   },
   "tpHandTransformByType": {
     "armor-head-*": {

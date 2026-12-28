@@ -4,7 +4,9 @@
   "requiredMods": [],
   "dropProfiles": [
     {
-      "entityPatterns": ["game:bear-*-adult-*"],
+      "entityPatterns": [
+        "game:bear-*-adult-*"
+      ],
       "family": "fangforge:ursidae",
       "carvePulls": 2,
       "suppressCrownOnBonded": false,
@@ -17,32 +19,113 @@
         "indeterminate": false,
         "silverThreshold": 1.15,
         "goldThreshold": 1.22,
-        "miniThreshold": 0.90
+        "miniThreshold": 0.9
       },
       "drops": [
-        { "code": "fangforge:bear-thickhide", "rarity": "common", "qtyMin": 1, "qtyMax": 3, "chance": 1.0 },
-        { "code": "fangforge:bear-sinew", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.95 },
-        { "code": "fangforge:bear-ridgeclaw", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.75 },
-        { "code": "fangforge:bear-fang", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.65 },
-        { "code": "fangforge:bear-tallowgland", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.42 },
-        { "code": "fangforge:bear-marrow", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.35 },
-        { "code": "fangforge:bear-skullplate", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.20, "minCrown": "silver", "stampTrophyRecord": true },
-        { "code": "fangforge:bear-crownpelt", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.32, "minCrown": "gold", "stampTrophyRecord": true }
+        {
+          "code": "fangforge:bear-thickhide",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 3,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:bear-sinew",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.95
+        },
+        {
+          "code": "fangforge:bear-ridgeclaw",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.75
+        },
+        {
+          "code": "fangforge:bear-fang",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.65
+        },
+        {
+          "code": "fangforge:bear-tallowgland",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.42
+        },
+        {
+          "code": "fangforge:bear-marrow",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.35
+        },
+        {
+          "code": "fangforge:bear-skullplate",
+          "rarity": "mantle",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.2,
+          "minCrown": "silver",
+          "stampTrophyRecord": true
+        },
+        {
+          "code": "fangforge:bear-crownpelt",
+          "rarity": "ancient",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.32,
+          "minCrown": "gold",
+          "stampTrophyRecord": true
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:bear-ridgeclaw", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 },
-        { "code": "fangforge:bear-skullplate", "qtyMin": 1, "qtyMax": 1, "chance": 0.45, "stampTrophyRecord": true }
+        {
+          "code": "fangforge:bear-ridgeclaw",
+          "qtyMin": 2,
+          "qtyMax": 2,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:bear-skullplate",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.45,
+          "stampTrophyRecord": true
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "limbs", "carapace", "core"],
-        "weaknesses": ["fire", "pierce"],
+        "breakableZones": [
+          "head",
+          "limbs",
+          "carapace",
+          "core"
+        ],
+        "weaknesses": [
+          "fire",
+          "pierce"
+        ],
         "zoneBreakDrops": {
-          "head": [{ "code": "fangforge:bear-fang", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 }]
+          "head": [
+            {
+              "code": "fangforge:bear-fang",
+              "qtyMin": 2,
+              "qtyMax": 2,
+              "chance": 1.0
+            }
+          ]
         }
       }
     },
     {
-      "entityPatterns": ["game:wolf-*-adult-*", "game:hyena-*-adult-*"],
+      "entityPatterns": [
+        "game:wolf-*-adult-*",
+        "game:hyena-*-adult-*"
+      ],
       "family": "fangforge:canidae",
       "carvePulls": 1,
       "suppressCrownOnBonded": false,
@@ -54,32 +137,103 @@
         "baseLengthBlocks": 1.4,
         "indeterminate": false,
         "silverThreshold": 1.14,
-        "goldThreshold": 1.20,
+        "goldThreshold": 1.2,
         "miniThreshold": 0.88
       },
       "drops": [
-        { "code": "fangforge:canid-pelt", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
-        { "code": "fangforge:canid-packsinew", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.90 },
-        { "code": "fangforge:canid-dewclaw", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.70 },
-        { "code": "fangforge:canid-alphafang", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.60 },
-        { "code": "fangforge:canid-howlsac", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.32 },
-        { "code": "fangforge:canid-ribplate", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.28 },
-        { "code": "fangforge:canid-alphamantle", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.22, "minCrown": "silver", "stampTrophyRecord": true }
+        {
+          "code": "fangforge:canid-pelt",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:canid-packsinew",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.9
+        },
+        {
+          "code": "fangforge:canid-dewclaw",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.7
+        },
+        {
+          "code": "fangforge:canid-alphafang",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.6
+        },
+        {
+          "code": "fangforge:canid-howlsac",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.32
+        },
+        {
+          "code": "fangforge:canid-ribplate",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.28
+        },
+        {
+          "code": "fangforge:canid-alphamantle",
+          "rarity": "mantle",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.22,
+          "minCrown": "silver",
+          "stampTrophyRecord": true
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:canid-alphafang", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 }
+        {
+          "code": "fangforge:canid-alphafang",
+          "qtyMin": 2,
+          "qtyMax": 2,
+          "chance": 1.0
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "tail", "limbs"],
-        "weaknesses": ["slash"],
+        "breakableZones": [
+          "head",
+          "tail",
+          "limbs"
+        ],
+        "weaknesses": [
+          "slash"
+        ],
         "zoneBreakDrops": {
-          "head": [{ "code": "fangforge:canid-alphafang", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 }],
-          "tail": [{ "code": "fangforge:canid-pelt", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 }]
+          "head": [
+            {
+              "code": "fangforge:canid-alphafang",
+              "qtyMin": 1,
+              "qtyMax": 2,
+              "chance": 1.0
+            }
+          ],
+          "tail": [
+            {
+              "code": "fangforge:canid-pelt",
+              "qtyMin": 1,
+              "qtyMax": 2,
+              "chance": 1.0
+            }
+          ]
         }
       }
     },
     {
-      "entityPatterns": ["game:deer-*-adult-*"],
+      "entityPatterns": [
+        "game:deer-*-adult-*"
+      ],
       "family": "fangforge:cervidae",
       "carvePulls": 2,
       "suppressCrownOnBonded": false,
@@ -87,33 +241,89 @@
         "scaleAttr": "fangforgeScale",
         "minSpawnScale": 0.88,
         "maxSpawnScale": 1.25,
-        "maxScale": 1.30,
+        "maxScale": 1.3,
         "baseLengthBlocks": 2.1,
         "indeterminate": false,
         "silverThreshold": 1.15,
         "goldThreshold": 1.21,
-        "miniThreshold": 0.90
+        "miniThreshold": 0.9
       },
       "drops": [
-        { "code": "fangforge:ungulate-primehide", "rarity": "common", "qtyMin": 1, "qtyMax": 3, "chance": 1.0 },
-        { "code": "fangforge:ungulate-ironhoof", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.85 },
-        { "code": "fangforge:ungulate-marrow", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.65 },
-        { "code": "fangforge:ungulate-crownantler", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.30, "minCrown": "silver", "stampTrophyRecord": true },
-        { "code": "fangforge:ungulate-monarchheart", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.28, "minCrown": "gold" }
+        {
+          "code": "fangforge:ungulate-primehide",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 3,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:ungulate-ironhoof",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.85
+        },
+        {
+          "code": "fangforge:ungulate-marrow",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.65
+        },
+        {
+          "code": "fangforge:ungulate-crownantler",
+          "rarity": "mantle",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.3,
+          "minCrown": "silver",
+          "stampTrophyRecord": true
+        },
+        {
+          "code": "fangforge:ungulate-monarchheart",
+          "rarity": "ancient",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.28,
+          "minCrown": "gold"
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:ungulate-crownantler", "qtyMin": 1, "qtyMax": 1, "chance": 0.70, "stampTrophyRecord": true }
+        {
+          "code": "fangforge:ungulate-crownantler",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.7,
+          "stampTrophyRecord": true
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "limbs"],
-        "weaknesses": ["pierce", "slash"],
+        "breakableZones": [
+          "head",
+          "limbs"
+        ],
+        "weaknesses": [
+          "pierce",
+          "slash"
+        ],
         "zoneBreakDrops": {
-          "head": [{ "code": "fangforge:ungulate-crownantler", "qtyMin": 1, "qtyMax": 1, "chance": 1.0, "stampTrophyRecord": true }]
+          "head": [
+            {
+              "code": "fangforge:ungulate-crownantler",
+              "qtyMin": 1,
+              "qtyMax": 1,
+              "chance": 1.0,
+              "stampTrophyRecord": true
+            }
+          ]
         }
       }
     },
     {
-      "entityPatterns": ["game:sheep-bighorn-adult-*", "game:sheep-mouflon-adult-*"],
+      "entityPatterns": [
+        "game:sheep-bighorn-adult-*",
+        "game:sheep-mouflon-adult-*"
+      ],
       "family": "fangforge:caprinae",
       "carvePulls": 1,
       "suppressCrownOnBonded": false,
@@ -125,29 +335,84 @@
         "baseLengthBlocks": 1.5,
         "indeterminate": false,
         "silverThreshold": 1.14,
-        "goldThreshold": 1.20,
-        "miniThreshold": 0.90
+        "goldThreshold": 1.2,
+        "miniThreshold": 0.9
       },
       "drops": [
-        { "code": "fangforge:ungulate-primehide", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
-        { "code": "fangforge:ungulate-ironhoof", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.85 },
-        { "code": "fangforge:ungulate-marrow", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 1, "chance": 0.55 },
-        { "code": "fangforge:ungulate-ramhorn", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.50, "stampTrophyRecord": true },
-        { "code": "fangforge:ungulate-monarchheart", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.24, "minCrown": "gold" }
+        {
+          "code": "fangforge:ungulate-primehide",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:ungulate-ironhoof",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.85
+        },
+        {
+          "code": "fangforge:ungulate-marrow",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.55
+        },
+        {
+          "code": "fangforge:ungulate-ramhorn",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.5,
+          "stampTrophyRecord": true
+        },
+        {
+          "code": "fangforge:ungulate-monarchheart",
+          "rarity": "ancient",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.24,
+          "minCrown": "gold"
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:ungulate-ramhorn", "qtyMin": 1, "qtyMax": 1, "chance": 0.90, "stampTrophyRecord": true }
+        {
+          "code": "fangforge:ungulate-ramhorn",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.9,
+          "stampTrophyRecord": true
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "limbs"],
-        "weaknesses": ["blunt", "pierce"],
+        "breakableZones": [
+          "head",
+          "limbs"
+        ],
+        "weaknesses": [
+          "blunt",
+          "pierce"
+        ],
         "zoneBreakDrops": {
-          "head": [{ "code": "fangforge:ungulate-ramhorn", "qtyMin": 1, "qtyMax": 1, "chance": 1.0, "stampTrophyRecord": true }]
+          "head": [
+            {
+              "code": "fangforge:ungulate-ramhorn",
+              "qtyMin": 1,
+              "qtyMax": 1,
+              "chance": 1.0,
+              "stampTrophyRecord": true
+            }
+          ]
         }
       }
     },
     {
-      "entityPatterns": ["game:pig-*-adult-*", "game:pig-*-elder-*"],
+      "entityPatterns": [
+        "game:pig-*-adult-*",
+        "game:pig-*-elder-*"
+      ],
       "family": "fangforge:suidae",
       "carvePulls": 1,
       "suppressCrownOnBonded": false,
@@ -155,112 +420,290 @@
         "scaleAttr": "fangforgeScale",
         "minSpawnScale": 0.88,
         "maxSpawnScale": 1.25,
-        "maxScale": 1.30,
+        "maxScale": 1.3,
         "baseLengthBlocks": 1.4,
         "indeterminate": false,
         "silverThreshold": 1.15,
         "goldThreshold": 1.21,
-        "miniThreshold": 0.90
+        "miniThreshold": 0.9
       },
       "drops": [
-        { "code": "fangforge:ungulate-primehide", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
-        { "code": "fangforge:ungulate-marrow", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 1, "chance": 0.55 },
-        { "code": "fangforge:ungulate-boartusk", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.72 },
-        { "code": "fangforge:ungulate-bristleplate", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.45 },
-        { "code": "fangforge:ungulate-monarchheart", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.22, "minCrown": "gold" }
+        {
+          "code": "fangforge:ungulate-primehide",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:ungulate-marrow",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.55
+        },
+        {
+          "code": "fangforge:ungulate-boartusk",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.72
+        },
+        {
+          "code": "fangforge:ungulate-bristleplate",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.45
+        },
+        {
+          "code": "fangforge:ungulate-monarchheart",
+          "rarity": "ancient",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.22,
+          "minCrown": "gold"
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:ungulate-boartusk", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 }
+        {
+          "code": "fangforge:ungulate-boartusk",
+          "qtyMin": 2,
+          "qtyMax": 2,
+          "chance": 1.0
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "carapace", "limbs"],
-        "weaknesses": ["pierce", "blunt"],
+        "breakableZones": [
+          "head",
+          "carapace",
+          "limbs"
+        ],
+        "weaknesses": [
+          "pierce",
+          "blunt"
+        ],
         "zoneBreakDrops": {
-          "head": [{ "code": "fangforge:ungulate-boartusk", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 }],
-          "carapace": [{ "code": "fangforge:ungulate-bristleplate", "qtyMin": 1, "qtyMax": 1, "chance": 1.0 }]
+          "head": [
+            {
+              "code": "fangforge:ungulate-boartusk",
+              "qtyMin": 1,
+              "qtyMax": 2,
+              "chance": 1.0
+            }
+          ],
+          "carapace": [
+            {
+              "code": "fangforge:ungulate-bristleplate",
+              "qtyMin": 1,
+              "qtyMax": 1,
+              "chance": 1.0
+            }
+          ]
         }
       }
     },
     {
-      "entityPatterns": ["game:drifter-*", "game:shiver-*"],
+      "entityPatterns": [
+        "game:drifter-*",
+        "game:shiver-*"
+      ],
       "family": "fangforge:rust-fiends",
       "carvePulls": 1,
       "suppressCrownOnBonded": false,
       "dropOnDeathIfNotHarvestable": true,
       "scaleConfig": {
         "scaleAttr": "fangforgeScale",
-        "minSpawnScale": 0.90,
+        "minSpawnScale": 0.9,
         "maxSpawnScale": 1.24,
-        "maxScale": 1.30,
+        "maxScale": 1.3,
         "baseLengthBlocks": 1.4,
         "indeterminate": false,
         "silverThreshold": 1.14,
-        "goldThreshold": 1.20,
+        "goldThreshold": 1.2,
         "miniThreshold": 0.92
       },
       "drops": [
-        { "code": "fangforge:horror-carapace", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
-        { "code": "fangforge:horror-sinew", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.85 },
-        { "code": "fangforge:horror-ichor", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.35 },
-        { "code": "fangforge:horror-gearheart", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.18, "minCrown": "silver", "stampTrophyRecord": true },
-        { "code": "fangforge:horror-coregem", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.22, "minCrown": "gold" }
+        {
+          "code": "fangforge:horror-carapace",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:horror-sinew",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.85
+        },
+        {
+          "code": "fangforge:horror-ichor",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.35
+        },
+        {
+          "code": "fangforge:horror-gearheart",
+          "rarity": "mantle",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.18,
+          "minCrown": "silver",
+          "stampTrophyRecord": true
+        },
+        {
+          "code": "fangforge:horror-coregem",
+          "rarity": "ancient",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.22,
+          "minCrown": "gold"
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:horror-carapace", "qtyMin": 2, "qtyMax": 2, "chance": 0.90 }
+        {
+          "code": "fangforge:horror-carapace",
+          "qtyMin": 2,
+          "qtyMax": 2,
+          "chance": 0.9
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "carapace", "limbs", "core"],
-        "weaknesses": ["blunt", "slash"],
+        "breakableZones": [
+          "head",
+          "carapace",
+          "limbs",
+          "core"
+        ],
+        "weaknesses": [
+          "blunt",
+          "slash"
+        ],
         "zoneBreakDrops": {
-          "carapace": [{ "code": "fangforge:horror-carapace", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 }]
+          "carapace": [
+            {
+              "code": "fangforge:horror-carapace",
+              "qtyMin": 1,
+              "qtyMax": 2,
+              "chance": 1.0
+            }
+          ]
         }
       }
     },
     {
-      "entityPatterns": ["game:bowtorn-*"],
+      "entityPatterns": [
+        "game:bowtorn-*"
+      ],
       "family": "fangforge:bowtorns",
       "carvePulls": 1,
       "suppressCrownOnBonded": false,
       "dropOnDeathIfNotHarvestable": true,
       "scaleConfig": {
         "scaleAttr": "fangforgeScale",
-        "minSpawnScale": 0.90,
+        "minSpawnScale": 0.9,
         "maxSpawnScale": 1.24,
-        "maxScale": 1.30,
+        "maxScale": 1.3,
         "baseLengthBlocks": 1.6,
         "indeterminate": false,
         "silverThreshold": 1.14,
-        "goldThreshold": 1.20,
+        "goldThreshold": 1.2,
         "miniThreshold": 0.92
       },
       "drops": [
-        { "code": "fangforge:horror-carapace", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
-        { "code": "fangforge:horror-sinew", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 0.85 },
-        { "code": "fangforge:horror-bonebolt", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 3, "chance": 0.85 },
-        { "code": "fangforge:horror-ichor", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.35 },
-        { "code": "fangforge:horror-gearheart", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.18, "minCrown": "silver", "stampTrophyRecord": true },
-        { "code": "fangforge:horror-coregem", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.22, "minCrown": "gold" }
+        {
+          "code": "fangforge:horror-carapace",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:horror-sinew",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.85
+        },
+        {
+          "code": "fangforge:horror-bonebolt",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 3,
+          "chance": 0.85
+        },
+        {
+          "code": "fangforge:horror-ichor",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.35
+        },
+        {
+          "code": "fangforge:horror-gearheart",
+          "rarity": "mantle",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.18,
+          "minCrown": "silver",
+          "stampTrophyRecord": true
+        },
+        {
+          "code": "fangforge:horror-coregem",
+          "rarity": "ancient",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.22,
+          "minCrown": "gold"
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:horror-bonebolt", "qtyMin": 2, "qtyMax": 3, "chance": 1.0 }
+        {
+          "code": "fangforge:horror-bonebolt",
+          "qtyMin": 2,
+          "qtyMax": 3,
+          "chance": 1.0
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "carapace", "limbs", "core"],
-        "weaknesses": ["slash", "blunt"],
+        "breakableZones": [
+          "head",
+          "carapace",
+          "limbs",
+          "core"
+        ],
+        "weaknesses": [
+          "slash",
+          "blunt"
+        ],
         "zoneBreakDrops": {
-          "head": [{ "code": "fangforge:horror-bonebolt", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 }]
+          "head": [
+            {
+              "code": "fangforge:horror-bonebolt",
+              "qtyMin": 2,
+              "qtyMax": 2,
+              "chance": 1.0
+            }
+          ]
         }
       }
     },
     {
-      "entityPatterns": ["game:locust-bronze", "game:locust-corrupt", "game:locust-corrupt-sawblade"],
+      "entityPatterns": [
+        "game:locust-bronze",
+        "game:locust-corrupt",
+        "game:locust-corrupt-sawblade"
+      ],
       "family": "fangforge:locusts",
       "carvePulls": 1,
       "suppressCrownOnBonded": false,
       "dropOnDeathIfNotHarvestable": true,
       "scaleConfig": {
         "scaleAttr": "fangforgeScale",
-        "minSpawnScale": 0.90,
+        "minSpawnScale": 0.9,
         "maxSpawnScale": 1.22,
         "maxScale": 1.26,
         "baseLengthBlocks": 0.9,
@@ -270,24 +713,72 @@
         "miniThreshold": 0.92
       },
       "drops": [
-        { "code": "fangforge:horror-carapace", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
-        { "code": "fangforge:horror-sawblade", "rarity": "rare", "qtyMin": 1, "qtyMax": 1, "chance": 0.50 },
-        { "code": "fangforge:horror-gearheart", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.22, "minCrown": "silver", "stampTrophyRecord": true },
-        { "code": "fangforge:horror-coregem", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.20, "minCrown": "gold" }
+        {
+          "code": "fangforge:horror-carapace",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:horror-sawblade",
+          "rarity": "rare",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.5
+        },
+        {
+          "code": "fangforge:horror-gearheart",
+          "rarity": "mantle",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.22,
+          "minCrown": "silver",
+          "stampTrophyRecord": true
+        },
+        {
+          "code": "fangforge:horror-coregem",
+          "rarity": "ancient",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.2,
+          "minCrown": "gold"
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:horror-sawblade", "qtyMin": 1, "qtyMax": 1, "chance": 0.85 }
+        {
+          "code": "fangforge:horror-sawblade",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.85
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "carapace", "limbs"],
-        "weaknesses": ["blunt"],
+        "breakableZones": [
+          "head",
+          "carapace",
+          "limbs"
+        ],
+        "weaknesses": [
+          "blunt"
+        ],
         "zoneBreakDrops": {
-          "head": [{ "code": "fangforge:horror-sawblade", "qtyMin": 1, "qtyMax": 1, "chance": 1.0 }]
+          "head": [
+            {
+              "code": "fangforge:horror-sawblade",
+              "qtyMin": 1,
+              "qtyMax": 1,
+              "chance": 1.0
+            }
+          ]
         }
       }
     },
     {
-      "entityPatterns": ["game:bell-*", "game:bellmini*"],
+      "entityPatterns": [
+        "game:bell-*",
+        "game:bellmini*"
+      ],
       "family": "fangforge:bells",
       "carvePulls": 1,
       "suppressCrownOnBonded": false,
@@ -300,23 +791,68 @@
         "baseLengthBlocks": 1.3,
         "indeterminate": false,
         "silverThreshold": 1.15,
-        "goldThreshold": 1.20,
+        "goldThreshold": 1.2,
         "miniThreshold": 0.93
       },
       "drops": [
-        { "code": "fangforge:horror-carapace", "rarity": "common", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 },
-        { "code": "fangforge:horror-resonator", "rarity": "uncommon", "qtyMin": 1, "qtyMax": 2, "chance": 0.90 },
-        { "code": "fangforge:horror-gearheart", "rarity": "mantle", "qtyMin": 1, "qtyMax": 1, "chance": 0.28, "minCrown": "silver", "stampTrophyRecord": true },
-        { "code": "fangforge:horror-coregem", "rarity": "ancient", "qtyMin": 1, "qtyMax": 1, "chance": 0.28, "minCrown": "gold" }
+        {
+          "code": "fangforge:horror-carapace",
+          "rarity": "common",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 1.0
+        },
+        {
+          "code": "fangforge:horror-resonator",
+          "rarity": "uncommon",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 0.9
+        },
+        {
+          "code": "fangforge:horror-gearheart",
+          "rarity": "mantle",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.28,
+          "minCrown": "silver",
+          "stampTrophyRecord": true
+        },
+        {
+          "code": "fangforge:horror-coregem",
+          "rarity": "ancient",
+          "qtyMin": 1,
+          "qtyMax": 1,
+          "chance": 0.28,
+          "minCrown": "gold"
+        }
       ],
       "partBreakDrops": [
-        { "code": "fangforge:horror-resonator", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 }
+        {
+          "code": "fangforge:horror-resonator",
+          "qtyMin": 1,
+          "qtyMax": 2,
+          "chance": 1.0
+        }
       ],
       "combatProfile": {
-        "breakableZones": ["head", "carapace", "core"],
-        "weaknesses": ["blunt"],
+        "breakableZones": [
+          "head",
+          "carapace",
+          "core"
+        ],
+        "weaknesses": [
+          "blunt"
+        ],
         "zoneBreakDrops": {
-          "head": [{ "code": "fangforge:horror-resonator", "qtyMin": 1, "qtyMax": 1, "chance": 1.0 }]
+          "head": [
+            {
+              "code": "fangforge:horror-resonator",
+              "qtyMin": 1,
+              "qtyMax": 1,
+              "chance": 1.0
+            }
+          ]
         }
       }
     }
@@ -339,12 +875,18 @@
       "bonus2pc": {
         "name": "Grizzly Fortitude",
         "summary": "+12% Melee Damage & +15% Animal Loot Yield",
-        "stats": { "meleeWeaponsDamage": 0.12, "animalLootDropRate": 0.15 }
+        "stats": {
+          "meleeWeaponsDamage": 0.12,
+          "animalLootDropRate": 0.15
+        }
       },
       "bonus3pc": {
         "name": "Apex Winterblood",
         "summary": "+8% Walk Speed, Blizzard Core Warmth & +3 Max Health",
-        "stats": { "walkspeed": 0.08, "maxhealthExtraPoints": 3.0 },
+        "stats": {
+          "walkspeed": 0.08,
+          "maxhealthExtraPoints": 3.0
+        },
         "customHook": "fangforge:ursine_warmth_3pc"
       }
     },
@@ -365,12 +907,18 @@
       "bonus2pc": {
         "name": "Pack Stride",
         "summary": "+12% Walk Speed & +15% Ranged Accuracy",
-        "stats": { "walkspeed": 0.12, "rangedWeaponsAcc": 0.15 }
+        "stats": {
+          "walkspeed": 0.12,
+          "rangedWeaponsAcc": 0.15
+        }
       },
       "bonus3pc": {
         "name": "Apex Pursuit",
         "summary": "+18% Ranged Damage, +10% Melee Damage & Sprint Stamina Recovery",
-        "stats": { "rangedWeaponsDamage": 0.18, "meleeWeaponsDamage": 0.10 },
+        "stats": {
+          "rangedWeaponsDamage": 0.18,
+          "meleeWeaponsDamage": 0.1
+        },
         "customHook": "fangforge:stalker_sprint_3pc"
       }
     },
@@ -391,13 +939,82 @@
       "bonus2pc": {
         "name": "Temporal Aegis",
         "summary": "+4 Max Health & +15% Healing Effectiveness",
-        "stats": { "maxhealthExtraPoints": 4.0, "healingeffectivness": 0.15 }
+        "stats": {
+          "maxhealthExtraPoints": 4.0,
+          "healingeffectivness": 0.15
+        }
       },
       "bonus3pc": {
         "name": "Gearheart Anchor",
         "summary": "+5 Max Health & Passive Temporal Stability Anchoring",
-        "stats": { "maxhealthExtraPoints": 5.0 },
+        "stats": {
+          "maxhealthExtraPoints": 5.0
+        },
         "customHook": "fangforge:clockwork_stability_3pc"
+      }
+    },
+    {
+      "setId": "fangforge:tusker",
+      "displayName": "Boar-Tusker Brigandine",
+      "pieces": {
+        "head": "fangforge:armor-head-tusker",
+        "body": "fangforge:armor-body-tusker",
+        "legs": "fangforge:armor-legs-tusker"
+      },
+      "upgradeParts": {
+        "lv2": "fangforge:ungulate-primehide",
+        "lv3": "fangforge:ungulate-bristleplate",
+        "lv4": "fangforge:ungulate-boartusk",
+        "lv5": "fangforge:ungulate-monarchheart"
+      },
+      "bonus2pc": {
+        "name": "Juggernaut Charge",
+        "summary": "+14% Melee Damage & +3 Max Health",
+        "stats": {
+          "meleeWeaponsDamage": 0.14,
+          "maxhealthExtraPoints": 3.0
+        }
+      },
+      "bonus3pc": {
+        "name": "Unstoppable Boar",
+        "summary": "+6% Melee Damage, +4 Max Health & Battle-Grit Stamina Recovery",
+        "stats": {
+          "meleeWeaponsDamage": 0.06,
+          "maxhealthExtraPoints": 4.0
+        },
+        "customHook": "fangforge:tusker_grit_3pc"
+      }
+    },
+    {
+      "setId": "fangforge:monarch",
+      "displayName": "Monarch Antler-Scout",
+      "pieces": {
+        "head": "fangforge:armor-head-monarch",
+        "body": "fangforge:armor-body-monarch",
+        "legs": "fangforge:armor-legs-monarch"
+      },
+      "upgradeParts": {
+        "lv2": "fangforge:ungulate-primehide",
+        "lv3": "fangforge:ungulate-ramhorn",
+        "lv4": "fangforge:ungulate-crownantler",
+        "lv5": "fangforge:ungulate-monarchheart"
+      },
+      "bonus2pc": {
+        "name": "Alpine Stalker",
+        "summary": "+15% Ranged Damage & +10% Walk Speed",
+        "stats": {
+          "rangedWeaponsDamage": 0.15,
+          "walkspeed": 0.1
+        }
+      },
+      "bonus3pc": {
+        "name": "Winter Sovereign",
+        "summary": "+18% Ranged Accuracy, +8% Ranged Damage & High-Pass Cold Resistance",
+        "stats": {
+          "rangedWeaponsAcc": 0.18,
+          "rangedWeaponsDamage": 0.08
+        },
+        "customHook": "fangforge:monarch_stride_3pc"
       }
     }
   ],
@@ -406,109 +1023,564 @@
       "code": "fangforge:falx-ursine",
       "weaponClass": "falx",
       "ranks": [
-        { "rank": 1, "damage": 4.6, "tier": 3, "durability": 460, "sockets": 1, "majorSockets": 0 },
-        { "rank": 2, "damage": 5.5, "tier": 4, "durability": 820, "sockets": 2, "majorSockets": 0 },
-        { "rank": 3, "damage": 6.4, "tier": 5, "durability": 1240, "sockets": 2, "majorSockets": 1 },
-        { "rank": 4, "damage": 7.4, "tier": 6, "durability": 1700, "sockets": 3, "majorSockets": 2 }
+        {
+          "rank": 1,
+          "damage": 4.6,
+          "tier": 3,
+          "durability": 460,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 5.5,
+          "tier": 4,
+          "durability": 820,
+          "sockets": 2,
+          "majorSockets": 0
+        },
+        {
+          "rank": 3,
+          "damage": 6.4,
+          "tier": 5,
+          "durability": 1240,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 7.4,
+          "tier": 6,
+          "durability": 1700,
+          "sockets": 3,
+          "majorSockets": 2
+        }
       ],
       "innateTraits": [
-        { "type": "bonusDamageVsTags", "tags": ["animal", "predator"], "multiplier": 1.25 }
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "animal",
+            "predator"
+          ],
+          "multiplier": 1.25
+        }
       ]
     },
     {
       "code": "fangforge:falx-rustbane",
       "weaponClass": "falx",
       "ranks": [
-        { "rank": 1, "damage": 4.8, "tier": 3, "durability": 480, "sockets": 1, "majorSockets": 0 },
-        { "rank": 2, "damage": 5.8, "tier": 4, "durability": 860, "sockets": 2, "majorSockets": 0 },
-        { "rank": 3, "damage": 6.8, "tier": 5, "durability": 1320, "sockets": 2, "majorSockets": 1 },
-        { "rank": 4, "damage": 7.8, "tier": 6, "durability": 1800, "sockets": 3, "majorSockets": 2 }
+        {
+          "rank": 1,
+          "damage": 4.8,
+          "tier": 3,
+          "durability": 480,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 5.8,
+          "tier": 4,
+          "durability": 860,
+          "sockets": 2,
+          "majorSockets": 0
+        },
+        {
+          "rank": 3,
+          "damage": 6.8,
+          "tier": 5,
+          "durability": 1320,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 7.8,
+          "tier": 6,
+          "durability": 1800,
+          "sockets": 3,
+          "majorSockets": 2
+        }
       ],
       "innateTraits": [
-        { "type": "bonusDamageVsTags", "tags": ["rust-creature", "mechanical"], "multiplier": 1.35 },
-        { "type": "customHook", "hookId": "fangforge:rustbane_stability", "value": 0.025 }
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "rust-creature",
+            "mechanical"
+          ],
+          "multiplier": 1.35
+        },
+        {
+          "type": "customHook",
+          "hookId": "fangforge:rustbane_stability",
+          "value": 0.025
+        }
       ]
     },
     {
       "code": "fangforge:spear-canid",
       "weaponClass": "spear",
       "ranks": [
-        { "rank": 1, "damage": 4.4, "tier": 3, "durability": 420, "sockets": 1, "majorSockets": 0 },
-        { "rank": 2, "damage": 5.2, "tier": 4, "durability": 740, "sockets": 2, "majorSockets": 0 },
-        { "rank": 3, "damage": 6.0, "tier": 5, "durability": 1100, "sockets": 2, "majorSockets": 1 },
-        { "rank": 4, "damage": 6.9, "tier": 6, "durability": 1520, "sockets": 3, "majorSockets": 2 }
+        {
+          "rank": 1,
+          "damage": 4.4,
+          "tier": 3,
+          "durability": 420,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 5.2,
+          "tier": 4,
+          "durability": 740,
+          "sockets": 2,
+          "majorSockets": 0
+        },
+        {
+          "rank": 3,
+          "damage": 6.0,
+          "tier": 5,
+          "durability": 1100,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 6.9,
+          "tier": 6,
+          "durability": 1520,
+          "sockets": 3,
+          "majorSockets": 2
+        }
       ],
       "innateTraits": [
-        { "type": "bonusDamageVsTags", "tags": ["animal"], "multiplier": 1.20 }
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "animal"
+          ],
+          "multiplier": 1.2
+        }
       ]
     },
     {
       "code": "fangforge:harpoongun-iron",
       "weaponClass": "harpoon",
       "ranks": [
-        { "rank": 1, "damage": 3.5, "tier": 4, "durability": 380, "sockets": 1, "majorSockets": 0 },
-        { "rank": 2, "damage": 4.2, "tier": 4, "durability": 680, "sockets": 2, "majorSockets": 0 },
-        { "rank": 3, "damage": 5.0, "tier": 5, "durability": 1020, "sockets": 2, "majorSockets": 1 },
-        { "rank": 4, "damage": 5.9, "tier": 6, "durability": 1400, "sockets": 3, "majorSockets": 2 }
+        {
+          "rank": 1,
+          "damage": 3.5,
+          "tier": 4,
+          "durability": 380,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 4.2,
+          "tier": 4,
+          "durability": 680,
+          "sockets": 2,
+          "majorSockets": 0
+        },
+        {
+          "rank": 3,
+          "damage": 5.0,
+          "tier": 5,
+          "durability": 1020,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 5.9,
+          "tier": 6,
+          "durability": 1400,
+          "sockets": 3,
+          "majorSockets": 2
+        }
       ],
       "innateTraits": [
-        { "type": "bonusDamageVsTags", "tags": ["animal", "predator"], "multiplier": 1.18 }
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "animal",
+            "predator"
+          ],
+          "multiplier": 1.18
+        }
       ]
     },
     {
       "code": "fangforge:harpoongun-steel",
       "weaponClass": "harpoon",
       "ranks": [
-        { "rank": 1, "damage": 4.5, "tier": 5, "durability": 560, "sockets": 1, "majorSockets": 1 },
-        { "rank": 2, "damage": 5.4, "tier": 5, "durability": 980, "sockets": 2, "majorSockets": 1 },
-        { "rank": 3, "damage": 6.4, "tier": 6, "durability": 1480, "sockets": 3, "majorSockets": 1 },
-        { "rank": 4, "damage": 7.5, "tier": 6, "durability": 2000, "sockets": 3, "majorSockets": 2 }
+        {
+          "rank": 1,
+          "damage": 4.5,
+          "tier": 5,
+          "durability": 560,
+          "sockets": 1,
+          "majorSockets": 1
+        },
+        {
+          "rank": 2,
+          "damage": 5.4,
+          "tier": 5,
+          "durability": 980,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 3,
+          "damage": 6.4,
+          "tier": 6,
+          "durability": 1480,
+          "sockets": 3,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 7.5,
+          "tier": 6,
+          "durability": 2000,
+          "sockets": 3,
+          "majorSockets": 2
+        }
       ],
       "innateTraits": [
-        { "type": "bonusDamageVsTags", "tags": ["animal", "predator", "rust-creature"], "multiplier": 1.24 }
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "animal",
+            "predator",
+            "rust-creature"
+          ],
+          "multiplier": 1.24
+        }
       ]
     },
     {
       "code": "fangforge:maul-ursine",
       "weaponClass": "maul",
       "ranks": [
-        { "rank": 1, "damage": 5.0, "tier": 3, "durability": 500, "sockets": 1, "majorSockets": 0 },
-        { "rank": 2, "damage": 6.0, "tier": 4, "durability": 880, "sockets": 2, "majorSockets": 0 },
-        { "rank": 3, "damage": 7.0, "tier": 5, "durability": 1340, "sockets": 2, "majorSockets": 1 },
-        { "rank": 4, "damage": 8.1, "tier": 6, "durability": 1820, "sockets": 3, "majorSockets": 2 }
+        {
+          "rank": 1,
+          "damage": 5.0,
+          "tier": 3,
+          "durability": 500,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 6.0,
+          "tier": 4,
+          "durability": 880,
+          "sockets": 2,
+          "majorSockets": 0
+        },
+        {
+          "rank": 3,
+          "damage": 7.0,
+          "tier": 5,
+          "durability": 1340,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 8.1,
+          "tier": 6,
+          "durability": 1820,
+          "sockets": 3,
+          "majorSockets": 2
+        }
       ],
       "innateTraits": [
-        { "type": "bonusDamageVsTags", "tags": ["animal", "predator"], "multiplier": 1.24 },
-        { "type": "sluggerBonus", "multiplier": 1.15, "value": 1.0 }
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "animal",
+            "predator"
+          ],
+          "multiplier": 1.24
+        },
+        {
+          "type": "sluggerBonus",
+          "multiplier": 1.15,
+          "value": 1.0
+        }
       ]
     },
     {
       "code": "fangforge:maul-monarch",
       "weaponClass": "maul",
       "ranks": [
-        { "rank": 1, "damage": 5.2, "tier": 4, "durability": 520, "sockets": 1, "majorSockets": 0 },
-        { "rank": 2, "damage": 6.2, "tier": 4, "durability": 920, "sockets": 2, "majorSockets": 1 },
-        { "rank": 3, "damage": 7.2, "tier": 5, "durability": 1400, "sockets": 3, "majorSockets": 1 },
-        { "rank": 4, "damage": 8.4, "tier": 6, "durability": 1900, "sockets": 3, "majorSockets": 2 }
+        {
+          "rank": 1,
+          "damage": 5.2,
+          "tier": 4,
+          "durability": 520,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 6.2,
+          "tier": 4,
+          "durability": 920,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 3,
+          "damage": 7.2,
+          "tier": 5,
+          "durability": 1400,
+          "sockets": 3,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 8.4,
+          "tier": 6,
+          "durability": 1900,
+          "sockets": 3,
+          "majorSockets": 2
+        }
       ],
       "innateTraits": [
-        { "type": "partBreakMult", "multiplier": 1.25 },
-        { "type": "sluggerBonus", "multiplier": 1.20, "value": 1.2 }
+        {
+          "type": "partBreakMult",
+          "multiplier": 1.25
+        },
+        {
+          "type": "sluggerBonus",
+          "multiplier": 1.2,
+          "value": 1.2
+        }
       ]
     },
     {
       "code": "fangforge:maul-clockwork",
       "weaponClass": "maul",
       "ranks": [
-        { "rank": 1, "damage": 5.5, "tier": 4, "durability": 560, "sockets": 1, "majorSockets": 1 },
-        { "rank": 2, "damage": 6.6, "tier": 5, "durability": 980, "sockets": 2, "majorSockets": 1 },
-        { "rank": 3, "damage": 7.7, "tier": 5, "durability": 1480, "sockets": 3, "majorSockets": 1 },
-        { "rank": 4, "damage": 8.9, "tier": 6, "durability": 2040, "sockets": 3, "majorSockets": 2 }
+        {
+          "rank": 1,
+          "damage": 5.5,
+          "tier": 4,
+          "durability": 560,
+          "sockets": 1,
+          "majorSockets": 1
+        },
+        {
+          "rank": 2,
+          "damage": 6.6,
+          "tier": 5,
+          "durability": 980,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 3,
+          "damage": 7.7,
+          "tier": 5,
+          "durability": 1480,
+          "sockets": 3,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 8.9,
+          "tier": 6,
+          "durability": 2040,
+          "sockets": 3,
+          "majorSockets": 2
+        }
       ],
       "innateTraits": [
-        { "type": "bonusDamageVsTags", "tags": ["rust-creature", "mechanical"], "multiplier": 1.35 },
-        { "type": "partBreakMult", "multiplier": 1.20 },
-        { "type": "customHook", "hookId": "fangforge:rustbane_stability", "value": 0.03 }
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "rust-creature",
+            "mechanical"
+          ],
+          "multiplier": 1.35
+        },
+        {
+          "type": "partBreakMult",
+          "multiplier": 1.2
+        },
+        {
+          "type": "customHook",
+          "hookId": "fangforge:rustbane_stability",
+          "value": 0.03
+        }
+      ]
+    },
+    {
+      "code": "fangforge:bow-monarch",
+      "weaponClass": "bow",
+      "ranks": [
+        {
+          "rank": 1,
+          "damage": 4.4,
+          "tier": 3,
+          "durability": 720,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 5.4,
+          "tier": 4,
+          "durability": 1120,
+          "sockets": 2,
+          "majorSockets": 0
+        },
+        {
+          "rank": 3,
+          "damage": 6.4,
+          "tier": 5,
+          "durability": 1580,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 7.4,
+          "tier": 6,
+          "durability": 2100,
+          "sockets": 3,
+          "majorSockets": 2
+        }
+      ],
+      "innateTraits": [
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "animal",
+            "wyvern",
+            "dragon",
+            "drake"
+          ],
+          "multiplier": 1.22
+        }
+      ]
+    },
+    {
+      "code": "fangforge:bow-tusker",
+      "weaponClass": "bow",
+      "ranks": [
+        {
+          "rank": 1,
+          "damage": 4.8,
+          "tier": 3,
+          "durability": 680,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 5.8,
+          "tier": 4,
+          "durability": 1060,
+          "sockets": 2,
+          "majorSockets": 0
+        },
+        {
+          "rank": 3,
+          "damage": 6.8,
+          "tier": 5,
+          "durability": 1480,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 7.8,
+          "tier": 6,
+          "durability": 1960,
+          "sockets": 3,
+          "majorSockets": 2
+        }
+      ],
+      "innateTraits": [
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "animal",
+            "predator",
+            "bear",
+            "wolf"
+          ],
+          "multiplier": 1.22
+        },
+        {
+          "type": "partBreakMult",
+          "multiplier": 1.15
+        }
+      ]
+    },
+    {
+      "code": "fangforge:bow-clockwork",
+      "weaponClass": "bow",
+      "ranks": [
+        {
+          "rank": 1,
+          "damage": 5.2,
+          "tier": 4,
+          "durability": 920,
+          "sockets": 1,
+          "majorSockets": 0
+        },
+        {
+          "rank": 2,
+          "damage": 6.2,
+          "tier": 4,
+          "durability": 1380,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 3,
+          "damage": 7.3,
+          "tier": 5,
+          "durability": 1860,
+          "sockets": 2,
+          "majorSockets": 1
+        },
+        {
+          "rank": 4,
+          "damage": 8.4,
+          "tier": 6,
+          "durability": 2440,
+          "sockets": 3,
+          "majorSockets": 2
+        }
+      ],
+      "innateTraits": [
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "drifter",
+            "shiver",
+            "bowtorn",
+            "locust",
+            "bell"
+          ],
+          "multiplier": 1.25
+        },
+        {
+          "type": "customHook",
+          "hookId": "fangforge:rustbane_stability",
+          "value": 0.025
+        }
       ]
     }
   ],
@@ -517,37 +1589,84 @@
       "code": "fangforge:jewel-beastslayer",
       "slotSize": "minor",
       "displayLabel": "Beast-Slayer",
-      "traits": [{ "type": "bonusDamageVsTags", "tags": ["animal"], "multiplier": 1.15 }]
+      "traits": [
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "animal"
+          ],
+          "multiplier": 1.15
+        }
+      ]
     },
     {
       "code": "fangforge:jewel-horrorsbane",
       "slotSize": "major",
       "displayLabel": "Horror's Bane",
-      "traits": [{ "type": "bonusDamageVsTags", "tags": ["rust-creature", "mechanical"], "multiplier": 1.25 }]
+      "traits": [
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "rust-creature",
+            "mechanical"
+          ],
+          "multiplier": 1.25
+        }
+      ]
     },
     {
       "code": "fangforge:jewel-frostguard",
       "slotSize": "minor",
       "displayLabel": "Frostguard",
-      "traits": [{ "type": "warmth", "value": 2.0 }]
+      "traits": [
+        {
+          "type": "warmth",
+          "value": 2.0
+        }
+      ]
     },
     {
       "code": "fangforge:jewel-partbreaker",
       "slotSize": "minor",
       "displayLabel": "Part-Breaker",
-      "traits": [{ "type": "partBreakMult", "multiplier": 1.30 }]
+      "traits": [
+        {
+          "type": "partBreakMult",
+          "multiplier": 1.3
+        }
+      ]
     },
     {
       "code": "fangforge:jewel-slugger",
       "slotSize": "minor",
       "displayLabel": "KO Slugger",
-      "traits": [{ "type": "sluggerBonus", "multiplier": 1.25, "value": 1.5 }]
+      "traits": [
+        {
+          "type": "sluggerBonus",
+          "multiplier": 1.25,
+          "value": 1.5
+        }
+      ]
     },
     {
       "code": "fangforge:jewel-wyrmslayer",
       "slotSize": "major",
       "displayLabel": "Wyrm-Slayer",
-      "traits": [{ "type": "bonusDamageVsTags", "tags": ["dragon", "wyvern", "drake", "wyrm", "leviathan", "basilisk", "aetherkin"], "multiplier": 1.22 }]
+      "traits": [
+        {
+          "type": "bonusDamageVsTags",
+          "tags": [
+            "dragon",
+            "wyvern",
+            "drake",
+            "wyrm",
+            "leviathan",
+            "basilisk",
+            "aetherkin"
+          ],
+          "multiplier": 1.22
+        }
+      ]
     }
   ]
 }

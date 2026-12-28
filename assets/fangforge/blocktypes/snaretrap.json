@@ -1,0 +1,52 @@
+{
+  "code": "snaretrap",
+  "class": "BlockSnareTrap",
+  "entityClass": "FangForgeSnareTrap",
+  "shape": {
+    "base": "fangforge:block/snaretrap"
+  },
+  "textures": {
+    "trap": {
+      "base": "fangforge:block/snaretrap"
+    }
+  },
+  "blockmaterial": "Metal",
+  "drawtype": "JSON",
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "all": false
+  },
+  "lightAbsorption": 0,
+  "resistance": 1.2,
+  "collisionbox": {
+    "x1": 0.15,
+    "y1": 0.0,
+    "z1": 0.15,
+    "x2": 0.85,
+    "y2": 0.12,
+    "z2": 0.85
+  },
+  "selectionbox": {
+    "x1": 0.12,
+    "y1": 0.0,
+    "z1": 0.12,
+    "x2": 0.88,
+    "y2": 0.22,
+    "z2": 0.88
+  },
+  "sounds": {
+    "place": "game:block/anvil1",
+    "break": "game:block/anvil2",
+    "hit": "game:block/anvil3"
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  }
+}

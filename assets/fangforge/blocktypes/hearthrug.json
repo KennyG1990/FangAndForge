@@ -1,0 +1,62 @@
+{
+  "code": "hearthrug",
+  "variantgroups": [
+    {
+      "code": "pelt",
+      "states": [
+        "brown",
+        "polar"
+      ]
+    }
+  ],
+  "shape": {
+    "base": "fangforge:block/hearthrug"
+  },
+  "textures": {
+    "rug": {
+      "base": "fangforge:block/hearthrug-{pelt}"
+    }
+  },
+  "blockmaterial": "Cloth",
+  "drawtype": "JSON",
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "all": false
+  },
+  "lightAbsorption": 0,
+  "resistance": 0.6,
+  "collisionbox": {
+    "x1": 0.0,
+    "y1": 0.0,
+    "z1": 0.0,
+    "x2": 1.0,
+    "y2": 0.1,
+    "z2": 1.0
+  },
+  "selectionbox": {
+    "x1": 0.0,
+    "y1": 0.0,
+    "z1": 0.0,
+    "x2": 1.0,
+    "y2": 0.16,
+    "z2": 1.0
+  },
+  "sounds": {
+    "place": "game:block/cloth",
+    "break": "game:block/cloth",
+    "hit": "game:block/cloth"
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "decorative": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  }
+}

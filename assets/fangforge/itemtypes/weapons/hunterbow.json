@@ -1,0 +1,172 @@
+{
+  "code": "bow",
+  "class": "ItemBow",
+  "tags": [
+    "weapon",
+    "weapon-ranged",
+    "weapon-bow"
+  ],
+  "tool": "bow",
+  "maxstacksize": 1,
+  "variantgroups": [
+    {
+      "code": "branch",
+      "states": [
+        "monarch",
+        "tusker",
+        "clockwork"
+      ]
+    }
+  ],
+  "behaviors": [
+    {
+      "name": "fangforgeweapon"
+    }
+  ],
+  "shapeByType": {
+    "bow-monarch": {
+      "base": "game:item/tool/bow/long",
+      "alternates": [
+        {
+          "base": "game:item/tool/bow/long-charge1"
+        },
+        {
+          "base": "game:item/tool/bow/long-charge2"
+        },
+        {
+          "base": "game:item/tool/bow/long-charge3"
+        }
+      ]
+    },
+    "*": {
+      "base": "game:item/tool/bow/recurve",
+      "alternates": [
+        {
+          "base": "game:item/tool/bow/recurve-charge1"
+        },
+        {
+          "base": "game:item/tool/bow/recurve-charge2"
+        },
+        {
+          "base": "game:item/tool/bow/recurve-charge3"
+        }
+      ]
+    }
+  },
+  "texturesByType": {
+    "bow-monarch": {
+      "aged": {
+        "base": "fangforge:item/weapons/bow-monarch"
+      },
+      "bone": {
+        "base": "fangforge:item/weapons/bow-monarch"
+      },
+      "blackbronze": {
+        "base": "fangforge:item/weapons/bow-monarch"
+      }
+    },
+    "bow-tusker": {
+      "aged": {
+        "base": "fangforge:item/weapons/bow-tusker"
+      },
+      "bone": {
+        "base": "fangforge:item/weapons/bow-tusker"
+      },
+      "iron": {
+        "base": "fangforge:item/weapons/bow-tusker"
+      }
+    },
+    "bow-clockwork": {
+      "aged": {
+        "base": "fangforge:item/weapons/bow-clockwork"
+      },
+      "bone": {
+        "base": "fangforge:item/weapons/bow-clockwork"
+      },
+      "iron": {
+        "base": "fangforge:item/weapons/bow-clockwork"
+      }
+    }
+  },
+  "durabilityByType": {
+    "bow-monarch": 720,
+    "bow-tusker": 680,
+    "bow-clockwork": 920
+  },
+  "attributes": {
+    "heldItemPitchFollow": 1,
+    "aimAnimationByType": {
+      "bow-monarch": "bowaimlong",
+      "*": "bowaimrecurve"
+    },
+    "damageByType": {
+      "bow-monarch": 4.4,
+      "bow-tusker": 4.8,
+      "bow-clockwork": 5.2
+    },
+    "damageTierByType": {
+      "bow-monarch": 3,
+      "bow-tusker": 3,
+      "bow-clockwork": 4
+    },
+    "statModifierByType": {
+      "bow-monarch": {
+        "rangedWeaponsAcc": 0.28
+      },
+      "bow-tusker": {
+        "rangedWeaponsAcc": 0.25
+      },
+      "bow-clockwork": {
+        "rangedWeaponsAcc": 0.34
+      }
+    }
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "tools": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  },
+  "guiTransformByType": {
+    "bow-monarch": {
+      "translation": { "x": 0, "y": 0, "z": 0 },
+      "rotation": { "x": -135, "y": 25, "z": 41 },
+      "origin": { "x": 0.47, "y": 0, "z": 0.59 },
+      "scale": 1.35
+    },
+    "*": {
+      "translation": { "x": 0, "y": 0, "z": 0 },
+      "rotation": { "x": -129, "y": 25, "z": 41 },
+      "origin": { "x": 0.47, "y": 0, "z": 0.55 },
+      "scale": 1.36
+    }
+  },
+  "groundTransform": {
+    "translation": { "x": 0, "y": 0, "z": 0 },
+    "rotation": { "x": 0, "y": 0, "z": 0 },
+    "origin": { "x": 0.5, "y": 0, "z": 0.5 },
+    "scale": 4.8
+  },
+  "tpHandTransformByType": {
+    "bow-monarch": {
+      "translation": { "x": -0.4199, "y": 0, "z": -0.39 },
+      "rotation": { "x": 107, "y": 11, "z": 10 },
+      "origin": { "x": 0.5, "y": 0, "z": 0.5 },
+      "scale": 1.29
+    },
+    "*": {
+      "translation": { "x": -0.56, "y": 0.01, "z": -0.54 },
+      "rotation": { "x": 107, "y": 11, "z": 10 },
+      "origin": { "x": 0.5, "y": 0, "z": 0.5 },
+      "scale": 0.93
+    }
+  }
+}

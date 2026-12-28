@@ -1,0 +1,24 @@
+{
+  "trade": "trophyarmorer",
+  "name": "trophy armorer",
+  "doing": "crafting armor spheres and plaques",
+  "skill": "cloth",
+  "makes": [
+    {
+      "code": "armorsphere-bone",
+      "keep": 4
+    },
+    {
+      "code": "armorsphere-marrow",
+      "keep": 2
+    },
+    {
+      "code": "trophyplaque-north",
+      "keep": 2
+    },
+    {
+      "code": "lodgeblock-antlerlamp",
+      "keep": 2
+    }
+  ]
+}

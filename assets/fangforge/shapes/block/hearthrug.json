@@ -1,0 +1,423 @@
+{
+  "textureWidth": 32,
+  "textureHeight": 32,
+  "textures": {
+    "rug": "fangforge:block/hearthrug-brown"
+  },
+  "elements": [
+    {
+      "name": "PeltBody",
+      "from": [
+        1.0,
+        0.0,
+        1.5
+      ],
+      "to": [
+        15.0,
+        1.1,
+        14.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "BearHead",
+      "from": [
+        5.2,
+        0.6,
+        0.2
+      ],
+      "to": [
+        10.8,
+        2.6,
+        4.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "PawFL",
+      "from": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "to": [
+        3.2,
+        0.9,
+        4.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "PawFR",
+      "from": [
+        12.8,
+        0.0,
+        1.0
+      ],
+      "to": [
+        16.0,
+        0.9,
+        4.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "PawBL",
+      "from": [
+        0.0,
+        0.0,
+        12.0
+      ],
+      "to": [
+        3.2,
+        0.9,
+        15.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "PawBR",
+      "from": [
+        12.8,
+        0.0,
+        12.0
+      ],
+      "to": [
+        16.0,
+        0.9,
+        15.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#rug",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    }
+  ]
+}

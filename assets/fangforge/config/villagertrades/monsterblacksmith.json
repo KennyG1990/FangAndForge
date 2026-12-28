@@ -1,0 +1,28 @@
+{
+  "trade": "monsterblacksmith",
+  "name": "monster blacksmith",
+  "doing": "forging hunter ordnance and gear",
+  "skill": "metal",
+  "makes": [
+    {
+      "code": "bomb-barrel",
+      "keep": 4
+    },
+    {
+      "code": "bomb-concussive",
+      "keep": 4
+    },
+    {
+      "code": "harpoonbolt-explosive",
+      "keep": 4
+    },
+    {
+      "code": "harpoonbolt-piercing",
+      "keep": 4
+    },
+    {
+      "code": "upgradeanvil",
+      "keep": 1
+    }
+  ]
+}

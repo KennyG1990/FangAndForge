@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -208,6 +211,41 @@ namespace FangAndForge
             AppendTrophyInfo(dsc);
         }
 
+        public override bool OnTesselation(ITerrainMeshPool mesher, ITesselatorAPI tesselator)
+        {
+            if (HasTrophy && Api is ICoreClientAPI capi && tesselator != null && mesher != null)
+            {
+                string tier = (RecordCrown ?? "").ToLowerInvariant() switch
+                {
+                    "gold" => "gold",
+                    "silver" => "silver",
+                    _ => "standard"
+                };
+                var shape = Shape.TryGet(capi, $"fangforge:shapes/block/trophycrest-{tier}.json");
+                if (shape != null)
+                {
+                    tesselator.TesselateShape(Block, shape, out MeshData mesh);
+                    if (mesh != null)
+                    {
+                        string side = Block?.Variant != null && Block.Variant.TryGetValue("side", out var s) ? s : "north";
+                        float rotY = side switch
+                        {
+                            "east" => 270f * GameMath.DEG2RAD,
+                            "south" => 180f * GameMath.DEG2RAD,
+                            "west" => 90f * GameMath.DEG2RAD,
+                            _ => 0f
+                        };
+                        if (Math.Abs(rotY) > 0.001f)
+                        {
+                            mesh.Rotate(new Vec3f(0.5f, 0.5f, 0.5f), 0f, rotY, 0f);
+                        }
+                        mesher.AddMeshData(mesh);
+                    }
+                }
+            }
+            return base.OnTesselation(mesher, tesselator);
+        }
+
         public override void ToTreeAttributes(ITreeAttribute tree)
         {
             base.ToTreeAttributes(tree);
@@ -251,6 +289,203 @@ namespace FangAndForge
             {
                 ClearMount();
             }
+        }
+    }
+
+    /// <summary>
+    /// FF-SPEC-13: Interactive Hunter's Forge Upgrade Anvil (`fangforge:upgradeanvil`).
+    /// Hold a Fang &amp; Forge weapon or armor piece in your main hand and an Armor Sphere or
+    /// Trophy Jewel in your off-hand, then right-click the anvil to forge Rank I-IV upgrades,
+    /// Lv 1-5 armor upgrades, or Trophy Jewel sockets with durability ratio preservation.
+    /// </summary>
+    public sealed class BlockUpgradeAnvil : Block
+    {
+        public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel)
+        {
+            if (blockSel?.Position == null || byPlayer == null)
+                return base.OnBlockInteractStart(world, byPlayer, blockSel);
+
+            if (world.BlockAccessor.GetBlockEntity(blockSel.Position) is not BlockEntityUpgradeAnvil be)
+                return base.OnBlockInteractStart(world, byPlayer, blockSel);
+
+            return be.OnForgeInteract(byPlayer);
+        }
+    }
+
+    public sealed class BlockEntityUpgradeAnvil : BlockEntity
+    {
+        public int ForgingsCompleted { get; private set; }
+
+        public bool OnForgeInteract(IPlayer byPlayer)
+        {
+            if (Api == null || byPlayer?.Entity == null) return false;
+            var mainSlot = byPlayer.InventoryManager?.ActiveHotbarSlot;
+            var offSlot = byPlayer.Entity.LeftHandItemSlot;
+            var mainStack = mainSlot?.Itemstack;
+            var offStack = offSlot?.Itemstack;
+            var sp = byPlayer as IServerPlayer;
+
+            if (Api.Side != EnumAppSide.Server) return true;
+
+            if (mainStack?.Collectible == null)
+            {
+                sp?.SendMessage(0,
+                    $"[Hunter's Anvil] Hold a Fang & Forge weapon or armor piece in your main hand and an Armor Sphere or Trophy Jewel in your off-hand, then right-click to forge. (Total forgings: {ForgingsCompleted})",
+                    EnumChatType.Notification);
+                return true;
+            }
+
+            bool isWeapon = mainStack.Collectible.HasBehavior<CollectibleBehaviorFangWeapon>();
+            bool isArmor = mainStack.Collectible.HasBehavior<CollectibleBehaviorFangArmor>();
+            if (!isWeapon && !isArmor)
+            {
+                sp?.SendMessage(0,
+                    "[Hunter's Anvil] Only Fang & Forge weapons and armor can be upgraded or socketed on this anvil.",
+                    EnumChatType.Notification);
+                return true;
+            }
+
+            string offCode = offStack?.Collectible?.Code?.ToString() ?? "";
+            bool isSphere = offCode.Contains("armorsphere-", StringComparison.OrdinalIgnoreCase);
+            bool isJewel = offCode.Contains(":jewel-", StringComparison.OrdinalIgnoreCase);
+
+            if (isWeapon)
+            {
+                int rank = CollectibleBehaviorFangWeapon.GetRank(mainStack);
+                var sockets = CollectibleBehaviorFangWeapon.GetSockets(mainStack);
+                var reg = FangForgeSystem.GetRegistry(Api);
+                var line = reg?.WeaponLines.TryGetValue(mainStack.Collectible.Code?.ToString() ?? "", out var wl) == true ? wl : null;
+                int maxSockets = line?.Ranks?.FirstOrDefault(r => r.Rank == rank)?.Sockets ?? Math.Min(3, rank);
+
+                if (offStack == null)
+                {
+                    sp?.SendMessage(0,
+                        $"[Hunter's Anvil] {mainStack.GetName()} — Rank {rank}/4 · Sockets {sockets.Length}/{maxSockets}. Hold an Armor Sphere or Trophy Jewel in your off-hand and right-click to forge!",
+                        EnumChatType.Notification);
+                    return true;
+                }
+
+                if (isSphere)
+                {
+                    if (rank >= 4)
+                    {
+                        sp?.SendMessage(0, "[Hunter's Anvil] This weapon is already at maximum Rank IV (Sovereign Masterwork)!", EnumChatType.Notification);
+                        return true;
+                    }
+                    int oldMax = Math.Max(1, mainStack.Collectible.GetMaxDurability(mainStack));
+                    int oldRem = mainStack.Collectible.GetRemainingDurability(mainStack);
+                    double ratio = GameMath.Clamp((double)oldRem / oldMax, 0.01, 1.0);
+
+                    mainStack.Attributes.SetInt(CollectibleBehaviorFangWeapon.AttrRank, rank + 1);
+                    int newMax = Math.Max(1, mainStack.Collectible.GetMaxDurability(mainStack));
+                    mainStack.Attributes.SetInt("durability", GameMath.Clamp((int)Math.Round(newMax * ratio), 1, newMax));
+                    mainSlot.MarkDirty();
+
+                    ConsumeOffhand(byPlayer, offSlot);
+                    FinishForgeFx(sp, $"Forged {mainStack.GetName()} to Rank {rank + 1}!");
+                    return true;
+                }
+
+                if (isJewel)
+                {
+                    if (sockets.Length >= maxSockets)
+                    {
+                        sp?.SendMessage(0, $"[Hunter's Anvil] All {maxSockets} Trophy Socket(s) on {mainStack.GetName()} are full (upgrade Rank to unlock more).", EnumChatType.Notification);
+                        return true;
+                    }
+                    var updated = new List<string>(sockets) { offCode };
+                    mainStack.Attributes[CollectibleBehaviorFangWeapon.AttrSockets] = new StringArrayAttribute(updated.ToArray());
+                    mainSlot.MarkDirty();
+
+                    ConsumeOffhand(byPlayer, offSlot);
+                    FinishForgeFx(sp, $"Socketed {offStack.GetName()} into {mainStack.GetName()} ({updated.Count}/{maxSockets} sockets)!");
+                    return true;
+                }
+
+                sp?.SendMessage(0, "[Hunter's Anvil] Off-hand item must be an Armor Sphere (Rank upgrade) or Trophy Jewel (Socket).", EnumChatType.Notification);
+                return true;
+            }
+
+            // Armor Lv 1 -> 5 upgrade path
+            int lv = CollectibleBehaviorFangArmor.GetLevel(mainStack);
+            if (offStack == null)
+            {
+                sp?.SendMessage(0,
+                    $"[Hunter's Anvil] {mainStack.GetName()} — Upgrade Lv {lv}/5. Hold an Armor Sphere in your off-hand and right-click to temper!",
+                    EnumChatType.Notification);
+                return true;
+            }
+            if (!isSphere)
+            {
+                sp?.SendMessage(0, "[Hunter's Anvil] Armor pieces accept Armor Spheres in your off-hand for Lv 1-5 tempering.", EnumChatType.Notification);
+                return true;
+            }
+            if (lv >= 5)
+            {
+                sp?.SendMessage(0, "[Hunter's Anvil] This armor piece is already tempered to maximum Lv 5!", EnumChatType.Notification);
+                return true;
+            }
+
+            int oldAMax = Math.Max(1, mainStack.Collectible.GetMaxDurability(mainStack));
+            int oldARem = mainStack.Collectible.GetRemainingDurability(mainStack);
+            double aRatio = GameMath.Clamp((double)oldARem / oldAMax, 0.01, 1.0);
+            mainStack.Attributes.SetInt(CollectibleBehaviorFangArmor.AttrArmorLevel, lv + 1);
+            int newAMax = Math.Max(1, mainStack.Collectible.GetMaxDurability(mainStack));
+            mainStack.Attributes.SetInt("durability", GameMath.Clamp((int)Math.Round(newAMax * aRatio), 1, newAMax));
+            mainSlot.MarkDirty();
+
+            ConsumeOffhand(byPlayer, offSlot);
+            FinishForgeFx(sp, $"Tempered {mainStack.GetName()} to Lv {lv + 1}/5!");
+            return true;
+        }
+
+        static void ConsumeOffhand(IPlayer byPlayer, ItemSlot offSlot)
+        {
+            if (byPlayer?.WorldData?.CurrentGameMode != EnumGameMode.Creative && offSlot != null)
+            {
+                offSlot.TakeOut(1);
+                offSlot.MarkDirty();
+            }
+        }
+
+        void FinishForgeFx(IServerPlayer sp, string msg)
+        {
+            ForgingsCompleted++;
+            MarkDirty(true);
+            Api.World.PlaySoundAt(new AssetLocation("game:sounds/effect/anvilmergehit"), Pos.X + 0.5, Pos.Y + 0.9, Pos.Z + 0.5, null, true, 20f);
+            var sparks = new SimpleParticleProperties(
+                18, 26, ColorUtil.ToRgba(245, 255, 198, 72),
+                Pos.ToVec3d().Add(0.2, 0.85, 0.2),
+                Pos.ToVec3d().Add(0.8, 1.1, 0.8),
+                new Vec3f(-1.2f, 0.8f, -1.2f),
+                new Vec3f(1.2f, 2.2f, 1.2f),
+                0.65f, 0.35f, 0.16f, 0.32f, EnumParticleModel.Quad
+            );
+            sparks.VertexFlags = 240;
+            Api.World.SpawnParticles(sparks);
+            sp?.SendMessage(0, $"[Hunter's Anvil] {msg}", EnumChatType.Notification);
+        }
+
+        public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
+        {
+            base.GetBlockInfo(forPlayer, dsc);
+            dsc.AppendLine("Hunter's Forge Bench (Main hand: Weapon/Armor · Off-hand: Armor Sphere or Trophy Jewel · RMB to forge)");
+            if (ForgingsCompleted > 0)
+            {
+                dsc.AppendLine($"Masterwork Forgings Completed: {ForgingsCompleted}");
+            }
+        }
+
+        public override void ToTreeAttributes(ITreeAttribute tree)
+        {
+            base.ToTreeAttributes(tree);
+            tree.SetInt("forgings", ForgingsCompleted);
+        }
+
+        public override void FromTreeAttributes(ITreeAttribute tree, IWorldAccessor worldForResolving)
+        {
+            base.FromTreeAttributes(tree, worldForResolving);
+            ForgingsCompleted = tree.GetInt("forgings", 0);
         }
     }
 }

@@ -8,7 +8,9 @@
       "states": [
         "iron",
         "steel",
-        "elder"
+        "elder",
+        "explosive",
+        "piercing"
       ]
     }
   ],
@@ -18,9 +20,17 @@
     }
   },
   "creativeinventory": {
-    "general": [ "*" ],
-    "items": [ "*" ],
-    "tools": [ "*" ],
-    "fangforge": [ "*" ]
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "tools": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
   }
 }

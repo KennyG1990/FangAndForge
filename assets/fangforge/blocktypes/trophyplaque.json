@@ -17,6 +17,14 @@
     "*-south": { "base": "fangforge:block/trophyplaque", "rotateY": 180 },
     "*-west":  { "base": "fangforge:block/trophyplaque", "rotateY": 90 }
   },
+  "textures": {
+    "plaque": { "base": "fangforge:block/trophyplaque" },
+    "brass": { "base": "game:block/metal/sheet/brass1" },
+    "iron": { "base": "game:block/metal/sheet/iron1" },
+    "crest-gold": { "base": "fangforge:block/trophycrest-gold" },
+    "crest-silver": { "base": "fangforge:block/trophycrest-silver" },
+    "crest-standard": { "base": "fangforge:block/trophycrest-standard" }
+  },
   "drawtype": "JSON",
   "blockmaterial": "Wood",
   "resistance": 2.0,

@@ -70,5 +70,21 @@
   "block-trophyplaque-*": "Hunter's Wall Trophy Plaque",
   "block-lodgeblock-scaleshingle": "Armored Scale-Shingle Roof Block",
   "block-lodgeblock-hearthbrick": "Tallow-Kiln Lodge Hearthbrick",
-  "block-lodgeblock-antlerlamp": "Horned Trophy Chandelier"
+  "block-lodgeblock-antlerlamp": "Horned Trophy Chandelier",
+  "item-bow-monarch": "Monarch Antler-Longbow",
+  "item-bow-tusker": "Tusker Boar-Recurve Bow",
+  "item-bow-clockwork": "Clockwork Compound Bow",
+  "item-armor-head-tusker": "Boar-Tusker Brigandine Helm",
+  "item-armor-body-tusker": "Boar-Tusker Brigandine Cuirass",
+  "item-armor-legs-tusker": "Boar-Tusker Brigandine Greaves",
+  "item-armor-head-monarch": "Monarch Antler-Scout Coif",
+  "item-armor-body-monarch": "Monarch Antler-Scout Scale Coat",
+  "item-armor-legs-monarch": "Monarch Antler-Scout Leggings",
+  "block-upgradeanvil": "Hunter's Forge Upgrade Anvil",
+  "block-hearthrug-brown": "Ursine Brown Bearskin Hearth Rug",
+  "block-hearthrug-polar": "Ursine Polar Bearskin Hearth Rug",
+  "block-snaretrap": "Mechanical Spring-Jaw Snare Trap",
+  "item-bola-iron": "Weighted Iron Hunter's Bola",
+  "item-harpoonbolt-explosive": "Explosive Blast-Cap Harpoon Bolt",
+  "item-harpoonbolt-piercing": "Armor-Piercing Steel Harpoon Bolt"
 }

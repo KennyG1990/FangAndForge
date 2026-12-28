@@ -1,0 +1,423 @@
+{
+  "textureWidth": 32,
+  "textureHeight": 32,
+  "textures": {
+    "trap": "fangforge:block/snaretrap"
+  },
+  "elements": [
+    {
+      "name": "BasePlate",
+      "from": [
+        3.0,
+        0.0,
+        3.0
+      ],
+      "to": [
+        13.0,
+        1.0,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "TriggerPan",
+      "from": [
+        5.5,
+        1.0,
+        5.5
+      ],
+      "to": [
+        10.5,
+        1.6,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "JawN",
+      "from": [
+        2.5,
+        0.8,
+        2.2
+      ],
+      "to": [
+        13.5,
+        2.4,
+        3.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "JawS",
+      "from": [
+        2.5,
+        0.8,
+        12.4
+      ],
+      "to": [
+        13.5,
+        2.4,
+        13.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "SpringW",
+      "from": [
+        0.8,
+        0.4,
+        6.5
+      ],
+      "to": [
+        3.2,
+        2.0,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "name": "SpringE",
+      "from": [
+        12.8,
+        0.4,
+        6.5
+      ],
+      "to": [
+        15.2,
+        2.0,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "east": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "south": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "west": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "up": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        },
+        "down": {
+          "texture": "#trap",
+          "uv": [
+            0,
+            0,
+            32,
+            32
+          ]
+        }
+      }
+    }
+  ]
+}

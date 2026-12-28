@@ -1,0 +1,28 @@
+{
+  "trade": "guildhunter",
+  "name": "guild hunter",
+  "doing": "preparing hunter traps and bolts",
+  "skill": "hunting",
+  "makes": [
+    {
+      "code": "bait-sedative",
+      "keep": 4
+    },
+    {
+      "code": "snaretrap",
+      "keep": 2
+    },
+    {
+      "code": "bola-iron",
+      "keep": 4
+    },
+    {
+      "code": "harpoonbolt-iron",
+      "keep": 8
+    },
+    {
+      "code": "harpoonbolt-steel",
+      "keep": 4
+    }
+  ]
+}

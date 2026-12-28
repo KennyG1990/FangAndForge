@@ -77,7 +77,12 @@ namespace FangAndForge
 
             api.RegisterBlockClass("BlockTrophyPlaque", typeof(BlockTrophyPlaque));
             api.RegisterBlockEntityClass("FangForgeTrophyPlaque", typeof(BlockEntityTrophyPlaque));
+            api.RegisterBlockClass("BlockUpgradeAnvil", typeof(BlockUpgradeAnvil));
+            api.RegisterBlockEntityClass("FangForgeUpgradeAnvil", typeof(BlockEntityUpgradeAnvil));
+            api.RegisterBlockClass("BlockSnareTrap", typeof(BlockSnareTrap));
+            api.RegisterBlockEntityClass("FangForgeSnareTrap", typeof(BlockEntitySnareTrap));
             api.RegisterItemClass("ItemHunterBomb", typeof(ItemHunterBomb));
+            api.RegisterItemClass("ItemHunterBola", typeof(ItemHunterBola));
             api.RegisterItemClass("ItemHarpoonGun", typeof(ItemHarpoonGun));
             api.RegisterItemClass("ItemHarpoonBolt", typeof(ItemHarpoonBolt));
             api.RegisterCollectibleBehaviorClass("fangforgeweapon", typeof(CollectibleBehaviorFangWeapon));
@@ -95,6 +100,18 @@ namespace FangAndForge
         {
             base.AssetsFinalize(api);
             registry.LoadAll(api);
+            if (api?.World?.Collectibles != null)
+            {
+                foreach (var coll in api.World.Collectibles)
+                {
+                    if (coll?.CollectibleBehaviors == null) continue;
+                    foreach (var bh in coll.CollectibleBehaviors)
+                    {
+                        if (bh is CollectibleBehaviorFangWeapon wb) wb.EnsureApi(api);
+                        else if (bh is CollectibleBehaviorFangArmor ab) ab.EnsureApi(api);
+                    }
+                }
+            }
         }
 
         public override void StartServerSide(ICoreServerAPI api)
@@ -288,6 +305,30 @@ namespace FangAndForge
                     if (stab < 0.995)
                     {
                         pl.WatchedAttributes.SetDouble("temporalStability", Math.Min(1.0, stab + 0.008));
+                    }
+                };
+
+                armorHooks["fangforge:tusker_grit_3pc"] = ctx =>
+                {
+                    var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
+                    if (pl == null) return;
+                    // Unstoppable Boar: sturdy battle-grit stamina recovery when wearing heavy brigandine
+                    var hunger = pl.GetBehavior<EntityBehaviorHunger>();
+                    if (hunger != null && hunger.Saturation < hunger.MaxSaturation * 0.85f)
+                    {
+                        hunger.Saturation = Math.Min(hunger.MaxSaturation, hunger.Saturation + 0.45f);
+                    }
+                };
+
+                armorHooks["fangforge:monarch_stride_3pc"] = ctx =>
+                {
+                    var pl = api.World?.PlayerByUid(ctx.GetString("playerUid"))?.Entity;
+                    if (pl == null) return;
+                    // Winter Sovereign: high-pass cold resilience via native EntityBehaviorBodyTemperature
+                    var bt = pl.GetBehavior<EntityBehaviorBodyTemperature>();
+                    if (bt != null && bt.CurBodyTemperature < 36.5f)
+                    {
+                        bt.CurBodyTemperature = Math.Min(36.9f, bt.CurBodyTemperature + 0.12f);
                     }
                 };
             }

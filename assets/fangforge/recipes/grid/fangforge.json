@@ -612,11 +612,31 @@
   {
     "ingredientPattern": "III,PNR, S ",
     "ingredients": {
-      "I": { "type": "item", "code": "game:ingot-iron", "quantity": 1 },
-      "P": { "type": "item", "code": "game:plank-*", "quantity": 1 },
-      "N": { "type": "item", "code": "game:metalnailsandstrips-iron", "quantity": 1 },
-      "R": { "type": "item", "code": "game:rope", "quantity": 1 },
-      "S": { "type": "item", "code": "fangforge:bear-sinew", "quantity": 1 }
+      "I": {
+        "type": "item",
+        "code": "game:ingot-iron",
+        "quantity": 1
+      },
+      "P": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      },
+      "N": {
+        "type": "item",
+        "code": "game:metalnailsandstrips-iron",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:rope",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:bear-sinew",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
@@ -629,11 +649,31 @@
   {
     "ingredientPattern": "SSS,PNC, G ",
     "ingredients": {
-      "S": { "type": "item", "code": "game:ingot-steel", "quantity": 1 },
-      "P": { "type": "item", "code": "game:plank-*", "quantity": 1 },
-      "N": { "type": "item", "code": "game:metalnailsandstrips-steel", "quantity": 1 },
-      "C": { "type": "item", "code": "game:metalchain-steel", "quantity": 1 },
-      "G": { "type": "item", "code": "fangforge:horror-gearheart", "quantity": 1 }
+      "S": {
+        "type": "item",
+        "code": "game:ingot-steel",
+        "quantity": 1
+      },
+      "P": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      },
+      "N": {
+        "type": "item",
+        "code": "game:metalnailsandstrips-steel",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "game:metalchain-steel",
+        "quantity": 1
+      },
+      "G": {
+        "type": "item",
+        "code": "fangforge:horror-gearheart",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
@@ -646,9 +686,21 @@
   {
     "ingredientPattern": " I , R , N ",
     "ingredients": {
-      "I": { "type": "item", "code": "game:ingot-iron", "quantity": 1 },
-      "R": { "type": "item", "code": "game:rope", "quantity": 1 },
-      "N": { "type": "item", "code": "game:metalnailsandstrips-iron", "quantity": 1 }
+      "I": {
+        "type": "item",
+        "code": "game:ingot-iron",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:rope",
+        "quantity": 1
+      },
+      "N": {
+        "type": "item",
+        "code": "game:metalnailsandstrips-iron",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
@@ -661,9 +713,21 @@
   {
     "ingredientPattern": " S , C , N ",
     "ingredients": {
-      "S": { "type": "item", "code": "game:ingot-steel", "quantity": 1 },
-      "C": { "type": "item", "code": "game:metalchain-iron", "quantity": 1 },
-      "N": { "type": "item", "code": "game:metalnailsandstrips-steel", "quantity": 1 }
+      "S": {
+        "type": "item",
+        "code": "game:ingot-steel",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "game:metalchain-iron",
+        "quantity": 1
+      },
+      "N": {
+        "type": "item",
+        "code": "game:metalnailsandstrips-steel",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
@@ -676,10 +740,26 @@
   {
     "ingredientPattern": " B ,SCS, P ",
     "ingredients": {
-      "B": { "type": "item", "code": "fangforge:bear-skullplate", "quantity": 1 },
-      "S": { "type": "item", "code": "game:ingot-steel", "quantity": 1 },
-      "C": { "type": "item", "code": "game:metalchain-steel", "quantity": 1 },
-      "P": { "type": "item", "code": "game:blastingpowder", "quantity": 1 }
+      "B": {
+        "type": "item",
+        "code": "fangforge:bear-skullplate",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:ingot-steel",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "game:metalchain-steel",
+        "quantity": 1
+      },
+      "P": {
+        "type": "item",
+        "code": "game:blastingpowder",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
@@ -693,8 +773,15 @@
     "ingredientPattern": "WS",
     "shapeless": true,
     "ingredients": {
-      "W": { "type": "item", "code": "fangforge:harpoongun-*", "name": "tier" },
-      "S": { "type": "item", "code": "fangforge:armorsphere-*" }
+      "W": {
+        "type": "item",
+        "code": "fangforge:harpoongun-*",
+        "name": "tier"
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:armorsphere-*"
+      }
     },
     "width": 2,
     "height": 1,
@@ -708,8 +795,15 @@
     "ingredientPattern": "WJ",
     "shapeless": true,
     "ingredients": {
-      "W": { "type": "item", "code": "fangforge:harpoongun-*", "name": "tier" },
-      "J": { "type": "item", "code": "fangforge:jewel-*" }
+      "W": {
+        "type": "item",
+        "code": "fangforge:harpoongun-*",
+        "name": "tier"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
     },
     "width": 2,
     "height": 1,
@@ -722,199 +816,1007 @@
   {
     "ingredientPattern": "SSS,BMB, S ",
     "ingredients": {
-      "S": { "type": "item", "code": "fangforge:bear-skullplate", "quantity": 1 },
-      "B": { "type": "item", "code": "fangforge:bear-sinew", "quantity": 1 },
-      "M": { "type": "item", "code": "game:stick", "quantity": 1 }
+      "S": {
+        "type": "item",
+        "code": "fangforge:bear-skullplate",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "fangforge:bear-sinew",
+        "quantity": 1
+      },
+      "M": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:maul-ursine", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:maul-ursine",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "AHO, M , M ",
     "ingredients": {
-      "A": { "type": "item", "code": "fangforge:ungulate-ramhorn", "quantity": 1 },
-      "H": { "type": "item", "code": "fangforge:ungulate-ironhoof", "quantity": 1 },
-      "O": { "type": "item", "code": "fangforge:ungulate-boartusk", "quantity": 1 },
-      "M": { "type": "item", "code": "game:stick", "quantity": 1 }
+      "A": {
+        "type": "item",
+        "code": "fangforge:ungulate-ramhorn",
+        "quantity": 1
+      },
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-ironhoof",
+        "quantity": 1
+      },
+      "O": {
+        "type": "item",
+        "code": "fangforge:ungulate-boartusk",
+        "quantity": 1
+      },
+      "M": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:maul-monarch", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:maul-monarch",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "CGC, R , S ",
     "ingredients": {
-      "C": { "type": "item", "code": "fangforge:horror-carapace", "quantity": 1 },
-      "G": { "type": "item", "code": "fangforge:horror-gearheart", "quantity": 1 },
-      "R": { "type": "item", "code": "fangforge:horror-resonator", "quantity": 1 },
-      "S": { "type": "item", "code": "fangforge:horror-sinew", "quantity": 1 }
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-carapace",
+        "quantity": 1
+      },
+      "G": {
+        "type": "item",
+        "code": "fangforge:horror-gearheart",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:horror-resonator",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:horror-sinew",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:maul-clockwork", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:maul-clockwork",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "WS",
     "shapeless": true,
     "ingredients": {
-      "W": { "type": "item", "code": "fangforge:maul-*", "name": "branch" },
-      "S": { "type": "item", "code": "fangforge:armorsphere-*" }
+      "W": {
+        "type": "item",
+        "code": "fangforge:maul-*",
+        "name": "branch"
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:armorsphere-*"
+      }
     },
     "width": 2,
     "height": 1,
-    "output": { "type": "item", "code": "fangforge:maul-{branch}", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:maul-{branch}",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "WJ",
     "shapeless": true,
     "ingredients": {
-      "W": { "type": "item", "code": "fangforge:maul-*", "name": "branch" },
-      "J": { "type": "item", "code": "fangforge:jewel-*" }
+      "W": {
+        "type": "item",
+        "code": "fangforge:maul-*",
+        "name": "branch"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
     },
     "width": 2,
     "height": 1,
-    "output": { "type": "item", "code": "fangforge:maul-{branch}", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:maul-{branch}",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "PPP,DSD",
     "ingredients": {
-      "P": { "type": "item", "code": "fangforge:canid-pelt", "quantity": 1 },
-      "D": { "type": "item", "code": "fangforge:canid-dewclaw", "quantity": 1 },
-      "S": { "type": "item", "code": "fangforge:canid-packsinew", "quantity": 1 }
+      "P": {
+        "type": "item",
+        "code": "fangforge:canid-pelt",
+        "quantity": 1
+      },
+      "D": {
+        "type": "item",
+        "code": "fangforge:canid-dewclaw",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:canid-packsinew",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 2,
-    "output": { "type": "item", "code": "fangforge:armor-head-stalker", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-head-stalker",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "PDP,PSP,PPP",
     "ingredients": {
-      "P": { "type": "item", "code": "fangforge:canid-pelt", "quantity": 1 },
-      "D": { "type": "item", "code": "fangforge:canid-dewclaw", "quantity": 1 },
-      "S": { "type": "item", "code": "fangforge:canid-packsinew", "quantity": 1 }
+      "P": {
+        "type": "item",
+        "code": "fangforge:canid-pelt",
+        "quantity": 1
+      },
+      "D": {
+        "type": "item",
+        "code": "fangforge:canid-dewclaw",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:canid-packsinew",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:armor-body-stalker", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-body-stalker",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "PSP,P P,D D",
     "ingredients": {
-      "P": { "type": "item", "code": "fangforge:canid-pelt", "quantity": 1 },
-      "D": { "type": "item", "code": "fangforge:canid-dewclaw", "quantity": 1 },
-      "S": { "type": "item", "code": "fangforge:canid-packsinew", "quantity": 1 }
+      "P": {
+        "type": "item",
+        "code": "fangforge:canid-pelt",
+        "quantity": 1
+      },
+      "D": {
+        "type": "item",
+        "code": "fangforge:canid-dewclaw",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:canid-packsinew",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:armor-legs-stalker", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-legs-stalker",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "CCC,RSR",
     "ingredients": {
-      "C": { "type": "item", "code": "fangforge:horror-carapace", "quantity": 1 },
-      "R": { "type": "item", "code": "fangforge:horror-resonator", "quantity": 1 },
-      "S": { "type": "item", "code": "fangforge:horror-sinew", "quantity": 1 }
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-carapace",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:horror-resonator",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:horror-sinew",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 2,
-    "output": { "type": "item", "code": "fangforge:armor-head-clockwork", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-head-clockwork",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "CRC,CSC,CCC",
     "ingredients": {
-      "C": { "type": "item", "code": "fangforge:horror-carapace", "quantity": 1 },
-      "R": { "type": "item", "code": "fangforge:horror-resonator", "quantity": 1 },
-      "S": { "type": "item", "code": "fangforge:horror-sinew", "quantity": 1 }
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-carapace",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:horror-resonator",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:horror-sinew",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:armor-body-clockwork", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-body-clockwork",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "CSC,C C,R R",
     "ingredients": {
-      "C": { "type": "item", "code": "fangforge:horror-carapace", "quantity": 1 },
-      "R": { "type": "item", "code": "fangforge:horror-resonator", "quantity": 1 },
-      "S": { "type": "item", "code": "fangforge:horror-sinew", "quantity": 1 }
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-carapace",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:horror-resonator",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:horror-sinew",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:armor-legs-clockwork", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-legs-clockwork",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": " C ,CQC, C ",
     "ingredients": {
-      "C": { "type": "item", "code": "fangforge:bear-ridgeclaw", "quantity": 1 },
-      "Q": { "type": "item", "code": "game:clearquartz", "quantity": 1 }
+      "C": {
+        "type": "item",
+        "code": "fangforge:bear-ridgeclaw",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:jewel-partbreaker", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-partbreaker",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": " H ,HQH, H ",
     "ingredients": {
-      "H": { "type": "item", "code": "fangforge:ungulate-ironhoof", "quantity": 1 },
-      "Q": { "type": "item", "code": "game:clearquartz", "quantity": 1 }
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-ironhoof",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:jewel-slugger", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-slugger",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": " T ,TQT, T ",
     "ingredients": {
-      "T": { "type": "item", "code": "fangforge:ungulate-boartusk", "quantity": 1 },
-      "Q": { "type": "item", "code": "game:clearquartz", "quantity": 1 }
+      "T": {
+        "type": "item",
+        "code": "fangforge:ungulate-boartusk",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "item", "code": "fangforge:jewel-wyrmslayer", "quantity": 1 }
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-wyrmslayer",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "PNP,PBP,PPP",
     "ingredients": {
-      "P": { "type": "item", "code": "game:plank-*", "quantity": 1 },
-      "N": { "type": "item", "code": "game:metalnailsandstrips-iron", "quantity": 1 },
-      "B": { "type": "item", "code": "game:ingot-brass", "quantity": 1 }
+      "P": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      },
+      "N": {
+        "type": "item",
+        "code": "game:metalnailsandstrips-iron",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "game:ingot-brass",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "block", "code": "fangforge:trophyplaque-north", "quantity": 1 }
+    "output": {
+      "type": "block",
+      "code": "fangforge:trophyplaque-north",
+      "quantity": 1
+    }
   },
   {
     "ingredientPattern": "HCH,PPP,HCH",
     "ingredients": {
-      "H": { "type": "item", "code": "fangforge:ungulate-primehide", "quantity": 1 },
-      "C": { "type": "item", "code": "fangforge:horror-carapace", "quantity": 1 },
-      "P": { "type": "item", "code": "game:plank-*", "quantity": 1 }
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-primehide",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-carapace",
+        "quantity": 1
+      },
+      "P": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "block", "code": "fangforge:lodgeblock-scaleshingle", "quantity": 4 }
+    "output": {
+      "type": "block",
+      "code": "fangforge:lodgeblock-scaleshingle",
+      "quantity": 4
+    }
   },
   {
     "ingredientPattern": "BCB,MTM,BCB",
     "ingredients": {
-      "B": { "type": "item", "code": "game:burnedbrick-*", "quantity": 1 },
-      "C": { "type": "item", "code": "fangforge:ungulate-bristleplate", "quantity": 1 },
-      "M": { "type": "item", "code": "fangforge:bear-marrow", "quantity": 1 },
-      "T": { "type": "item", "code": "fangforge:bear-tallowgland", "quantity": 1 }
+      "B": {
+        "type": "item",
+        "code": "game:burnedbrick-*",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:ungulate-bristleplate",
+        "quantity": 1
+      },
+      "M": {
+        "type": "item",
+        "code": "fangforge:bear-marrow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "fangforge:bear-tallowgland",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "block", "code": "fangforge:lodgeblock-hearthbrick", "quantity": 4 }
+    "output": {
+      "type": "block",
+      "code": "fangforge:lodgeblock-hearthbrick",
+      "quantity": 4
+    }
   },
   {
     "ingredientPattern": "A A,BWB,A A",
     "ingredients": {
-      "A": { "type": "item", "code": "fangforge:ungulate-ramhorn", "quantity": 1 },
-      "B": { "type": "item", "code": "game:beeswax", "quantity": 1 },
-      "W": { "type": "item", "code": "game:plank-*", "quantity": 1 }
+      "A": {
+        "type": "item",
+        "code": "fangforge:ungulate-ramhorn",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "game:beeswax",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      }
     },
     "width": 3,
     "height": 3,
-    "output": { "type": "block", "code": "fangforge:lodgeblock-antlerlamp", "quantity": 2 }
+    "output": {
+      "type": "block",
+      "code": "fangforge:lodgeblock-antlerlamp",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": " AS,R S, AS",
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:ungulate-crownantler",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:ungulate-ramhorn",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:canid-packsinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:bow-monarch",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " TS,B S, TS",
+    "ingredients": {
+      "T": {
+        "type": "item",
+        "code": "fangforge:ungulate-boartusk",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "fangforge:ungulate-bristleplate",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:bear-sinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:bow-tusker",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " CS,G S, CS",
+    "ingredients": {
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-carapace",
+        "quantity": 1
+      },
+      "G": {
+        "type": "item",
+        "code": "fangforge:horror-gearheart",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:horror-sinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:bow-clockwork",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WS",
+    "shapeless": true,
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "fangforge:bow-*",
+        "name": "branch"
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:armorsphere-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:bow-{branch}",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WJ",
+    "shapeless": true,
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "fangforge:bow-*",
+        "name": "branch"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:bow-{branch}",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BBB,THT",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "fangforge:ungulate-bristleplate",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "fangforge:ungulate-boartusk",
+        "quantity": 1
+      },
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-primehide",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-head-tusker",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BTB,BHB,BBB",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "fangforge:ungulate-bristleplate",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "fangforge:ungulate-boartusk",
+        "quantity": 1
+      },
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-primehide",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-body-tusker",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BHB,B B,T T",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "fangforge:ungulate-bristleplate",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "fangforge:ungulate-boartusk",
+        "quantity": 1
+      },
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-primehide",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-legs-tusker",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "AS",
+    "shapeless": true,
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:armor-*-tusker",
+        "name": "part"
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:armorsphere-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-{part}-tusker",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HHH,RAR",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-primehide",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:ungulate-ramhorn",
+        "quantity": 1
+      },
+      "A": {
+        "type": "item",
+        "code": "fangforge:ungulate-crownantler",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-head-monarch",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HRH,HAH,HHH",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-primehide",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:ungulate-ramhorn",
+        "quantity": 1
+      },
+      "A": {
+        "type": "item",
+        "code": "fangforge:ungulate-crownantler",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-body-monarch",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HAH,H H,R R",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-primehide",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "fangforge:ungulate-ramhorn",
+        "quantity": 1
+      },
+      "A": {
+        "type": "item",
+        "code": "fangforge:ungulate-crownantler",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-legs-monarch",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "AS",
+    "shapeless": true,
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:armor-*-monarch",
+        "name": "part"
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:armorsphere-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-{part}-monarch",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "III, B ,PPP",
+    "ingredients": {
+      "I": {
+        "type": "item",
+        "code": "game:ingot-iron",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "fangforge:bear-skullplate",
+        "quantity": 1
+      },
+      "P": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "fangforge:upgradeanvil",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HHH,HCH,HHH",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:bear-thickhide",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:bear-crownpelt",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "fangforge:hearthrug-brown",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HQH,HCH,HHH",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:bear-thickhide",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:bear-crownpelt",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "fangforge:hearthrug-polar",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "N N,ISI,PPP",
+    "ingredients": {
+      "N": {
+        "type": "item",
+        "code": "game:metalnailsandstrips-iron",
+        "quantity": 1
+      },
+      "I": {
+        "type": "item",
+        "code": "game:ingot-iron",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:bear-sinew",
+        "quantity": 1
+      },
+      "P": {
+        "type": "item",
+        "code": "game:plank-*",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "fangforge:snaretrap",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": " N ,RSR,N N",
+    "ingredients": {
+      "N": {
+        "type": "item",
+        "code": "game:metalnailsandstrips-iron",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:rope",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "fangforge:canid-packsinew",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:bola-iron",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": " B ,ICI, N ",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:blastingpowder",
+        "quantity": 1
+      },
+      "I": {
+        "type": "item",
+        "code": "game:ingot-iron",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "game:metalchain-iron",
+        "quantity": 1
+      },
+      "N": {
+        "type": "item",
+        "code": "fangforge:bear-tallowgland",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoonbolt-explosive",
+      "quantity": 4
+    }
+  },
+  {
+    "ingredientPattern": " S ,HCH, N ",
+    "ingredients": {
+      "S": {
+        "type": "item",
+        "code": "game:ingot-steel",
+        "quantity": 1
+      },
+      "H": {
+        "type": "item",
+        "code": "fangforge:ungulate-ironhoof",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "game:metalchain-steel",
+        "quantity": 1
+      },
+      "N": {
+        "type": "item",
+        "code": "game:metalnailsandstrips-steel",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:harpoonbolt-piercing",
+      "quantity": 4
+    }
   }
 ]

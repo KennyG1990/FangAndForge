@@ -117,6 +117,8 @@ namespace FangAndForge
         {
             ["iron"] = new HarpoonBoltSpec("iron", "fangforge:harpoonbolt-iron", 7.5f, 1.45f, 34.0, 6500.0, 14000.0, 3500.0, false),
             ["steel"] = new HarpoonBoltSpec("steel", "fangforge:harpoonbolt-steel", 10.5f, 1.65f, 52.0, 18000.0, 42000.0, 7500.0, true),
+            ["explosive"] = new HarpoonBoltSpec("explosive", "fangforge:harpoonbolt-explosive", 11.0f, 2.15f, 44.0, 15000.0, 38000.0, 6800.0, true),
+            ["piercing"] = new HarpoonBoltSpec("piercing", "fangforge:harpoonbolt-piercing", 13.0f, 1.85f, 56.0, 26000.0, 64000.0, 10500.0, true),
             ["elder"] = new HarpoonBoltSpec("elder", "fangforge:harpoonbolt-elder", 13.5f, 1.90f, 68.0, 38000.0, 95000.0, 14000.0, true)
         };
 
@@ -319,7 +321,7 @@ namespace FangAndForge
                         if (!string.IsNullOrEmpty(preferredTier) && !string.Equals(tier, preferredTier, StringComparison.OrdinalIgnoreCase))
                             continue;
 
-                        int prio = tier switch { "elder" => 3, "steel" => 2, _ => 1 };
+                        int prio = tier switch { "elder" => 5, "piercing" => 4, "explosive" => 3, "steel" => 2, _ => 1 };
                         if (prio > bestPriority)
                         {
                             bestPriority = prio;
@@ -665,6 +667,22 @@ namespace FangAndForge
             if (combat != null)
             {
                 combat.ApplyHarpoonImpact(totalDmg * (bolt.PartBreakMult - 1.0f), zone, player);
+            }
+
+            // FF-SPEC-14: Explosive Blast-Cap Bolt triggers a localized armor-cracking micro-charge on impact!
+            if (string.Equals(bolt.Tier, "explosive", StringComparison.OrdinalIgnoreCase) && target.Alive)
+            {
+                target.ReceiveDamage(new DamageSource
+                {
+                    Source = EnumDamageSource.Explosion,
+                    Type = EnumDamageType.Crushing,
+                    SourceEntity = shooter,
+                    CauseEntity = shooter,
+                    IgnoreInvFrames = true,
+                    HitPosition = relHit
+                }, 9.5f * rankDmgMult);
+                combat?.ApplyOrdnanceStagger(2.4);
+                shooter.World.PlaySoundAt(new AssetLocation("game:sounds/effect/mediumexplosion"), worldHitPos.X, worldHitPos.Y, worldHitPos.Z, null, true, 26f);
             }
 
             // If the impact killed the creature outright, don't leave a dangling tether
@@ -1237,7 +1255,7 @@ namespace FangAndForge
             double winchMult = spec.WinchPullMult * (1.0 + (rank - 1) * 0.16);
 
             dsc.AppendLine($"Mechanical Harpoon Launcher · Max Range: {spec.RangeBlocks:0} blocks · Winch Pull: {winchMult:0.00}x");
-            dsc.AppendLine("Fires Iron, Steel, or Elder Barbed Harpoon Bolts into monsters or Atlas Core hulls.");
+            dsc.AppendLine("Fires Iron, Steel, Explosive, Piercing, or Elder Barbed Harpoon Bolts into monsters or Atlas Core hulls.");
             dsc.AppendLine("Mass-ratio tug-of-war: heavy ships reel in flyers; massive Elder dragons drag lighter skiffs!");
             dsc.AppendLine("Right-click: Fire / Crank Reel · Shift+Right-click: Brace / Quick-Release.");
         }
@@ -1253,6 +1271,14 @@ namespace FangAndForge
             var spec = FangForgeHarpoonManager.GetBoltSpec(tier);
             dsc.AppendLine($"Harpoon Ammo · Pierce Damage: {spec.PierceDamage:0.0} · Part-Break: {spec.PartBreakMult:0.00}x");
             dsc.AppendLine($"Tether: {spec.MaxLength:0} m ({(spec.IsChain ? "Forged Chain" : "Braided Rope")}) · Hold: {spec.PullOutNewtons / 9810.0:0.0} t · Break: {spec.LineBreakNewtons / 9810.0:0.0} t");
+            if (string.Equals(tier, "explosive", StringComparison.OrdinalIgnoreCase))
+            {
+                dsc.AppendLine("Blast-Cap Payload: detonates on impact for +9.5 Crushing explosion damage & stagger!");
+            }
+            else if (string.Equals(tier, "piercing", StringComparison.OrdinalIgnoreCase))
+            {
+                dsc.AppendLine("Armor-Piercing Barbs: heavy carapace penetration & reinforced steel anchor hold.");
+            }
         }
     }
 }

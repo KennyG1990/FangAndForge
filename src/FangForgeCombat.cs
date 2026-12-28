@@ -630,11 +630,25 @@ namespace FangAndForge
 
             float mult = 1.0f;
             // Melee weapons already apply Rank damage natively via CollectibleBehaviorFangWeapon.GetAttackPower!
-            // Thrown spears/projectiles bypass GetAttackPower, so apply Rank scaling here for projectiles only.
+            // Bows & thrown spears bypass GetAttackPower, so scale projectile damage cleanly by Rank ratio here.
             if (isProjectile)
             {
                 int rank = CollectibleBehaviorFangWeapon.GetRank(st);
-                if (rank > 1) mult *= 1.0f + (rank - 1) * 0.16f;
+                if (rank > 1)
+                {
+                    if (reg.WeaponLines.TryGetValue(st.Collectible.Code.ToString(), out var rankLine) && rankLine?.Ranks != null)
+                    {
+                        var r1 = rankLine.Ranks.FirstOrDefault(r => r.Rank == 1);
+                        var rCur = rankLine.Ranks.FirstOrDefault(r => r.Rank == rank);
+                        mult *= (r1 != null && rCur != null && r1.Damage > 0.1f)
+                            ? (rCur.Damage / r1.Damage)
+                            : (1.0f + (rank - 1) * 0.16f);
+                    }
+                    else
+                    {
+                        mult *= 1.0f + (rank - 1) * 0.16f;
+                    }
+                }
             }
 
             string targetCode = entity.Code?.ToString()?.ToLowerInvariant() ?? "";
