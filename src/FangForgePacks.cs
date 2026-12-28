@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 
 namespace FangAndForge
@@ -30,9 +32,18 @@ namespace FangAndForge
         public ScaleConfig ScaleConfig { get; set; } = new();
         public List<DropEntry> Drops { get; set; } = new();
         public List<DropEntry> PartBreakDrops { get; set; } = new();
+        public CombatProfile CombatProfile { get; set; }
 
         [JsonIgnore]
         public Regex[] CompiledPatterns { get; set; } = Array.Empty<Regex>();
+    }
+
+    public sealed class CombatProfile
+    {
+        public string[] BreakableZones { get; set; } = Array.Empty<string>();
+        public string[] Weaknesses { get; set; } = Array.Empty<string>();
+        public Dictionary<string, List<DropEntry>> ZoneBreakDrops { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<DropEntry> CaptureDrops { get; set; } = new();
     }
 
     public sealed class ScaleConfig
@@ -168,6 +179,9 @@ namespace FangAndForge
                 }
             }
 
+            // Layer 2: User / Server / Modpack editable ModConfig/fangforge/packs/*.json!
+            LoadModConfigPacks(api, loaded);
+
             // Higher priority packs merge last and match first for entity drop profiles
             foreach (var pack in loaded.OrderBy(p => p.Priority))
             {
@@ -268,6 +282,43 @@ namespace FangAndForge
                 }
             }
             return null;
+        }
+
+        static void LoadModConfigPacks(ICoreAPI api, List<FangForgePack> loaded)
+        {
+            try
+            {
+                string packsDir = Path.Combine(GamePaths.ModConfig, "fangforge", "packs");
+                if (!Directory.Exists(packsDir))
+                {
+                    Directory.CreateDirectory(packsDir);
+                    File.WriteAllText(Path.Combine(packsDir, "README.txt"),
+                        "Drop any *.json Fang & Forge compatibility pack here to hook up ANY 3rd-party creature mod\n" +
+                        "(e.g. Fauna of the Stone Age, Feverstone Wilds, Primitive Survival, etc.) without editing their mod!\n" +
+                        "See docs/MODDER_COMPAT_GUIDE.md in Fang & Forge for the 1-file JSON schema.\n");
+                }
+
+                foreach (string file in Directory.GetFiles(packsDir, "*.json"))
+                {
+                    try
+                    {
+                        var pack = JsonConvert.DeserializeObject<FangForgePack>(File.ReadAllText(file));
+                        if (pack == null) continue;
+                        if (pack.RequiredMods != null && pack.RequiredMods.Any(m => !api.ModLoader.IsModEnabled(m))) continue;
+                        if (pack.Priority == 0) pack.Priority = 150; // Server/ModConfig overrides defaults cleanly
+                        loaded.Add(pack);
+                        api.Logger.Notification("[fangforge] Loaded ModConfig compat pack: {0} ({1})", pack.PackId, Path.GetFileName(file));
+                    }
+                    catch (Exception ex)
+                    {
+                        api.Logger.Warning("[fangforge] Failed to parse ModConfig pack {0}: {1}", Path.GetFileName(file), ex.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                api.Logger.Warning("[fangforge] Could not scan ModConfig/fangforge/packs: {0}", ex.Message);
+            }
         }
 
         static Regex WildcardToRegex(string pattern)

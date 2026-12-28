@@ -6,7 +6,7 @@
 
 <img src="docs/media/fangforge-emblem.png" alt="Fang & Forge Emblem" width="260" />
 
-**[Core Spec](docs/specs/INDEX.md)** · **[Combat Mechanics](docs/specs/COMBAT_MECHANICS.md)** · **[Combat Rewards & Materials](docs/specs/COMBAT_REWARDS_AND_MATERIALS.md)** · **[Zero-DLL Plug-In API](docs/specs/PLUGIN_API.md)** · **[Vanilla Drops](docs/specs/VANILLA_DROPS.md)** · **[Weapons & Armor](docs/specs/VANILLA_GEAR_AND_UPGRADES.md)** · **[Building & Trophies](docs/specs/VANILLA_BUILDING_AND_TROPHIES.md)**
+**[Core Spec](docs/specs/INDEX.md)** · **[Hook Up Any Mod (5-Min Guide)](docs/MODDER_COMPAT_GUIDE.md)** · **[Combat Mechanics](docs/specs/COMBAT_MECHANICS.md)** · **[Combat Rewards & Materials](docs/specs/COMBAT_REWARDS_AND_MATERIALS.md)** · **[Plug-In API](docs/specs/PLUGIN_API.md)** · **[Vanilla Drops](docs/specs/VANILLA_DROPS.md)**
 
 </div>
 
@@ -16,6 +16,11 @@
 
 ## Phase 1 Live Features (`v0.1.0`)
 
+- **Monster Hunter Combat & Capture Engine (`src/FangForgeCombat.cs`):** Live 6-zone targeted hit-zones (`head`, `wings`, `tail`, `carapace`, `limbs`, `core`), Slash/Blunt/Pierce matchups, mid-fight **Tail Sever** & **Head Break** drops, **Wing Shred** aerial grounding (`fangforgeGroundedUntil`), **Limb Topples**, **4 Monster Tempo States** (`Calm → Enraged → Exhausted → Limping`), **Kill-Quality modifiers**, and **Capture vs. Slay** using craftable *Hunter's Capture Snares* & *Sedative Hunt Bait*.
+- **3-Layer Universal Creature Mod Compatibility (`src/FangForgePacks.cs` + `src/FangForgeAutoMatcher.cs`):**
+  1. **Native Mod Packs** (`assets/<modid>/config/fangforge/packs/*.json`) — e.g., **[Aetherkin](https://github.com/KennyG1990/Aetherkin)** (`17` profiles, `71` materials, Sovereign Stormguard & weapons).
+  2. **Server / Modpack Compat Packs** (`ModConfig/fangforge/packs/*.json`) — hook up ANY existing 3rd-party creature mod in 1 JSON file without touching their mod!
+  3. **Zero-Config Universal Archetype Auto-Matcher** — automatically classifies unknown modded creatures (`MaxHealth ≥ 12`) into *Apex Predator*, *Great Beast*, *Sky Stalker*, *Armored Titan*, or *Temporal Horror* so EVERY creature mod gets live Part Breaks, Crown sizes, Capture loops, and Fang & Forge materials out of the box!
 - **Dynamic Crown-Size Carving (`src/FangForgeHarvest.cs`):** Implements Vintage Story `1.22`'s native `IHarvestableDrops` (zero Harmony) to inject Monster Hunter-style multi-part carves directly into native knife-carving inventories (and death drops for Locusts/Bells). Rolls individual genetic size variance (`Mini Gold Crown`, `Prime`, `Silver Crown`, `Gold Crown`, `Ancient Gold Crown`), rewards **Part Breaks** and high-tier Iron/Steel knives, and stamps persistent `fangforgeRecord*` hunt records onto trophy drops.
 - **31 Vanilla Creature Materials (`assets/fangforge/itemtypes/materials/`):**
   - **Bears (`bear-*`):** Thick Hide, Heavy Sinew, Ridge-Claw, Great Fang, Winter Tallow-Gland, Hearth Marrow, Apex Skull-Plate, Gold-Crown Pelt.

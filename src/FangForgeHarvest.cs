@@ -174,6 +174,58 @@ namespace FangAndForge
             return RollLoot(byPlayer, knifeTier);
         }
 
+        /// <summary>Capture / Subdue reward pool: boosts pristine hides/pelts, intact glands/organs, and gems!</summary>
+        public ItemStack[] RollCaptureLoot(IPlayer byPlayer)
+        {
+            if (profile == null || entity.Api.Side != EnumAppSide.Server) return Array.Empty<ItemStack>();
+            var rand = entity.World.Rand;
+            float scale = ResolveScale();
+            CrownTier crown = EvaluateCrown(scale);
+            var results = new List<ItemStack>();
+            var codes = new List<string>();
+
+            var source = (profile.CombatProfile?.CaptureDrops != null && profile.CombatProfile.CaptureDrops.Count > 0)
+                ? profile.CombatProfile.CaptureDrops
+                : profile.Drops;
+
+            foreach (var entry in source)
+            {
+                if (!PassesGate(entry, crown, scale, bonded: false)) continue;
+                bool isDelicate = entry.Code.Contains("pelt") || entry.Code.Contains("hide") || entry.Code.Contains("silk") ||
+                                  entry.Code.Contains("gland") || entry.Code.Contains("sac") || entry.Code.Contains("lens") ||
+                                  entry.Code.Contains("bladder") || entry.Code.Contains("gem") || entry.Code.Contains("pearl");
+                float mult = isDelicate ? 1.55f : 0.85f;
+                if (rand.NextDouble() > Math.Min(1.0f, entry.Chance * mult)) continue;
+
+                int qty = entry.QtyMin == entry.QtyMax ? entry.QtyMin : rand.Next(entry.QtyMin, entry.QtyMax + 1);
+                if (isDelicate && entry.Rarity is "common" or "uncommon") qty = Math.Max(1, (int)Math.Ceiling(qty * 1.35f));
+                AddDrop(results, codes, entry, qty, scale, crown, byPlayer);
+            }
+
+            // Reward hunters who broke parts before capturing with a bonus Bone/Marrow Armor Sphere!
+            int brokenCount = entity.GetBehavior<EntityBehaviorMonsterCombat>()?.BrokenParts.Count ?? 0;
+            if (brokenCount >= 1)
+            {
+                string sphereCode = brokenCount >= 2 ? "fangforge:armorsphere-marrow" : "fangforge:armorsphere-bone";
+                AddDrop(results, codes, new DropEntry { Code = sphereCode, Rarity = "uncommon", QtyMin = 1, QtyMax = 1, Chance = 1f }, 1, scale, crown, byPlayer);
+            }
+            return results.ToArray();
+        }
+
+        public void StampTrophy(ItemStack stack, IPlayer byPlayer)
+        {
+            if (stack == null || profile == null) return;
+            float scale = ResolveScale();
+            CrownTier crown = EvaluateCrown(scale);
+            float len = (profile.ScaleConfig?.BaseLengthBlocks ?? 1.6f) * scale;
+            stack.Attributes.SetString("fangforgeRecordSpecies", entity.Code?.ToString() ?? "");
+            stack.Attributes.SetFloat("fangforgeRecordScale", scale);
+            stack.Attributes.SetFloat("fangforgeRecordLength", len);
+            stack.Attributes.SetString("fangforgeRecordCrown", CrownLabel(crown));
+            stack.Attributes.SetString("fangforgeRecordHunter", byPlayer?.PlayerName ?? "Hunter");
+            stack.Attributes.SetDouble("fangforgeRecordDay", entity.World.Calendar?.TotalDays ?? 0.0);
+        }
+
         ItemStack[] RollLoot(IPlayer byPlayer, int knifeTier)
         {
             var rand = entity.World.Rand;
@@ -205,6 +257,12 @@ namespace FangAndForge
             if (knifeTier >= 5) rareMult *= 1.22f;
             else if (knifeTier >= 4) rareMult *= 1.12f;
 
+            // Kill-Quality bonus from EntityBehaviorMonsterCombat (clean / fracture / temporal_purge / scorched)
+            string quality = entity.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrKillQuality, "clean");
+            int elderTier = entity.WatchedAttributes.GetInt("aetherElderTier", 0);
+            var combat = entity.GetBehavior<EntityBehaviorMonsterCombat>();
+            int brokenCount = combat?.BrokenParts.Count ?? (partBreak ? 1 : 0);
+
             var results = new List<ItemStack>();
             var droppedCodes = new List<string>();
             int pulls = Math.Max(1, profile.CarvePulls);
@@ -215,7 +273,15 @@ namespace FangAndForge
                 {
                     if (!PassesGate(entry, crown, scale, bonded)) continue;
                     bool isRare = entry.Rarity is "rare" or "mantle" or "ancient";
-                    float effChance = Math.Min(1.0f, entry.Chance * (isRare ? rareMult : 1.0f));
+                    float qMod = 1.0f;
+                    bool isDelicate = entry.Code.Contains("pelt") || entry.Code.Contains("silk") || entry.Code.Contains("gland") || entry.Code.Contains("sac") || entry.Code.Contains("lens");
+                    bool isHard = entry.Code.Contains("horn") || entry.Code.Contains("antler") || entry.Code.Contains("marrow") || entry.Code.Contains("plate") || entry.Code.Contains("skull");
+                    if (quality == "clean" && isDelicate) qMod = 1.30f;
+                    else if (quality == "fracture" && isHard) qMod = 1.35f;
+                    else if (quality == "scorched" && isDelicate) qMod = 0.65f;
+                    else if (quality == "temporal_purge" && (entry.Code.Contains("resonator") || entry.Code.Contains("coregem") || entry.Code.Contains("gearheart"))) qMod = 1.30f;
+
+                    float effChance = Math.Min(1.0f, entry.Chance * (isRare ? rareMult : 1.0f) * qMod);
                     if (rand.NextDouble() > effChance) continue;
 
                     int baseQty = entry.QtyMin == entry.QtyMax
@@ -235,6 +301,16 @@ namespace FangAndForge
                     int qty = pb.QtyMin == pb.QtyMax ? pb.QtyMin : rand.Next(pb.QtyMin, pb.QtyMax + 1);
                     AddDrop(results, droppedCodes, pb, Math.Max(1, qty), scale, crown, byPlayer);
                 }
+            }
+
+            // Elder Multi-Break Bonus Cache (breaking 2+ parts on a Prime/Elder/Ancient rewards Armor Spheres!)
+            if (!bonded && brokenCount >= 2)
+            {
+                string sphere = (elderTier >= 2 || crown >= CrownTier.Gold)
+                    ? "fangforge:armorsphere-crown"
+                    : "fangforge:armorsphere-marrow";
+                int qty = brokenCount >= 3 ? 2 : 1;
+                AddDrop(results, droppedCodes, new DropEntry { Code = sphere, Rarity = "rare", QtyMin = qty, QtyMax = qty, Chance = 1f }, qty, scale, crown, byPlayer);
             }
 
             // Publish fangforge:crown-carve event

@@ -1,0 +1,540 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+using Vintagestory.GameContent;
+
+namespace FangAndForge
+{
+    /// <summary>
+    /// Zero-Harmony Monster Hunter combat mechanics behavior (`fangforgemonstercombat`):
+    ///   - 6 targeted hit-zones (head, wings, tail, carapace, limbs, core) resolved cleanly in local
+    ///     entity space normalized by live scale * baseLengthBlocks (scales from vanilla bears up to
+    ///     48-block multi-legged Elder Sovereign Wyrms!).
+    ///   - Slash / Blunt / Pierce damage-type matchups &amp; cumulative per-part break thresholds:
+    ///       * Head Break: breaks horns/antlers/skull (bonus carve guaranteed)
+    ///       * Tail Sever: spawns a live severed tail material drop right mid-fight!
+    ///       * Wing Shred: grounds flying creatures (`fangforgeGroundedUntil` zero-DLL bridge!)
+    ///       * Carapace Crack: exposes armored hides to Slash damage (`0.75x -> 1.20x`)
+    ///       * Limb Break: triggers a 4.5s Stagger / Topple window
+    ///   - 4 Monster Tempo States (`Calm` -> `Enraged` -> `Exhausted` -> `Limping` Capture-Ready)
+    ///   - Kill-Quality tracking (`clean` / `fracture` / `temporal_purge`)
+    ///   - Capture / Subdue interaction (`fangforge:snare-rope`, `fangforge:bait-sedative`,
+    ///     or `aetherkin:resonanceprism-brass`) on wounded (&lt;= 25% HP) wild creatures.
+    /// </summary>
+    public sealed class EntityBehaviorMonsterCombat : EntityBehavior
+    {
+        public const string AttrState = "fangforgeState";
+        public const string AttrBrokenParts = "fangforgeBrokenParts";
+        public const string AttrKillQuality = "fangforgeKillQuality";
+        public const string AttrGroundedUntil = "fangforgeGroundedUntil";
+        public const string AttrToppledUntil = "fangforgeToppledUntil";
+
+        readonly DropProfile profile;
+        readonly Dictionary<string, float> partDamage = new(StringComparer.OrdinalIgnoreCase);
+        readonly HashSet<string> brokenParts = new(StringComparer.OrdinalIgnoreCase);
+
+        float recentBurstDmg;
+        float burstDecayTimer;
+        double enrageUntilSec;
+        double exhaustedUntilSec;
+        double toppledUntilSec;
+        float tickAccum;
+        bool captured;
+
+        // Kill-quality damage accumulators
+        float bluntOrCrushDmg;
+        float fireOrExplosiveDmg;
+        float cleanPrecisionDmg;
+
+        public IReadOnlyCollection<string> BrokenParts => brokenParts;
+        public string State => entity.WatchedAttributes.GetString(AttrState, "calm");
+
+        public EntityBehaviorMonsterCombat(Entity entity, DropProfile profile) : base(entity)
+        {
+            this.profile = profile;
+            if (entity.Api?.Side == EnumAppSide.Server)
+            {
+                if (!entity.WatchedAttributes.HasAttribute(AttrState))
+                {
+                    entity.WatchedAttributes.SetString(AttrState, "calm");
+                }
+                LoadBrokenPartsFromAttr();
+            }
+        }
+
+        public override string PropertyName() => "fangforgemonstercombat";
+
+        void LoadBrokenPartsFromAttr()
+        {
+            brokenParts.Clear();
+            string raw = entity.WatchedAttributes.GetString(AttrBrokenParts, "");
+            if (string.IsNullOrEmpty(raw)) return;
+            foreach (var p in raw.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                brokenParts.Add(p.Trim());
+            }
+        }
+
+        void SaveBrokenParts()
+        {
+            entity.WatchedAttributes.SetString(AttrBrokenParts, string.Join(",", brokenParts));
+            entity.WatchedAttributes.SetBool(EntityBehaviorCrownHarvest.AttrPartBreak, brokenParts.Count > 0);
+            entity.WatchedAttributes.MarkPathDirty(AttrBrokenParts);
+            entity.WatchedAttributes.MarkPathDirty(EntityBehaviorCrownHarvest.AttrPartBreak);
+        }
+
+        public override void OnGameTick(float dt)
+        {
+            base.OnGameTick(dt);
+            if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
+
+            tickAccum += dt;
+            if (tickAccum < 0.5f) return;
+            float elapsed = tickAccum;
+            tickAccum = 0f;
+
+            double nowSec = entity.World.ElapsedMilliseconds / 1000.0;
+
+            if (recentBurstDmg > 0f)
+            {
+                burstDecayTimer += elapsed;
+                if (burstDecayTimer >= 1.0f)
+                {
+                    recentBurstDmg = Math.Max(0f, recentBurstDmg - 2.5f);
+                    burstDecayTimer = 0f;
+                }
+            }
+
+            // Apply brief Topple stagger damping
+            if (nowSec < toppledUntilSec)
+            {
+                entity.Pos.Motion.X *= 0.25;
+                entity.Pos.Motion.Z *= 0.25;
+            }
+
+            // Update Monster Tempo State machine
+            var hp = entity.GetBehavior<EntityBehaviorHealth>();
+            float hpPct = (hp != null && hp.MaxHealth > 0f) ? (hp.Health / hp.MaxHealth) : 1.0f;
+
+            string nextState = "calm";
+            if (hpPct <= 0.25f)
+            {
+                nextState = "limping";
+                entity.Stats.Set("walkspeed", "fangforgestate", -0.28f, false);
+            }
+            else if (nowSec < enrageUntilSec)
+            {
+                nextState = "enraged";
+                entity.Stats.Set("walkspeed", "fangforgestate", 0.20f, false);
+            }
+            else if (nowSec < exhaustedUntilSec)
+            {
+                nextState = "exhausted";
+                entity.Stats.Set("walkspeed", "fangforgestate", -0.22f, false);
+            }
+            else
+            {
+                entity.Stats.Remove("walkspeed", "fangforgestate");
+            }
+
+            if (State != nextState)
+            {
+                entity.WatchedAttributes.SetString(AttrState, nextState);
+                entity.WatchedAttributes.MarkPathDirty(AttrState);
+            }
+        }
+
+        public override void OnEntityReceiveDamage(DamageSource damageSource, ref float damage)
+        {
+            base.OnEntityReceiveDamage(damageSource, ref damage);
+            if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive || damage <= 0f || profile == null) return;
+
+            var attacker = damageSource?.GetCauseEntity() as EntityAgent;
+            var attackerPlayer = (attacker as EntityPlayer)?.Player as IServerPlayer;
+            var hp = entity.GetBehavior<EntityBehaviorHealth>();
+            float maxHp = Math.Max(10f, hp?.MaxHealth ?? 20f);
+
+            // 1. Track Kill Quality damage mix
+            var dtype = damageSource?.Type ?? EnumDamageType.SlashingAttack;
+            if (dtype is EnumDamageType.BluntAttack or EnumDamageType.Crushing) bluntOrCrushDmg += damage;
+            else if (dtype is EnumDamageType.Fire or EnumDamageType.Heat or EnumDamageType.Frost) fireOrExplosiveDmg += damage;
+            else cleanPrecisionDmg += damage;
+            UpdateKillQuality();
+
+            // 2. Resolve targeted Hit-Zone cleanly in local entity space (zero Harmony!)
+            string zone = ResolveHitZone(damageSource, attacker);
+            bool isSlash = dtype == EnumDamageType.SlashingAttack;
+            bool isBlunt = dtype is EnumDamageType.BluntAttack or EnumDamageType.Crushing;
+            bool isPierce = dtype == EnumDamageType.PiercingAttack;
+
+            // 3. Apply Hit-Zone & State damage multipliers
+            float dmgMult = 1.0f;
+            float partMult = 1.0f;
+            double nowSec = entity.World.ElapsedMilliseconds / 1000.0;
+            bool isToppled = nowSec < toppledUntilSec;
+            bool isExhausted = State == "exhausted";
+
+            switch (zone)
+            {
+                case "head":
+                    dmgMult = isBlunt ? 1.25f : 1.12f;
+                    partMult = isBlunt ? 1.40f : 1.10f;
+                    break;
+                case "tail":
+                    dmgMult = isSlash ? 1.15f : 0.95f;
+                    partMult = isSlash ? 1.45f : 0.65f;
+                    break;
+                case "wings":
+                    dmgMult = (isPierce || isSlash) ? 1.18f : 0.95f;
+                    partMult = (isPierce || isSlash) ? 1.35f : 0.90f;
+                    break;
+                case "carapace":
+                    bool cracked = brokenParts.Contains("carapace");
+                    dmgMult = cracked ? (isSlash ? 1.20f : 1.10f) : (isBlunt ? 1.20f : 0.78f);
+                    partMult = isBlunt ? 1.45f : 0.70f;
+                    break;
+                case "limbs":
+                    dmgMult = 1.0f;
+                    partMult = isBlunt ? 1.25f : 1.10f;
+                    break;
+                case "core":
+                    bool exposed = State == "enraged" || isToppled || brokenParts.Contains("carapace");
+                    dmgMult = exposed ? 1.32f : 0.95f;
+                    partMult = exposed ? 1.30f : 0.80f;
+                    break;
+            }
+
+            if (isExhausted) partMult *= 1.35f;
+            if (isToppled) dmgMult *= 1.18f;
+
+            // Apply Fang & Forge weapon rank + tag bonus damage!
+            if (attacker != null)
+            {
+                dmgMult *= ComputeFangWeaponMultiplier(attacker);
+            }
+
+            damage *= dmgMult;
+
+            // 4. Accumulate Hit-Zone Part-Break damage & trigger breaks!
+            if (!brokenParts.Contains(zone) && IsZoneBreakable(zone))
+            {
+                float threshold = GetBreakThreshold(zone, maxHp);
+                float next = (partDamage.TryGetValue(zone, out float prev) ? prev : 0f) + damage * partMult;
+                partDamage[zone] = next;
+
+                if (next >= threshold)
+                {
+                    TriggerPartBreak(zone, attackerPlayer, nowSec);
+                }
+            }
+
+            // 5. Monster Enrage trigger on heavy burst damage (only on sturdy beasts/dragons >= 28 HP)
+            if (maxHp >= 28f && State == "calm")
+            {
+                recentBurstDmg += damage;
+                if (recentBurstDmg >= maxHp * 0.24f)
+                {
+                    recentBurstDmg = 0f;
+                    enrageUntilSec = nowSec + 22.0;
+                    exhaustedUntilSec = enrageUntilSec + 14.0;
+                    entity.WatchedAttributes.SetString(AttrState, "enraged");
+                    entity.WatchedAttributes.MarkPathDirty(AttrState);
+                    SpawnCombatBurst(ColorUtil.ToRgba(235, 255, 118, 42), 20);
+                    attackerPlayer?.SendMessage(0, $"[Fang & Forge] {entity.GetName()} is ENRAGED! Watch its strikes — its Core is exposed!", EnumChatType.Notification);
+                }
+            }
+        }
+
+        string ResolveHitZone(DamageSource src, EntityAgent attacker)
+        {
+            // Project hit position (or attacker eye-ray midpoint) into entity's local Forward/Up frame
+            Vec3d hitWorld = src?.HitPosition != null
+                ? entity.Pos.XYZ.Add(src.HitPosition)
+                : (attacker != null
+                    ? attacker.Pos.XYZ.Add(attacker.LocalEyePos).Add(
+                        Math.Sin(attacker.Pos.Yaw) * 1.6,
+                        -Math.Sin(attacker.Pos.Pitch) * 1.4,
+                        Math.Cos(attacker.Pos.Yaw) * 1.6)
+                    : entity.Pos.XYZ.Add(0, 0.8, 0));
+
+            double dx = hitWorld.X - entity.Pos.X;
+            double dy = hitWorld.Y - entity.Pos.Y;
+            double dz = hitWorld.Z - entity.Pos.Z;
+
+            double yaw = entity.Pos.Yaw;
+            double fx = Math.Sin(yaw);
+            double fz = Math.Cos(yaw);
+            double rx = Math.Cos(yaw);
+            double rz = -Math.Sin(yaw);
+
+            double localFwd = dx * fx + dz * fz;
+            double localSide = Math.Abs(dx * rx + dz * rz);
+
+            float scale = entity.GetBehavior<EntityBehaviorCrownHarvest>()?.ResolveScale() ?? 1.0f;
+            float baseLen = profile.ScaleConfig?.BaseLengthBlocks ?? 1.6f;
+            float halfLen = Math.Max(0.55f, (baseLen * scale) * 0.35f);
+            float h = Math.Max(0.8f, entity.SelectionBox?.Y2 ?? 1.2f);
+
+            bool isAir = entity.Properties?.Habitat == EnumHabitat.Air;
+            bool hasWings = isAir || (profile.CombatProfile?.BreakableZones?.Contains("wings") ?? false);
+
+            if (hasWings && localSide > halfLen * 0.55 && dy > h * 0.35) return "wings";
+            if (localFwd >= halfLen * 0.42) return "head";
+            if (localFwd <= -halfLen * 0.38) return "tail";
+            if (dy < h * 0.34) return "limbs";
+            if (dy > h * 0.72) return "carapace";
+            return "core";
+        }
+
+        bool IsZoneBreakable(string zone)
+        {
+            var cp = profile.CombatProfile;
+            if (cp?.BreakableZones != null && cp.BreakableZones.Length > 0)
+            {
+                return cp.BreakableZones.Any(z => string.Equals(z, zone, StringComparison.OrdinalIgnoreCase));
+            }
+            // Sensible defaults for any creature
+            if (zone == "wings") return entity.Properties?.Habitat == EnumHabitat.Air;
+            return zone is "head" or "tail" or "carapace" or "limbs";
+        }
+
+        float GetBreakThreshold(string zone, float maxHp)
+        {
+            float frac = zone switch
+            {
+                "head" => 0.24f,
+                "tail" => 0.26f,
+                "wings" => 0.22f,
+                "carapace" => 0.28f,
+                "limbs" => 0.22f,
+                _ => 0.30f
+            };
+            return Math.Max(5.0f, maxHp * frac);
+        }
+
+        void TriggerPartBreak(string zone, IServerPlayer player, double nowSec)
+        {
+            brokenParts.Add(zone);
+            SaveBrokenParts();
+
+            string msg = zone switch
+            {
+                "head" => $"HEAD BREAK on {entity.GetName()}! Horns/Skull fractured — bonus trophy carve unlocked!",
+                "tail" => $"TAIL SEVERED on {entity.GetName()}! Grab the severed tail material on the ground!",
+                "wings" => $"WING SHRED on {entity.GetName()}! Forced out of the sky for recovery!",
+                "carapace" => $"CARAPACE CRACKED on {entity.GetName()}! Armor exposed to Slash weapons!",
+                "limbs" => $"LIMB BREAK on {entity.GetName()}! Toppled for 4.5s!",
+                _ => $"CORE FRACTURED on {entity.GetName()}!"
+            };
+
+            SpawnCombatBurst(ColorUtil.ToRgba(240, 255, 224, 108), 26);
+            entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/toolbreak"), entity, null, true, 18f);
+            player?.SendMessage(0, $"[Fang & Forge] {msg}", EnumChatType.Notification);
+
+            // Physical Combat Payoffs!
+            if (zone == "limbs" || zone == "head")
+            {
+                toppledUntilSec = nowSec + (zone == "limbs" ? 4.5 : 2.5);
+                entity.WatchedAttributes.SetDouble(AttrToppledUntil, toppledUntilSec);
+            }
+            if (zone == "wings" && entity.Properties?.Habitat == EnumHabitat.Air)
+            {
+                // Zero-DLL grounding signal read by Aetherkin's EntityBehaviorAetherFlight!
+                double groundUntil = nowSec + 7.5;
+                entity.WatchedAttributes.SetDouble(AttrGroundedUntil, groundUntil);
+                entity.WatchedAttributes.MarkPathDirty(AttrGroundedUntil);
+                entity.Pos.Motion.Y = -0.18;
+            }
+            if (zone == "tail")
+            {
+                // Mid-fight Severed Tail drop right at the creature's tail!
+                SpawnMidFightBreakDrop("tail", player);
+            }
+            else if (zone == "head")
+            {
+                SpawnMidFightBreakDrop("head", player);
+            }
+        }
+
+        void SpawnMidFightBreakDrop(string zone, IServerPlayer player)
+        {
+            var zoneDrops = profile.CombatProfile?.ZoneBreakDrops;
+            if (zoneDrops == null || !zoneDrops.TryGetValue(zone, out var list) || list == null || list.Count == 0) return;
+
+            var rand = entity.World.Rand;
+            var harvest = entity.GetBehavior<EntityBehaviorCrownHarvest>();
+            if (harvest != null && profile.SuppressCrownOnBonded && harvest.IsBondedAnimal()) return;
+
+            foreach (var entry in list)
+            {
+                if (rand.NextDouble() > entry.Chance) continue;
+                var loc = new AssetLocation(entry.Code);
+                CollectibleObject obj = (CollectibleObject)entity.World.GetItem(loc) ?? entity.World.GetBlock(loc);
+                if (obj == null) continue;
+                int qty = entry.QtyMin == entry.QtyMax ? entry.QtyMin : rand.Next(entry.QtyMin, entry.QtyMax + 1);
+                var stack = new ItemStack(obj, Math.Max(1, qty));
+                if (entry.StampTrophyRecord && harvest != null)
+                {
+                    harvest.StampTrophy(stack, player);
+                }
+                entity.World.SpawnItemEntity(stack, entity.Pos.XYZ.Add(0, 0.5, 0));
+            }
+        }
+
+        float ComputeFangWeaponMultiplier(EntityAgent attacker)
+        {
+            var st = attacker.RightHandItemSlot?.Itemstack;
+            if (st?.Collectible?.Code == null || !st.Collectible.HasBehavior<CollectibleBehaviorFangWeapon>()) return 1.0f;
+
+            var reg = FangForgeSystem.GetRegistry(entity.Api);
+            if (reg == null) return 1.0f;
+
+            float mult = 1.0f;
+            int rank = CollectibleBehaviorFangWeapon.GetRank(st);
+            if (rank > 1) mult *= 1.0f + (rank - 1) * 0.16f;
+
+            string targetCode = entity.Code?.ToString()?.ToLowerInvariant() ?? "";
+
+            void ApplyTraits(List<TraitDef> traits)
+            {
+                if (traits == null) return;
+                foreach (var tr in traits)
+                {
+                    if (tr.Type != "bonusDamageVsTags" || tr.Tags == null || tr.Tags.Length == 0) continue;
+                    bool tagMatch = false;
+                    if (entity.Api?.EntityTagRegistry != null && entity.Properties != null)
+                    {
+                        entity.Api.EntityTagRegistry.TryCreateTagSetAndLogIssues(out var mask, tr.Tags.AsSpan());
+                        tagMatch = entity.Properties.Tags.Overlaps(mask);
+                    }
+                    if (!tagMatch)
+                    {
+                        foreach (var tg in tr.Tags)
+                        {
+                            if (targetCode.Contains(tg, StringComparison.OrdinalIgnoreCase)) { tagMatch = true; break; }
+                        }
+                    }
+                    if (tagMatch) mult *= tr.Multiplier;
+                }
+            }
+
+            if (reg.WeaponLines.TryGetValue(st.Collectible.Code.ToString(), out var wl))
+            {
+                ApplyTraits(wl.InnateTraits);
+            }
+            foreach (var jcode in CollectibleBehaviorFangWeapon.GetSockets(st))
+            {
+                if (reg.Jewels.TryGetValue(jcode, out var jdef)) ApplyTraits(jdef.Traits);
+            }
+            return mult;
+        }
+
+        void UpdateKillQuality()
+        {
+            float total = bluntOrCrushDmg + fireOrExplosiveDmg + cleanPrecisionDmg;
+            if (total <= 0.1f) return;
+            string q = "clean";
+            if (fireOrExplosiveDmg / total >= 0.45f) q = "scorched";
+            else if (bluntOrCrushDmg / total >= 0.45f) q = "fracture";
+            else if (entity.Code?.Path != null && (entity.Code.Path.Contains("drifter") || entity.Code.Path.Contains("shiver") || entity.Code.Path.Contains("bowtorn")))
+                q = "temporal_purge";
+            entity.WatchedAttributes.SetString(AttrKillQuality, q);
+        }
+
+        public override void OnInteract(EntityAgent byEntity, ItemSlot slot, Vec3d hitPosition, EnumInteractMode mode, ref EnumHandling handled)
+        {
+            if (mode != EnumInteractMode.Interact || !entity.Alive || captured) return;
+            if (entity.Api?.Side != EnumAppSide.Server) return;
+            var player = (byEntity as EntityPlayer)?.Player as IServerPlayer;
+            if (player == null) return;
+
+            string itemCode = slot?.Itemstack?.Collectible?.Code?.ToString() ?? "";
+            bool isCaptureTool = itemCode is "fangforge:snare-rope" or "fangforge:bait-sedative";
+            if (!isCaptureTool) return;
+
+            var hp = entity.GetBehavior<EntityBehaviorHealth>();
+            float hpPct = (hp != null && hp.MaxHealth > 0f) ? (hp.Health / hp.MaxHealth) : 1.0f;
+            if (hpPct > 0.28f)
+            {
+                player.SendMessage(0, $"[Fang & Forge] {entity.GetName()} is too strong to capture yet ({(int)(hpPct * 100)}% HP — weaken below 28% HP!).", EnumChatType.Notification);
+                handled = EnumHandling.PreventDefault;
+                return;
+            }
+
+            var harvest = entity.GetBehavior<EntityBehaviorCrownHarvest>();
+            if (harvest != null && profile.SuppressCrownOnBonded && harvest.IsBondedAnimal())
+            {
+                player.SendMessage(0, $"[Fang & Forge] Cannot hunt-capture a bonded companion.", EnumChatType.Notification);
+                handled = EnumHandling.PreventDefault;
+                return;
+            }
+
+            captured = true;
+            slot.TakeOut(1);
+            slot.MarkDirty();
+
+            var drops = harvest?.RollCaptureLoot(player) ?? Array.Empty<ItemStack>();
+            foreach (var st in drops)
+            {
+                if (!player.InventoryManager.TryGiveItemstack(st, true))
+                {
+                    entity.World.SpawnItemEntity(st, entity.Pos.XYZ.Add(0, 0.5, 0));
+                }
+            }
+
+            SpawnCombatBurst(ColorUtil.ToRgba(235, 112, 246, 224), 34);
+            entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/translocate-active"), entity, null, true, 16f);
+            player.SendMessage(0, $"[Fang & Forge] CAPTURED {entity.GetName()}! Received {drops.Length} pristine capture material stack(s)!", EnumChatType.Notification);
+
+            if (entity.Api is ICoreServerAPI sapi)
+            {
+                var ev = new TreeAttribute();
+                ev.SetLong("entityId", entity.EntityId);
+                ev.SetString("species", entity.Code?.ToString() ?? "");
+                ev.SetString("playerUid", player.PlayerUID);
+                ev.SetFloat("scale", harvest?.ResolveScale() ?? 1.0f);
+                ev.SetInt("brokenPartCount", brokenParts.Count);
+                sapi.Event.PushEvent("fangforge:crown-capture", ev);
+            }
+
+            entity.Die(EnumDespawnReason.Removed, null);
+            handled = EnumHandling.PreventDefault;
+        }
+
+        void SpawnCombatBurst(int rgba, int count)
+        {
+            var p = new SimpleParticleProperties(
+                count, count + 6, rgba,
+                entity.Pos.XYZ.Add(-0.6, 0.3, -0.6),
+                entity.Pos.XYZ.Add(0.6, 1.3, 0.6),
+                new Vec3f(-0.45f, 0.35f, -0.45f),
+                new Vec3f(0.45f, 1.15f, 0.45f),
+                0.85f, -0.04f, 0.20f, 0.38f, EnumParticleModel.Quad
+            );
+            p.VertexFlags = 220;
+            p.SelfPropelled = true;
+            entity.World.SpawnParticles(p);
+        }
+
+        public override void GetInfoText(StringBuilder infotext)
+        {
+            base.GetInfoText(infotext);
+            string st = State;
+            if (st == "enraged") infotext.AppendLine("Combat State: ENRAGED (Core Exposed!)");
+            else if (st == "exhausted") infotext.AppendLine("Combat State: Exhausted (+35% Part-Break)");
+            else if (st == "limping") infotext.AppendLine("Combat State: Limping — CAPTURE READY (Use Snare/Bait)");
+
+            string raw = entity.WatchedAttributes.GetString(AttrBrokenParts, "");
+            if (!string.IsNullOrEmpty(raw))
+            {
+                infotext.AppendLine($"Broken Parts: {raw.Replace(",", " · ")}");
+            }
+        }
+    }
+}

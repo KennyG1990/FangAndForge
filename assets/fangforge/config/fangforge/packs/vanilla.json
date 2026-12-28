@@ -32,7 +32,14 @@
       "partBreakDrops": [
         { "code": "fangforge:bear-ridgeclaw", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 },
         { "code": "fangforge:bear-skullplate", "qtyMin": 1, "qtyMax": 1, "chance": 0.45, "stampTrophyRecord": true }
-      ]
+      ],
+      "combatProfile": {
+        "breakableZones": ["head", "limbs", "carapace", "core"],
+        "weaknesses": ["fire", "pierce"],
+        "zoneBreakDrops": {
+          "head": [{ "code": "fangforge:bear-fang", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 }]
+        }
+      }
     },
     {
       "entityPatterns": ["game:wolf-*", "game:hyena-*"],
@@ -61,7 +68,15 @@
       ],
       "partBreakDrops": [
         { "code": "fangforge:canid-alphafang", "qtyMin": 2, "qtyMax": 2, "chance": 1.0 }
-      ]
+      ],
+      "combatProfile": {
+        "breakableZones": ["head", "tail", "limbs"],
+        "weaknesses": ["slash"],
+        "zoneBreakDrops": {
+          "head": [{ "code": "fangforge:canid-alphafang", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 }],
+          "tail": [{ "code": "fangforge:canid-pelt", "qtyMin": 1, "qtyMax": 2, "chance": 1.0 }]
+        }
+      }
     },
     {
       "entityPatterns": ["game:moose-adult*", "game:deer-*-adult*", "game:sheep-bighorn-*", "game:pig-wild-*"],
@@ -91,7 +106,14 @@
       ],
       "partBreakDrops": [
         { "code": "fangforge:ungulate-crownantler", "qtyMin": 1, "qtyMax": 1, "chance": 0.65, "stampTrophyRecord": true }
-      ]
+      ],
+      "combatProfile": {
+        "breakableZones": ["head", "limbs", "carapace"],
+        "weaknesses": ["blunt", "pierce"],
+        "zoneBreakDrops": {
+          "head": [{ "code": "fangforge:ungulate-ramhorn", "qtyMin": 1, "qtyMax": 1, "chance": 1.0, "stampTrophyRecord": true }]
+        }
+      }
     },
     {
       "entityPatterns": ["game:drifter-*", "game:shiver-*", "game:bowtorn-*", "game:locust-*", "game:bell*"],
@@ -122,7 +144,14 @@
       ],
       "partBreakDrops": [
         { "code": "fangforge:horror-resonator", "qtyMin": 1, "qtyMax": 1, "chance": 0.85 }
-      ]
+      ],
+      "combatProfile": {
+        "breakableZones": ["head", "carapace", "limbs", "core"],
+        "weaknesses": ["blunt", "temporal"],
+        "zoneBreakDrops": {
+          "head": [{ "code": "fangforge:horror-resonator", "qtyMin": 1, "qtyMax": 1, "chance": 1.0 }]
+        }
+      }
     }
   ],
   "armorSets": [

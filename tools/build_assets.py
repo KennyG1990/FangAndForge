@@ -178,6 +178,8 @@ UPGRADES = [
     ("jewel", "beastslayer", "Beast-Slayer Trophy Jewel", "gem", (222, 92, 66), (108, 34, 24), (254, 168, 136)),
     ("jewel", "horrorsbane", "Horror's Bane Resonance Jewel", "gem", (72, 218, 208), (24, 98, 96), (178, 254, 248)),
     ("jewel", "frostguard", "Frostguard Winter Jewel", "gem", (128, 196, 242), (48, 92, 138), (212, 242, 255)),
+    ("snare", "rope", "Hunter's Capture Snare", "sinew", (184, 146, 94), (86, 62, 34), (236, 206, 152)),
+    ("bait", "sedative", "Sedative Hunt Bait", "organ", (134, 186, 128), (52, 88, 54), (208, 248, 196)),
 ]
 
 
@@ -244,6 +246,20 @@ def main():
         "variantgroups": [{"code": "trait", "states": jewel_states}],
         "textures": {"all": {"base": "fangforge:item/upgrades/jewel-{trait}"}},
         "creativeinventory": {"general": ["*"], "items": ["*"], "fangforge": ["*"]},
+    })
+    write_json(ASSETS / "itemtypes" / "materials" / "capturegear.json", {
+        "code": "snare",
+        "maxstacksize": 16,
+        "variantgroups": [{"code": "kind", "states": ["rope"]}],
+        "textures": {"all": {"base": "fangforge:item/upgrades/snare-{kind}"}},
+        "creativeinventory": {"general": ["*"], "items": ["*"], "tools": ["*"], "fangforge": ["*"]},
+    })
+    write_json(ASSETS / "itemtypes" / "materials" / "capturebait.json", {
+        "code": "bait",
+        "maxstacksize": 16,
+        "variantgroups": [{"code": "kind", "states": ["sedative"]}],
+        "textures": {"all": {"base": "fangforge:item/upgrades/bait-{kind}"}},
+        "creativeinventory": {"general": ["*"], "items": ["*"], "tools": ["*"], "fangforge": ["*"]},
     })
 
     # 3. Custom textures for weapons, armor, trophy blocks + modicon.png
@@ -547,6 +563,27 @@ def main():
             },
             "width": 2, "height": 1,
             "output": {"type": "item", "code": "fangforge:falx-{branch}", "quantity": 1},
+        },
+        # Capture Gear (use on Limping <= 28% HP wild creatures!)
+        {
+            "ingredientPattern": " S ,RCR, S ",
+            "ingredients": {
+                "S": {"type": "item", "code": "fangforge:canid-packsinew", "quantity": 1},
+                "R": {"type": "item", "code": "game:rope", "quantity": 1},
+                "C": {"type": "item", "code": "fangforge:bear-ridgeclaw", "quantity": 1},
+            },
+            "width": 3, "height": 3,
+            "output": {"type": "item", "code": "fangforge:snare-rope", "quantity": 2},
+        },
+        {
+            "ingredientPattern": " F ,HGH, F ",
+            "ingredients": {
+                "F": {"type": "item", "code": "game:flower-*", "quantity": 1},
+                "H": {"type": "item", "code": "game:honeycomb", "quantity": 1},
+                "G": {"type": "item", "code": "fangforge:bear-tallowgland", "quantity": 1},
+            },
+            "width": 3, "height": 3,
+            "output": {"type": "item", "code": "fangforge:bait-sedative", "quantity": 2},
         },
         # Trophy & Building Blocks
         {

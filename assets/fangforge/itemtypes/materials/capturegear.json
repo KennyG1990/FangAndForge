@@ -1,0 +1,31 @@
+{
+  "code": "snare",
+  "maxstacksize": 16,
+  "variantgroups": [
+    {
+      "code": "kind",
+      "states": [
+        "rope"
+      ]
+    }
+  ],
+  "textures": {
+    "all": {
+      "base": "fangforge:item/upgrades/snare-{kind}"
+    }
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "tools": [
+      "*"
+    ],
+    "fangforge": [
+      "*"
+    ]
+  }
+}

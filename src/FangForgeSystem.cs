@@ -20,6 +20,7 @@ namespace FangAndForge
         public const string InfusionSpellsCacheKey = "fangforge.infusionSpells";
 
         readonly FangForgeRegistry registry = new();
+        readonly HashSet<string> loggedAutoMatched = new(StringComparer.OrdinalIgnoreCase);
         ICoreServerAPI sapi;
 
         public override double ExecuteOrder() => 0.2;
@@ -41,6 +42,7 @@ namespace FangAndForge
             api.RegisterCollectibleBehaviorClass("fangforgearmor", typeof(CollectibleBehaviorFangArmor));
             api.RegisterCollectibleBehaviorClass("fangforgetrophy", typeof(CollectibleBehaviorFangTrophy));
             api.RegisterEntityBehaviorClass("fangforgearmorsets", typeof(EntityBehaviorFangArmorSets));
+            api.RegisterEntityBehaviorClass("fangforgemonstercombat", typeof(EntityBehaviorMonsterCombat));
 
             RegisterBuiltInHooks(api);
             api.Logger.Notification("[fangforge] Core engine initialized on {0} (zero-DLL pack & hook buses ready).", api.Side);
@@ -77,10 +79,24 @@ namespace FangAndForge
             if (entity == null || !entity.Alive || entity.Code == null) return;
             if (entity.GetBehavior<EntityBehaviorCrownHarvest>() != null) return;
 
-            var prof = registry.FindDropProfile(entity.Code.ToString());
+            string code = entity.Code.ToString();
+            var prof = registry.FindDropProfile(code);
+            if (prof == null)
+            {
+                // Layer 3 Zero-Config Universal Archetype Auto-Matcher for unknown 3rd-party creature mods!
+                prof = FangForgeAutoMatcher.TryClassifyUnknownEntity(entity, registry);
+                if (prof != null && loggedAutoMatched.Add(code))
+                {
+                    sapi?.Logger.Notification("[fangforge] Auto-matched 3rd-party creature {0} -> {1} (override anytime via ModConfig/fangforge/packs/)", code, prof.Family);
+                }
+            }
             if (prof == null) return;
 
             entity.AddBehavior(new EntityBehaviorCrownHarvest(entity, prof));
+            if (entity.GetBehavior<EntityBehaviorMonsterCombat>() == null)
+            {
+                entity.AddBehavior(new EntityBehaviorMonsterCombat(entity, prof));
+            }
         }
 
         void OnEntityDeath(Entity entity, DamageSource damageSource)
