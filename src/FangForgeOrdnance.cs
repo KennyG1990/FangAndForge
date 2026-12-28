@@ -119,6 +119,7 @@ namespace FangAndForge
                         if (target.Properties?.Habitat == EnumHabitat.Air)
                         {
                             combat.ApplyAerialGrounding(8.5);
+                            combat.ApplyBladderVent(8.5);
                             grounded++;
                         }
                     }

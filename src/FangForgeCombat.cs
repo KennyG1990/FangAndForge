@@ -34,6 +34,8 @@ namespace FangAndForge
         public const string AttrKillQuality = "fangforgeKillQuality";
         public const string AttrGroundedUntil = "fangforgeGroundedUntil";
         public const string AttrToppledUntil = "fangforgeToppledUntil";
+        public const string AttrWingsShredded = "fangforgeWingsShredded";
+        public const string AttrBladderVentedUntil = "fangforgeBladderVentedUntil";
 
         readonly DropProfile profile;
         readonly Dictionary<string, float> partDamage = new(StringComparer.OrdinalIgnoreCase);
@@ -108,6 +110,15 @@ namespace FangAndForge
                     entity.WatchedAttributes.MarkPathDirty(AttrGroundedUntil);
                 }
             }
+            double vented = entity.WatchedAttributes.GetDouble(AttrBladderVentedUntil, 0.0);
+            if (vented > now + maxPlausible || vented <= now)
+            {
+                if (entity.WatchedAttributes.HasAttribute(AttrBladderVentedUntil))
+                {
+                    entity.WatchedAttributes.SetDouble(AttrBladderVentedUntil, 0.0);
+                    entity.WatchedAttributes.MarkPathDirty(AttrBladderVentedUntil);
+                }
+            }
             double toppled = entity.WatchedAttributes.GetDouble(AttrToppledUntil, 0.0);
             if (toppled > now + maxPlausible || toppled <= now)
             {
@@ -142,6 +153,14 @@ namespace FangAndForge
             entity.WatchedAttributes.SetDouble(AttrGroundedUntil, until);
             entity.WatchedAttributes.MarkPathDirty(AttrGroundedUntil);
             entity.Pos.Motion.Y = -0.20;
+        }
+
+        public void ApplyBladderVent(double realSeconds)
+        {
+            if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
+            double until = NowHours() + RealSecondsToGameHours(realSeconds);
+            entity.WatchedAttributes.SetDouble(AttrBladderVentedUntil, until);
+            entity.WatchedAttributes.MarkPathDirty(AttrBladderVentedUntil);
         }
 
         void LoadBrokenPartsFromAttr()
@@ -435,7 +454,7 @@ namespace FangAndForge
             };
 
             SpawnCombatBurst(ColorUtil.ToRgba(240, 255, 224, 108), 26);
-            entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/toolbreak"), entity, null, true, 18f);
+            entity.World.PlaySoundAt(new AssetLocation("fangforge:sounds/combat/part-break"), entity, null, true, 22f);
             player?.SendMessage(0, $"[Fang & Forge] {msg}", EnumChatType.Notification);
 
             if (zone == "limbs" || zone == "head")
@@ -446,7 +465,17 @@ namespace FangAndForge
             }
             if (zone == "wings" && entity.Properties?.Habitat == EnumHabitat.Air)
             {
+                var harvest = entity.GetBehavior<EntityBehaviorCrownHarvest>();
+                if (harvest == null || !harvest.IsBondedAnimal())
+                {
+                    entity.WatchedAttributes.SetBool(AttrWingsShredded, true);
+                    entity.WatchedAttributes.MarkPathDirty(AttrWingsShredded);
+                }
                 ApplyAerialGrounding(7.5);
+            }
+            if ((zone == "core" || zone == "carapace") && entity.Properties?.Habitat == EnumHabitat.Air)
+            {
+                ApplyBladderVent(8.0);
             }
             if (zone is "tail" or "head" or "carapace")
             {
