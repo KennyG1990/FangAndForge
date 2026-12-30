@@ -35,7 +35,7 @@ status: Design Ready (VS 1.22+)
 Mounting any stamped trophy saves its exact hunt metadata (`fangforgeRecordSpecies`, `fangforgeRecordScale`, `fangforgeRecordLength`, `fangforgeRecordCrown`, `fangforgeRecordHunter`, `fangforgeRecordDay`) in the block entity and renders:
 - A visual **Mini Gold / Silver / Gold / Ancient Crown Crest** medallion beneath the mounted skull/antler.
 - Hover HUD placard:
-  > **Polar Bear (`game:bear-polar-adult`)** — `Gold Crown · 1.24×` · *Slain on Year 1, Nov 08*
+  > **Polar Bear (`game:bear-polar-adult`)** — `Gold Crown · 1.24×` · *Slain by Moshine on Year 1, Nov 08*
 - **Kin & Craft Synergy:** Placing a Silver or Gold Crown Trophy Plaque inside a Kin & Craft settlement hall triggers a village celebration memory and updates `trophyhunter` villager gossip!
 
 ---
