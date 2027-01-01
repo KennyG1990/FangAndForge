@@ -877,6 +877,11 @@ namespace FangForgeMpClient
                 "Balance #28 Heuristics & Armor Matrix: utility hammer excluded, iron chainmail=ChainLamellar, steel plate=RigidPlate, 3rd-party weapons classified",
                 $"chain={heur["chainArmorClass"]}, plate={heur["plateArmorClass"]}, hammerUtil={heur["hammerNonCombat"]}");
 
+            var telem = alpha.Probe("telemetry_check");
+            Check(telem["hasSweep"]?.Value<bool>() == true && telem["hasParry"]?.Value<bool>() == true && (telem["parrySamples"]?.Value<int>() ?? 0) >= 1,
+                "Issue #26 Boundary Telemetry: Zero-DLL ObjectCache exposes lastSweep & parryHistory cleanly for ModWerks",
+                $"lastSweepDir={telem["sweepDir"]}, parrySamples={telem["parrySamples"]}");
+
             // =========================================================================
             // T14: P06 Core 2.1 — 4-State Trauma Lifecycle, Cancel-Safe Medicine, Co-op Medic & Clinic Hook
             // =========================================================================

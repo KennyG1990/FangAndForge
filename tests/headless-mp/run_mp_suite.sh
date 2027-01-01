@@ -25,13 +25,35 @@ SRV_DATA="$WORK_DIR/server-data-$MODE"
 MOD_STAGE="$WORK_DIR/mods-$MODE"
 STATE_FILE="$WORK_DIR/state-$MODE.json"
 rm -rf "$SRV_DATA" "$MOD_STAGE" "$STATE_FILE"
-mkdir -p "$SRV_DATA/ModConfig/fangforge/packs" "$MOD_STAGE/fangforge" "$MOD_STAGE/fangforgeprobe"
+mkdir -p "$SRV_DATA/ModConfig/fangforge/packs" "$MOD_STAGE/fangforgeprobe"
 
-# Stage Fang & Forge cleanly (modinfo.json + Release DLL + PDB + assets)
-cp "$REPO_ROOT/modinfo.json" "$MOD_STAGE/fangforge/"
-cp "$REPO_ROOT/bin/Release/FangAndForge.dll" "$MOD_STAGE/fangforge/"
-cp "$REPO_ROOT/bin/Release/FangAndForge.pdb" "$MOD_STAGE/fangforge/"
-ln -s "$REPO_ROOT/assets" "$MOD_STAGE/fangforge/assets"
+# Stage Fang & Forge cleanly — either as a stock release ZIP (FF_MP_USE_ZIP=1) or unpacked folder
+if [[ "${FF_MP_USE_ZIP:-0}" == "1" ]]; then
+  ZIP_PATH="$MOD_STAGE/FangAndForge.zip"
+  python3 - "$REPO_ROOT" "$ZIP_PATH" << 'PY'
+import pathlib, sys, zipfile
+root = pathlib.Path(sys.argv[1])
+out_zip = pathlib.Path(sys.argv[2])
+with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    zf.write(root / "modinfo.json", "modinfo.json")
+    zf.write(root / "bin/Release/FangAndForge.dll", "FangAndForge.dll")
+    for p in sorted((root / "assets").rglob("*")):
+        if p.is_file():
+            zf.write(p, p.relative_to(root).as_posix())
+# Verify zero test/dev leakage in stock ZIP
+with zipfile.ZipFile(out_zip, "r") as zf:
+    names = zf.namelist()
+    bad = [n for n in names if n.startswith("tests/") or n.endswith(".pdb") or n.endswith(".csproj") or "Probe" in n]
+    assert not bad, f"Unexpected dev files in stock ZIP: {bad}"
+    print(f"[suite] Packaged clean stock ZIP ({len(names)} files, {out_zip.stat().st_size // 1024} KB)")
+PY
+else
+  mkdir -p "$MOD_STAGE/fangforge"
+  cp "$REPO_ROOT/modinfo.json" "$MOD_STAGE/fangforge/"
+  cp "$REPO_ROOT/bin/Release/FangAndForge.dll" "$MOD_STAGE/fangforge/"
+  cp "$REPO_ROOT/bin/Release/FangAndForge.pdb" "$MOD_STAGE/fangforge/"
+  ln -s "$REPO_ROOT/assets" "$MOD_STAGE/fangforge/assets"
+fi
 
 # Stage test-only ProbeMod
 cp "$REPO_ROOT/tests/headless-mp/ProbeMod/modinfo.json" "$MOD_STAGE/fangforgeprobe/"

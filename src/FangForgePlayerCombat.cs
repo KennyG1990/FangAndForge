@@ -455,6 +455,7 @@ namespace FangAndForge
                     entity.WatchedAttributes.MarkPathDirty(AttrParryCount);
                     entity.WatchedAttributes.MarkPathDirty(AttrLastParryDeltaMs);
                     entity.WatchedAttributes.MarkPathDirty(AttrCounterReady);
+                    FangForgeCombatManager.RecordParryTelemetry((int)rawDelta);
 
                     counterWindowUntilMs = now + cfg.CounterWindowMs;
                     RestoreStamina(15f);
@@ -681,6 +682,7 @@ namespace FangAndForge
                     result.WallClanked = true;
                     result.ClankPos = clankPos;
                     combatState?.RecordWallClank();
+                    FangForgeCombatManager.RecordSweepTelemetry(eye, fwd, dir, profile, result);
                     EntityBehaviorCombatState.SpawnSparks(pe.World, clankPos, ColorUtil.ToRgba(240, 244, 212, 146), 14);
                     pe.World.PlaySoundAt(new AssetLocation("game:sounds/effect/anvilmergehit"), clankPos.X, clankPos.Y, clankPos.Z, null, true, 16f);
                     FangForgeCombatManager.SendFeedback(player, new CombatFeedbackPacket
@@ -823,6 +825,8 @@ namespace FangAndForge
             {
                 combatState.ConsumeCounterWindow();
             }
+
+            FangForgeCombatManager.RecordSweepTelemetry(eye, fwd, dir, profile, result);
 
             FangForgeCombatManager.SendFeedback(player, new CombatFeedbackPacket
             {
@@ -1113,6 +1117,8 @@ namespace FangAndForge
     {
         public const string CombatChannelName = "fangforge:combat";
         public const string ConfigCacheKey = "fangforge.combatConfig";
+        public const string TelemetrySweepCacheKey = "fangforge.telemetry.lastSweep";
+        public const string TelemetryParryCacheKey = "fangforge.telemetry.parryHistory";
 
         static ICoreServerAPI sapi;
         static ICoreClientAPI capi;
@@ -1121,15 +1127,59 @@ namespace FangAndForge
         static FangForgeCombatConfig serverConfig = new();
         static FangForgeCombatConfig clientConfig = new();
         static CombatFeedbackPacket lastClientFeedback;
+        static readonly Queue<int> parryDeltaRing = new(32);
 
-        // Client input state (native VS 1.22.8 Input API, zero Harmony)
+        // Client input & HUD state (native VS 1.22.8 Input + Gui API, zero Harmony)
         static bool clientHooksRegistered;
         static bool clientGuardHeld;
         static double accumMouseDx;
         static double accumMouseDy;
         static long lastClientSwingMs;
+        static HudElementFangForgeCombat combatHud;
 
         public static CombatFeedbackPacket LastClientFeedback => lastClientFeedback;
+
+        public static SwingDirection CurrentPreviewDirection
+        {
+            get
+            {
+                var pe = capi?.World?.Player?.Entity;
+                var profile = FangForgeWeaponHeuristics.Classify(pe?.RightHandItemSlot?.Itemstack, capi);
+                return InferSwingDirection(profile);
+            }
+        }
+
+        public static void RecordParryTelemetry(int deltaMs)
+        {
+            if (sapi?.ObjectCache == null) return;
+            if (parryDeltaRing.Count >= 32) parryDeltaRing.Dequeue();
+            parryDeltaRing.Enqueue(Math.Max(0, deltaMs));
+            sapi.ObjectCache[TelemetryParryCacheKey] = parryDeltaRing.ToArray();
+        }
+
+        public static void RecordSweepTelemetry(Vec3d eye, Vec3d fwd, SwingDirection dir, WeaponCombatProfile profile, SweepExecutionResult res)
+        {
+            if (sapi?.ObjectCache == null || eye == null || fwd == null || res == null) return;
+            sapi.ObjectCache[TelemetrySweepCacheKey] = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["originX"] = eye.X,
+                ["originY"] = eye.Y,
+                ["originZ"] = eye.Z,
+                ["fwdX"] = fwd.X,
+                ["fwdY"] = fwd.Y,
+                ["fwdZ"] = fwd.Z,
+                ["direction"] = dir.ToString(),
+                ["reach"] = profile.ReachBlocks,
+                ["halfArcDeg"] = profile.SweepHalfArcDeg,
+                ["capsuleRadius"] = profile.CapsuleRadius,
+                ["wallClanked"] = res.WallClanked,
+                ["targetsHit"] = res.TargetsHit,
+                ["hitZone"] = res.HitZone ?? "",
+                ["damage"] = res.TotalDamage,
+                ["counterstrike"] = res.Counterstrike,
+                ["timestampMs"] = sapi.World?.ElapsedMilliseconds ?? 0L
+            };
+        }
 
         public static FangForgeCombatConfig GetConfig(ICoreAPI api)
         {
@@ -1141,6 +1191,7 @@ namespace FangAndForge
         public static void StartServer(ICoreServerAPI api, bool isResting = false)
         {
             sapi = api;
+            parryDeltaRing.Clear();
             serverConfig = isResting ? new FangForgeCombatConfig() : FangForgeCombatConfig.Load(api);
             api.ObjectCache[ConfigCacheKey] = serverConfig;
 
@@ -1179,6 +1230,10 @@ namespace FangAndForge
                 api.Input.RegisterHotKey("fangforgeguard", "Fang & Forge: Guard / Timed Parry", GlKeys.R, HotkeyType.CharacterControls);
                 api.Input.SetHotKeyHandler("fangforgeguard", OnClientGuardHotkey);
                 clientHooksRegistered = true;
+
+                combatHud?.Dispose();
+                combatHud = new HudElementFangForgeCombat(api);
+                combatHud.TryOpen();
             }
         }
 
@@ -1187,7 +1242,10 @@ namespace FangAndForge
             if (sapi != null)
             {
                 sapi.Event.AfterActiveSlotChanged -= OnAfterActiveSlotChanged;
+                sapi.ObjectCache?.Remove(TelemetrySweepCacheKey);
+                sapi.ObjectCache?.Remove(TelemetryParryCacheKey);
             }
+            parryDeltaRing.Clear();
             sapi = null;
             serverChannel = null;
             serverConfig = new FangForgeCombatConfig();
@@ -1200,6 +1258,9 @@ namespace FangAndForge
                 capi.Event.MouseMove -= OnClientMouseMove;
                 capi.Input.InWorldAction -= OnClientInWorldAction;
             }
+            combatHud?.TryClose();
+            combatHud?.Dispose();
+            combatHud = null;
             clientHooksRegistered = false;
             clientGuardHeld = false;
             accumMouseDx = 0;

@@ -699,6 +699,23 @@ namespace FangForgeProbe
                     return new { allowedToFlank = AiTaskTelegraphStrike.PassesEmotionAndGenGuards(ent, "aggressiveondamage", null, 2) };
                 }
 
+                case "telemetry_check":
+                {
+                    bool hasSweep = sapi.ObjectCache.TryGetValue(FangForgeCombatManager.TelemetrySweepCacheKey, out var swObj)
+                                    && swObj is Dictionary<string, object>;
+                    var swDict = swObj as Dictionary<string, object>;
+                    bool hasParry = sapi.ObjectCache.TryGetValue(FangForgeCombatManager.TelemetryParryCacheKey, out var pObj)
+                                    && pObj is int[] pArr && pArr.Length > 0;
+                    int parryCount = pObj is int[] arr ? arr.Length : 0;
+                    return new
+                    {
+                        hasSweep,
+                        sweepDir = swDict != null && swDict.TryGetValue("direction", out var d) ? d?.ToString() : "",
+                        hasParry,
+                        parrySamples = parryCount
+                    };
+                }
+
                 case "clinic_treat":
                 {
                     var pl = FindPlayer(parts[1]);
