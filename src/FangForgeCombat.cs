@@ -75,6 +75,11 @@ namespace FangAndForge
                 {
                     hp.onDamaged += HandleHealthDamaged;
                 }
+                var taskAi = entity.GetBehavior<EntityBehaviorTaskAI>();
+                if (taskAi?.TaskManager != null)
+                {
+                    taskAi.TaskManager.OnTaskStarted += HandleAiTaskStarted;
+                }
             }
         }
 
@@ -85,6 +90,27 @@ namespace FangAndForge
             {
                 var hp = entity.GetBehavior<EntityBehaviorHealth>();
                 if (hp != null) hp.onDamaged -= HandleHealthDamaged;
+                var taskAi = entity.GetBehavior<EntityBehaviorTaskAI>();
+                if (taskAi?.TaskManager != null) taskAi.TaskManager.OnTaskStarted -= HandleAiTaskStarted;
+            }
+        }
+
+        void HandleAiTaskStarted(IAiTask task)
+        {
+            if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive || task == null) return;
+            if (task is AiTaskMeleeAttack or AiTaskTelegraphStrike)
+            {
+                if (NowHours() < toppledUntilHours)
+                {
+                    // Suppress melee attacks smoothly while toppled/staggered without breaking pathfinder!
+                    var taskAi = entity.GetBehavior<EntityBehaviorTaskAI>();
+                    try { taskAi?.TaskManager?.StopTask(task.GetType()); } catch { }
+                    return;
+                }
+                if (task is AiTaskMeleeAttack)
+                {
+                    AiTaskTelegraphStrike.EmitTelegraphCue(entity, FangForgeCombatManager.GetConfig(entity.Api).TelegraphMinWindupMs);
+                }
             }
         }
 
@@ -839,6 +865,11 @@ namespace FangAndForge
             {
                 int strainPct = (int)Math.Round(GameMath.Clamp(entity.WatchedAttributes.GetFloat(FangForgeHarpoonManager.AttrTetherStrain, 0f), 0f, 1f) * 100f);
                 infotext.AppendLine($"Harpoon Tethered · Line Tension: {strainPct}% (+45% Aerial Strike Bonus)");
+            }
+            double telegraphUntil = entity.WatchedAttributes.GetDouble(AiTaskTelegraphStrike.AttrTelegraphUntil, 0.0);
+            if (telegraphUntil > NowHours())
+            {
+                infotext.AppendLine("Attack Windup: TELEGRAPHING (Parry Window!)");
             }
         }
     }

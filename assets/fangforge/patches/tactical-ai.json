@@ -1,0 +1,95 @@
+[
+  {
+    "op": "add",
+    "path": "/server/behaviors/10/aitasks/-",
+    "value": {
+      "code": "fangforgeflankplayer",
+      "priority": 1.55,
+      "movespeed": 0.042,
+      "flankRadius": 3.4,
+      "seekingRange": 15,
+      "retreatWhenWounded": true,
+      "whenNotInEmotionState": "saturated",
+      "mincooldown": 2500,
+      "maxcooldown": 5000
+    },
+    "file": "game:entities/animal/mammal/wolf-adult.json"
+  },
+  {
+    "op": "add",
+    "path": "/server/behaviors/10/aitasks/-",
+    "value": {
+      "code": "fangforgetelegraphstrike",
+      "priority": 2.05,
+      "damage": 8.0,
+      "damageTier": 2,
+      "damageType": "SlashingAttack",
+      "windupMs": 500,
+      "attackDurationMs": 860,
+      "attackRange": 2.4,
+      "minDist": 2.0,
+      "minVerDist": 1.5,
+      "whenNotInEmotionState": "saturated",
+      "mincooldown": 3500,
+      "maxcooldown": 5500
+    },
+    "file": "game:entities/animal/mammal/wolf-adult.json"
+  },
+  {
+    "op": "add",
+    "path": "/server/behaviors/10/aitasks/-",
+    "value": {
+      "code": "fangforgeflankplayer",
+      "priority": 1.55,
+      "movespeed": 0.036,
+      "flankRadius": 3.0,
+      "seekingRange": 12,
+      "retreatWhenWounded": true,
+      "whenInEmotionState": "aggressiveondamage",
+      "maxGeneration": 2,
+      "mincooldown": 3000,
+      "maxcooldown": 6000
+    },
+    "file": "game:entities/animal/mammal/hooved/pig-adult.json"
+  },
+  {
+    "op": "add",
+    "path": "/server/behaviors/8/aitasks/-",
+    "value": {
+      "code": "fangforgetelegraphstrike",
+      "priority": 2.05,
+      "damageByType": {
+        "*-normal": 3.0,
+        "*-deep": 4.5,
+        "*-tainted": 9.0,
+        "*-corrupt": 13.5,
+        "*-nightmare": 22.0,
+        "*-double-headed": 26.0,
+        "*": 5.0
+      },
+      "damageTierByType": {
+        "*-normal": 0,
+        "*-deep": 1,
+        "*-tainted": 2,
+        "*-corrupt": 3,
+        "*-nightmare": 4,
+        "*-double-headed": 4,
+        "*": 1
+      },
+      "damageTypeByType": {
+        "*-corrupt": "SlashingAttack",
+        "*-nightmare": "SlashingAttack",
+        "*-double-headed": "SlashingAttack",
+        "*": "BluntAttack"
+      },
+      "windupMs": 540,
+      "attackDurationMs": 920,
+      "attackRange": 2.5,
+      "minDist": 2.1,
+      "minVerDist": 1.6,
+      "mincooldown": 3500,
+      "maxcooldown": 6000
+    },
+    "file": "game:entities/lore/drifter.json"
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "type": "code",
+  "modid": "fangforgeprobe",
+  "name": "Fang & Forge Headless Test Probe",
+  "authors": ["FangAndForge Tests"],
+  "description": "Test-only server inspection bridge gated by FANGFORGE_MP_TEST=1.",
+  "version": "0.1.0",
+  "side": "Server",
+  "dependencies": {
+    "game": "1.22.0",
+    "fangforge": "0.2.0"
+  }
+}

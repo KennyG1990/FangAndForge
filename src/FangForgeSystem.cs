@@ -92,15 +92,20 @@ namespace FangAndForge
             api.RegisterItemClass("ItemHunterBola", typeof(ItemHunterBola));
             api.RegisterItemClass("ItemHarpoonGun", typeof(ItemHarpoonGun));
             api.RegisterItemClass("ItemHarpoonBolt", typeof(ItemHarpoonBolt));
+            api.RegisterItemClass("ItemFieldMedicine", typeof(ItemFieldMedicine));
             api.RegisterCollectibleBehaviorClass("fangforgeweapon", typeof(CollectibleBehaviorFangWeapon));
             api.RegisterCollectibleBehaviorClass("fangforgearmor", typeof(CollectibleBehaviorFangArmor));
             api.RegisterCollectibleBehaviorClass("fangforgetrophy", typeof(CollectibleBehaviorFangTrophy));
             api.RegisterEntityBehaviorClass("fangforgearmorsets", typeof(EntityBehaviorFangArmorSets));
+            api.RegisterEntityBehaviorClass("fangforgecombatstate", typeof(EntityBehaviorCombatState));
+            api.RegisterEntityBehaviorClass("fangforgetrauma", typeof(EntityBehaviorTrauma));
             api.RegisterEntityBehaviorClass("fangforgecrownharvest", typeof(EntityBehaviorCrownHarvest));
             api.RegisterEntityBehaviorClass("fangforgemonstercombat", typeof(EntityBehaviorMonsterCombat));
+            AiTaskRegistry.Register<AiTaskTelegraphStrike>("fangforgetelegraphstrike");
+            AiTaskRegistry.Register<AiTaskFlankPlayer>("fangforgeflankplayer");
 
             RegisterBuiltInHooks(api);
-            api.Logger.Notification("[fangforge] Core engine initialized on {0} (zero-DLL pack & ordnance engine ready).", api.Side);
+            api.Logger.Notification("[fangforge] Core engine initialized on {0} (zero-DLL pack, combat, trauma & ordnance engine ready).", api.Side);
         }
 
         public override void AssetsFinalize(ICoreAPI api)
@@ -127,8 +132,10 @@ namespace FangAndForge
             sapi = api;
             serverChannel = api.Network.RegisterChannel(PacksChannelName)
                 .RegisterMessageType<ModConfigPacksPacket>();
+            bool resting = IsVillagerLinkDisabled(api);
+            FangForgeCombatManager.StartServer(api, resting);
 
-            if (IsVillagerLinkDisabled(api))
+            if (resting)
             {
                 api.Logger.Notification("[fangforge] Resting — switched off via Kin & Craft Linked Mods (villagers.off).");
                 return;
@@ -138,7 +145,8 @@ namespace FangAndForge
             api.Event.OnEntityLoaded += e => OnEntityActive(e, isLoaded: true, isServer: true);
             api.Event.OnEntityDeath += OnEntityDeath;
             api.Event.PlayerNowPlaying += OnPlayerPlaying;
-            api.Event.PlayerRespawn += OnPlayerEnsureArmorBehavior;
+            api.Event.PlayerRespawn += OnPlayerEnsureBehaviors;
+            api.Event.RegisterEventBusListener(OnClinicTreatEvent, 0.5, "fangforge:clinic-treat");
             FangForgeHarpoonManager.Start(api);
 
             if (api.ModLoader.IsModEnabled("kinandcraft"))
@@ -153,7 +161,18 @@ namespace FangAndForge
 
         public override void Dispose()
         {
-            FangForgeHarpoonManager.Clear();
+            if (sapi != null)
+            {
+                FangForgeCombatManager.ClearServer();
+                FangForgeHarpoonManager.Clear();
+                ItemFieldMedicine.Clear();
+                sapi = null;
+            }
+            if (capi != null)
+            {
+                FangForgeCombatManager.ClearClient();
+                capi = null;
+            }
             FangForgeAtlasBridge.ClearCache();
             base.Dispose();
         }
@@ -165,8 +184,10 @@ namespace FangAndForge
             api.Network.RegisterChannel(PacksChannelName)
                 .RegisterMessageType<ModConfigPacksPacket>()
                 .SetMessageHandler<ModConfigPacksPacket>(OnReceiveSyncedPacks);
+            bool resting = IsVillagerLinkDisabled(api);
+            FangForgeCombatManager.StartClient(api, resting);
 
-            if (IsVillagerLinkDisabled(api))
+            if (resting)
             {
                 api.Logger.Notification("[fangforge] Client hooks resting — switched off via Kin & Craft Linked Mods (villagers.off).");
                 return;
@@ -182,40 +203,78 @@ namespace FangAndForge
             registry.ApplySyncedModConfigPacks(capi, pkt.RawPackJsons);
         }
 
-        static void OnPlayerEnsureArmorBehavior(IServerPlayer player)
+        void OnClinicTreatEvent(string eventName, ref EnumHandling handling, IAttribute data)
         {
-            var pe = player?.Entity;
-            if (pe != null && pe.SidedProperties?.Behaviors != null && pe.GetBehavior<EntityBehaviorFangArmorSets>() == null)
+            if (sapi == null || data is not ITreeAttribute tree || IsVillagerLinkDisabled(sapi)) return;
+            Entity target = null;
+            string puid = tree.GetString("playerUid", "");
+            if (!string.IsNullOrEmpty(puid)) target = sapi.World?.PlayerByUid(puid)?.Entity;
+            if (target == null)
+            {
+                long eid = tree.GetLong("entityId", 0);
+                if (eid > 0) target = sapi.World?.GetEntityById(eid);
+            }
+            var trauma = target?.GetBehavior<EntityBehaviorTrauma>();
+            if (trauma == null) return;
+
+            string cond = (tree.GetString("condition", "all") ?? "all").ToLowerInvariant();
+            if (cond == "bleed") trauma.TreatBleed(3, true, 1.5f);
+            else if (cond == "fracture") trauma.TreatFractureSplint();
+            else if (cond == "sepsis") trauma.TreatSepsis();
+            else if (cond == "concussion") trauma.TreatConcussion(2.0f);
+            else trauma.ClearAllTrauma(notify: true);
+        }
+
+        static void OnPlayerEnsureBehaviors(IServerPlayer player)
+        {
+            EnsurePlayerBehaviors(player?.Entity, isServer: true);
+        }
+
+        static void EnsurePlayerBehaviors(EntityPlayer pe, bool isServer)
+        {
+            if (pe == null || pe.SidedProperties?.Behaviors == null) return;
+            bool added = false;
+            if (isServer && pe.GetBehavior<EntityBehaviorFangArmorSets>() == null)
             {
                 pe.AddBehavior(new EntityBehaviorFangArmorSets(pe));
+                added = true;
+            }
+            if (pe.GetBehavior<EntityBehaviorCombatState>() == null)
+            {
+                pe.AddBehavior(new EntityBehaviorCombatState(pe));
+                added = true;
+            }
+            if (pe.GetBehavior<EntityBehaviorTrauma>() == null)
+            {
+                pe.AddBehavior(new EntityBehaviorTrauma(pe));
+                added = true;
+            }
+            if (isServer && added)
+            {
                 pe.CacheServerBehaviors();
             }
         }
 
         void OnPlayerPlaying(IServerPlayer player)
         {
-            OnPlayerEnsureArmorBehavior(player);
+            OnPlayerEnsureBehaviors(player);
             if (serverChannel != null)
             {
                 var arr = new string[registry.ServerModConfigRawJson.Count];
                 for (int i = 0; i < arr.Length; i++) arr[i] = registry.ServerModConfigRawJson[i];
                 serverChannel.SendPacket(new ModConfigPacksPacket { RawPackJsons = arr }, player);
             }
+            FangForgeCombatManager.SyncConfigToPlayer(player);
         }
 
         void OnEntityActive(Entity entity, bool isLoaded, bool isServer)
         {
             if (entity == null || entity.Code == null || entity.SidedProperties?.Behaviors == null) return;
 
-            // Attach armor set evaluator to every server-side player entity immediately on spawn/load
-            // (so set bonuses work before PlayerNowPlaying finishes and survive respawns cleanly).
-            if (isServer && entity is EntityPlayer ep)
+            // Attach armor set evaluator, combat state, and trauma behaviors to players on spawn/load
+            if (entity is EntityPlayer ep)
             {
-                if (ep.GetBehavior<EntityBehaviorFangArmorSets>() == null)
-                {
-                    ep.AddBehavior(new EntityBehaviorFangArmorSets(ep));
-                    ep.CacheServerBehaviors();
-                }
+                EnsurePlayerBehaviors(ep, isServer);
                 return;
             }
 

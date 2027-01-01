@@ -1818,5 +1818,142 @@
       "code": "fangforge:harpoonbolt-piercing",
       "quantity": 4
     }
+  },
+  {
+    "ingredientPattern": "GSG",
+    "ingredients": {
+      "G": {
+        "type": "item",
+        "code": "game:drygrass",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:med-tornwrap",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": "CTC",
+    "ingredients": {
+      "C": {
+        "type": "item",
+        "code": "game:cloth-*",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:med-bandage",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": "ST,ST",
+    "ingredients": {
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "fangforge:med-splint",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": "CHC",
+    "ingredients": {
+      "C": {
+        "type": "item",
+        "code": "game:cloth-*",
+        "quantity": 1
+      },
+      "H": {
+        "type": "item",
+        "code": "game:charcoal",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:med-aquavitae",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": " F , C , S ",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:flint",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "game:charcoal",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:med-cautery",
+      "quantity": 2
+    }
+  },
+  {
+    "ingredientPattern": "FHF",
+    "ingredients": {
+      "F": {
+        "type": "block",
+        "code": "game:flower-*-free",
+        "quantity": 1
+      },
+      "H": {
+        "type": "item",
+        "code": "game:honeycomb",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:med-salve",
+      "quantity": 2
+    }
   }
 ]

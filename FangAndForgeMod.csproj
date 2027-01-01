@@ -8,7 +8,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>FangAndForge</AssemblyName>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
-    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;assets\**;tools\**;docs\**;.git\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;assets\**;tools\**;docs\**;tests\**;.git\**</DefaultItemExcludes>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <IsPackable>false</IsPackable>

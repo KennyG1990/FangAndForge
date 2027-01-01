@@ -1,0 +1,1154 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using FangAndForge;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.MathTools;
+
+namespace FangForgeMpClient
+{
+    internal static class Program
+    {
+        static int passed;
+        static int failed;
+        static readonly List<string> Failures = new();
+
+        static void Check(bool cond, string label, string detail = "")
+        {
+            if (cond)
+            {
+                passed++;
+                Console.WriteLine($"  [PASS] {label}{(string.IsNullOrEmpty(detail) ? "" : " — " + detail)}");
+            }
+            else
+            {
+                failed++;
+                string msg = $"{label}{(string.IsNullOrEmpty(detail) ? "" : " — " + detail)}";
+                Failures.Add(msg);
+                Console.WriteLine($"  [FAIL] {msg}");
+            }
+        }
+
+        static void Section(string title) => Console.WriteLine($"\n=== {title} ===");
+
+        static int Main(string[] args)
+        {
+            string host = "127.0.0.1";
+            int port = 47820;
+            string phase = "standalone-part1";
+            string stateFile = "/tmp/ff-mp-state.json";
+
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--host" && i + 1 < args.Length) host = args[++i];
+                else if (args[i] == "--port" && i + 1 < args.Length) port = int.Parse(args[++i]);
+                else if (args[i] == "--phase" && i + 1 < args.Length) phase = args[++i];
+                else if (args[i] == "--state" && i + 1 < args.Length) stateFile = args[++i];
+            }
+
+            Console.WriteLine($"FangForgeMpClient starting: host={host}:{port} phase={phase}");
+
+            try
+            {
+                switch (phase)
+                {
+                    case "standalone-part1":
+                        RunStandalonePart1(host, port, stateFile);
+                        break;
+                    case "standalone-part2-reopen":
+                        RunStandalonePart2Reopen(host, port, stateFile);
+                        break;
+                    case "coenabled":
+                        RunCoenabledSuite(host, port);
+                        break;
+                    case "resting":
+                        RunRestingSuite(host, port);
+                        break;
+                    default:
+                        throw new ArgumentException($"Unknown phase: {phase}");
+                }
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                Failures.Add($"UNHANDLED EXCEPTION: {ex}");
+                Console.WriteLine($"  [FAIL] UNHANDLED EXCEPTION: {ex}");
+            }
+
+            Console.WriteLine($"\n========================================");
+            Console.WriteLine($"PHASE {phase} SUMMARY: {passed} PASSED, {failed} FAILED");
+            if (Failures.Count > 0)
+            {
+                Console.WriteLine("Failures:");
+                foreach (var f in Failures) Console.WriteLine("  - " + f);
+            }
+            Console.WriteLine($"========================================");
+            return failed == 0 ? 0 : 1;
+        }
+
+        static void RunStandalonePart1(string host, int port, string stateFile)
+        {
+            using var alpha = new HeadlessTcpClient("HunterAlpha", "ff-mp-alpha-001");
+            using var bravo = new HeadlessTcpClient("HunterBravo", "ff-mp-bravo-002");
+
+            alpha.ConnectAndJoin(host, port);
+            bravo.ConnectAndJoin(host, port);
+
+            // Base arena coordinates on superflat world (Y=3 is surface above ground Y=2)
+            const int AX = 512040, AY = 3, AZ = 512040;
+            alpha.Probe($"setmode HunterAlpha survival");
+            bravo.Probe($"setmode HunterBravo survival");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            bravo.Probe($"tp HunterBravo {AX + 20.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            alpha.Probe("clear_inv HunterAlpha");
+            bravo.Probe("clear_inv HunterBravo");
+
+            // =========================================================================
+            // T01: Multiplayer Handshake, Channel Sync & ModConfig Layer-2 Pack Sync
+            // =========================================================================
+            Section("T01 — Multiplayer Handshake, Network Channels & ModConfig Pack Sync");
+            var ping = alpha.Probe("ping");
+            Check(alpha.IsPlaying && bravo.IsPlaying, "Two simultaneous headless TCP clients joined dedicated server");
+            Check(alpha.HasChannel(FangForgeSystem.PacksChannelName), "fangforge:packs network channel registered");
+            Check(alpha.HasChannel(FangForgeCombatManager.CombatChannelName), "fangforge:combat network channel registered");
+            Check(alpha.ReceivedPacksPacket != null, "Client received ModConfigPacksPacket over TCP",
+                $"rawJsonCount={alpha.ReceivedPacksPacket?.RawPackJsons?.Length ?? 0}");
+            Check((alpha.ReceivedPacksPacket?.RawPackJsons?.Length ?? 0) >= 1,
+                "Layer-2 ModConfig custom compat pack synced from server to joining client");
+            Check(alpha.ReceivedCombatConfig?.Config != null && alpha.ReceivedCombatConfig.Config.ParryWindowMs == 180,
+                "Client received CombatConfigSyncPacket over TCP",
+                $"ParryWindowMs={alpha.ReceivedCombatConfig?.Config?.ParryWindowMs}, LagCompMs={alpha.ReceivedCombatConfig?.Config?.LagCompensationMs}");
+            Check((ping["dropProfiles"]?.Value<int>() ?? 0) >= 9, "Server loaded >= 9 drop profiles",
+                $"packs={ping["packs"]}, profiles={ping["dropProfiles"]}, armorSets={ping["armorSets"]}, weapons={ping["weaponLines"]}, jewels={ping["jewels"]}");
+            Check((ping["fangforgeRecipes"]?.Value<int>() ?? 0) >= 76, "All 76 Fang & Forge grid recipes enabled",
+                $"enabledRecipes={ping["fangforgeRecipes"]}");
+
+            var tooltips = alpha.Probe("tooltips_check HunterAlpha");
+            Check(tooltips["allNonEmpty"]?.Value<bool>() == true,
+                "All 14 sampled weapon/armor/ordnance/harpoon/medicine tooltips render cleanly",
+                $"checked={tooltips["checkedCount"]}");
+
+            // =========================================================================
+            // T02: Vanilla VS 1.22.8 Entity Wildcard Matching (Positive & Negative)
+            // =========================================================================
+            Section("T02 — Entity Wildcard Matching (Positive & Negative)");
+            var positiveCodes = new[]
+            {
+                ("game:bear-brown-adult-male", "fangforge:ursidae"),
+                ("game:wolf-eurasian-adult-male", "fangforge:canidae"),
+                ("game:hyena-spotted-adult-male", "fangforge:canidae"),
+                ("game:deer-moose-adult-male", "fangforge:cervidae"),
+                ("game:sheep-bighorn-adult-male", "fangforge:caprinae"),
+                ("game:pig-eurasian-adult-male", "fangforge:suidae"),
+                ("game:drifter-normal", "fangforge:rust-fiends"),
+                ("game:shiver-surface", "fangforge:rust-fiends"),
+                ("game:bowtorn-surface", "fangforge:bowtorns"),
+                ("game:locust-bronze", "fangforge:locusts"),
+                ("game:bell-normal", "fangforge:bells")
+            };
+            int matchedPos = 0;
+            foreach (var (code, expectedFam) in positiveCodes)
+            {
+                var sp = alpha.Probe($"spawn {code} {AX + 30} {AY} {AZ + 30}");
+                bool ok = sp["hasHarvest"]?.Value<bool>() == true
+                          && sp["hasCombat"]?.Value<bool>() == true
+                          && string.Equals(sp["family"]?.Value<string>(), expectedFam, StringComparison.OrdinalIgnoreCase);
+                if (ok) matchedPos++;
+                else Console.WriteLine($"    Mismatch on {code}: {sp}");
+                // Clean up test entity
+                long eid = sp["entityId"].Value<long>();
+                alpha.Probe($"damage {eid} 0 Crushing 999 0 0.5 0");
+            }
+            Check(matchedPos == positiveCodes.Length,
+                $"All {positiveCodes.Length} vanilla adult/horror families matched expected profiles",
+                $"{matchedPos}/{positiveCodes.Length}");
+
+            var negativeCodes = new[] { "game:wolf-eurasian-baby-male", "game:locust-bronze-hacked", "game:trader-male-survivalgoods-temperate" };
+            int negExcluded = 0;
+            foreach (var code in negativeCodes)
+            {
+                var sp = alpha.Probe($"spawn {code} {AX + 35} {AY} {AZ + 35}");
+                if (sp["hasHarvest"]?.Value<bool>() == false && sp["hasCombat"]?.Value<bool>() == false)
+                    negExcluded++;
+                else
+                    Console.WriteLine($"    Unexpected match on excluded {code}: {sp}");
+                long eid = sp["entityId"].Value<long>();
+                alpha.Probe($"damage {eid} 0 Crushing 999 0 0.5 0");
+            }
+            Check(negExcluded == negativeCodes.Length,
+                "Negative entity checks: baby pup, hacked locust, and trader excluded cleanly",
+                $"{negExcluded}/{negativeCodes.Length}");
+
+            // =========================================================================
+            // T03: 6-Zone Targeted Monster Combat, Slash-only Tail Sever, Head/Carapace Break & Tempo
+            // =========================================================================
+            Section("T03 — 6-Zone Combat, Tail Sever, Head/Carapace Break & Tempo States");
+            // 1. Wolf Tail Sever: negative Blunt check -> positive Slash sever spawns mid-fight drop!
+            var wolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 2.0} {AY} {AZ + 2.0} 1.0 - - 0");
+            long wolfId = wolf["entityId"].Value<long>();
+            // Aim dynamically at the wolf's live local tail (-Forward) so turning AI never races the hit-zone check
+            var bluntTail = alpha.Probe($"damage {wolfId} {alpha.Probe("player HunterAlpha")["entityId"]} BluntAttack 7 local_tail");
+            var wolfMid = alpha.Probe($"entity {wolfId}");
+            bool tailNotSeveredByBlunt = !(wolfMid["brokenParts"]?.ToObject<string[]>()?.Contains("tail") ?? false);
+            Check(bluntTail["zone"]?.Value<string>() == "tail" && bluntTail["alive"]?.Value<bool>() == true && tailNotSeveredByBlunt,
+                "Negative: Blunt hit to Wolf tail resolves 'tail' zone but refuses Tail Sever");
+
+            alpha.Probe($"set_hp {wolfId} 15");
+            alpha.Probe($"give HunterAlpha item:fangforge:falx-ursine 1 0");
+            var slashTail = alpha.Probe($"damage {wolfId} {alpha.Probe("player HunterAlpha")["entityId"]} SlashingAttack 6 local_tail");
+            var wolfAfterSlash = alpha.Probe($"entity {wolfId}");
+            bool tailSevered = wolfAfterSlash["brokenParts"]?.ToObject<string[]>()?.Contains("tail") ?? false;
+            var dropsNearWolf = alpha.Probe($"count_drops {AX + 2.0} {AY} {AZ + 2.0} 5");
+            bool severedDropOnGround = dropsNearWolf["items"]?.Any(i => i["code"]?.Value<string>() == "fangforge:canid-pelt") ?? false;
+            Check(tailSevered && severedDropOnGround,
+                "Positive: Slash hit to Wolf tail triggers TAIL SEVER and spawns mid-fight drop on ground",
+                $"zone={slashTail["zone"]}, alive={slashTail["alive"]}, broken={string.Join(",", wolfAfterSlash["brokenParts"]?.ToObject<string[]>() ?? Array.Empty<string>())}, drops={dropsNearWolf["count"]}");
+
+            // 2. Bear Head Break, Topple, Enraged -> Limping Tempo States
+            var bear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 4.0} {AY} {AZ + 4.0} 1.24 - - 0");
+            long bearId = bear["entityId"].Value<long>();
+            long alphaEid = alpha.Probe("player HunterAlpha")["entityId"].Value<long>();
+            alpha.Probe("give HunterAlpha item:fangforge:maul-ursine 1 0");
+            // Head is at local +Z (yaw=0 -> +Z)
+            var headHit = alpha.Probe($"damage {bearId} {alphaEid} BluntAttack 15 0 0.9 1.0");
+            Thread.Sleep(650); // Allow 0.5s combat tick to update tempo state
+            var bearAfterHead = alpha.Probe($"entity {bearId}");
+            bool headBroken = bearAfterHead["brokenParts"]?.ToObject<string[]>()?.Contains("head") ?? false;
+            Check(headHit["zone"]?.Value<string>() == "head" && headBroken && bearAfterHead["toppled"]?.Value<bool>() == true,
+                "Blunt Maul overhead to Bear head triggers HEAD BREAK + Topple window",
+                $"state={bearAfterHead["state"]}, toppled={bearAfterHead["toppled"]}");
+            Check(bearAfterHead["state"]?.Value<string>() == "enraged",
+                "Heavy burst damage shifts sturdy Bear into ENRAGED tempo state",
+                $"state={bearAfterHead["state"]}");
+
+            // Reduce Bear HP <= 25% -> Limping state
+            alpha.Probe($"set_hp {bearId} 4");
+            Thread.Sleep(650);
+            var bearLimp = alpha.Probe($"entity {bearId}");
+            Check(bearLimp["state"]?.Value<string>() == "limping",
+                "Bear at <=25% HP transitions cleanly to LIMPING (Capture-Ready) state",
+                $"state={bearLimp["state"]}");
+
+            // =========================================================================
+            // T04: Capture vs. Slay (Positive & Negative via Real Multiplayer EntityInteraction!)
+            // =========================================================================
+            Section("T04 — Capture vs. Slay (Positive & Negative via Multiplayer Packets)");
+            alpha.DrainChat();
+            alpha.Probe($"tp HunterAlpha {AX + 4.0} {AY} {AZ + 2.2} 0 {GameMath.PI}");
+            alpha.Probe("give HunterAlpha item:fangforge:snare-rope 3 0");
+            alpha.SelectHotbarSlot(0);
+
+            // Negative 1: Mechanical construct refuses capture
+            var loc = alpha.Probe($"spawn game:locust-bronze {AX + 4.0} {AY} {AZ + 3.2}");
+            long locId = loc["entityId"].Value<long>();
+            alpha.Probe($"set_hp {locId} 2");
+            alpha.SendEntityInteract(locId);
+            string mechMsg = alpha.WaitForChatContaining("mechanical construct", 2500);
+            Check(mechMsg != null && alpha.Probe($"entity {locId}")["alive"]?.Value<bool>() == true,
+                "Negative: Mechanical Locust refuses Capture Snare cleanly");
+
+            // Negative 2: Temporal Horror refuses Sedative Bait
+            alpha.Probe("give HunterAlpha item:fangforge:bait-sedative 3 1");
+            alpha.SelectHotbarSlot(1);
+            var drifter = alpha.Probe($"spawn game:drifter-normal {AX + 5.0} {AY} {AZ + 3.2}");
+            long drifterId = drifter["entityId"].Value<long>();
+            alpha.Probe($"set_hp {drifterId} 2");
+            alpha.SendEntityInteract(drifterId);
+            string horrorBaitMsg = alpha.WaitForChatContaining("does not affect temporal horrors", 2500);
+            Check(horrorBaitMsg != null, "Negative: Temporal Horror refuses Sedative Hunt Bait cleanly");
+
+            // Negative 3: Healthy Bear (>28% HP) refuses Capture Snare
+            var healthyBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 4.5} {AY} {AZ + 3.5}");
+            long healthyBearId = healthyBear["entityId"].Value<long>();
+            alpha.SelectHotbarSlot(0);
+            alpha.SendEntityInteract(healthyBearId);
+            string tooStrongMsg = alpha.WaitForChatContaining("too strong", 2500);
+            Check(tooStrongMsg != null && alpha.Probe($"entity {healthyBearId}")["alive"]?.Value<bool>() == true,
+                "Negative: Healthy Bear (>28% HP) refuses Capture Snare without dying");
+
+            // Positive: Capture the Limping Bear (bearId) via real multiplayer EntityInteraction packet!
+            alpha.Probe($"tp HunterAlpha {AX + 4.0} {AY} {AZ + 4.0}");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendEntityInteract(bearId);
+            string capMsg = alpha.WaitForChatContaining("CAPTURED", 3000);
+            Thread.Sleep(150);
+            bool capturedGone = alpha.Probe($"entity {bearId}")["exists"]?.Value<bool>() == false
+                                || alpha.Probe($"entity {bearId}")["alive"]?.Value<bool>() == false;
+            Check(capMsg != null && capturedGone,
+                "Positive: Limping Bear captured over real multiplayer EntityInteraction packet",
+                capMsg ?? "no chat");
+
+            // Clean up all T03/T04 helper mobs (including T03 wolf & T04 locust) and heal player
+            alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
+            alpha.Probe("heal_player HunterAlpha");
+            bravo.Probe("heal_player HunterBravo");
+
+            // =========================================================================
+            // T05: Dynamic Crown-Size Carving & Non-Harvestable Death Drops
+            // =========================================================================
+            Section("T05 — Dynamic Crown-Size Carving & Non-Harvestable Death Drops");
+            // Gold Crown Bear carving
+            var goldBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 10} {AY} {AZ + 10} 1.24");
+            long goldBearId = goldBear["entityId"].Value<long>();
+            Check(goldBear["crown"]?.Value<string>() == "gold",
+                "Gold Crown Bear (1.24x) evaluates to Gold Crown tier", $"crown={goldBear["crown"]}");
+            alpha.Probe($"damage {goldBearId} {alphaEid} SlashingAttack 999 0 0.5 0");
+            alpha.Probe("give HunterAlpha item:game:knife-generic-steel 1 0");
+            var carveRes = alpha.Probe($"carve HunterAlpha {goldBearId}");
+            Check((carveRes["count"]?.Value<int>() ?? 0) >= 3,
+                "Steel-knife IHarvestableDrops carving yields rich merged Gold Crown bear materials",
+                $"stacks={carveRes["count"]}");
+
+            // Non-harvestable Locust death drop
+            var locDropX = AX + 14.0;
+            var loc2 = alpha.Probe($"spawn game:locust-bronze {locDropX} {AY} {AZ + 10}");
+            long loc2Id = loc2["entityId"].Value<long>();
+            alpha.Probe($"damage {loc2Id} {alphaEid} BluntAttack 999 0 0.5 0");
+            Thread.Sleep(150);
+            var locDrops = alpha.Probe($"count_drops {locDropX} {AY} {AZ + 10} 4");
+            bool hasHorrorDrop = locDrops["items"]?.Any(i => (i["code"]?.Value<string>() ?? "").StartsWith("fangforge:horror-")) ?? false;
+            Check(hasHorrorDrop, "Non-harvestable Locust drops Fang & Forge horror materials on death",
+                $"drops={locDrops["count"]}");
+
+            // =========================================================================
+            // T06: Weapon Rank I->IV, Trophy Jewels, Bow Rank Scaling & Armor Lv 1->5 (+ Negative Guards)
+            // =========================================================================
+            Section("T06 — Weapon Upgrades, Trophy Jewels, Durability Ratio & Max-Tier Guards");
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-bone 6 1");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-partbreaker 4 2");
+            // Damage falx to 50% durability to prove durability-ratio preservation (no free repair exploit!)
+            var initP = alpha.Probe("player HunterAlpha");
+            int halfDur = initP["mainMaxDur"].Value<int>() / 2;
+            float r1Power = initP["mainPower"].Value<float>();
+            alpha.Probe($"set_dur HunterAlpha 0 {halfDur}");
+
+            var up2 = alpha.Probe("craft_upgrade HunterAlpha 0 1");
+            double ratio2 = (double)up2["dur"].Value<int>() / Math.Max(1, up2["maxDur"].Value<int>());
+            Check(up2["refused"]?.Value<bool>() == false && up2["rank"]?.Value<int>() == 2
+                  && up2["power"]?.Value<float>() > r1Power && Math.Abs(ratio2 - 0.5) < 0.06,
+                "Weapon Rank I -> II scales power & preserves 50% durability ratio",
+                $"power={r1Power:0.0}->{up2["power"]:0.0}, dur={up2["dur"]}/{up2["maxDur"]} ({ratio2:P0})");
+
+            alpha.Probe("craft_upgrade HunterAlpha 0 1"); // Rank III
+            var up4 = alpha.Probe("craft_upgrade HunterAlpha 0 1"); // Rank IV
+            int spheresBeforeRefuse = up4["bQtyRemaining"].Value<int>();
+            var up5 = alpha.Probe("craft_upgrade HunterAlpha 0 1"); // Negative: past Rank IV!
+            Check(up4["rank"]?.Value<int>() == 4 && up5["refused"]?.Value<bool>() == true && up5["bQtyRemaining"]?.Value<int>() == spheresBeforeRefuse,
+                "Negative: Weapon at max Rank IV refuses further Armor Sphere upgrade without wasting sphere");
+
+            // Socket jewels up to max, then verify full-socket refusal!
+            var sock1 = alpha.Probe("craft_upgrade HunterAlpha 0 2");
+            var sock2 = alpha.Probe("craft_upgrade HunterAlpha 0 2");
+            var sock3 = alpha.Probe("craft_upgrade HunterAlpha 0 2");
+            int jBeforeFull = sock3["bQtyRemaining"].Value<int>();
+            var sockFull = alpha.Probe("craft_upgrade HunterAlpha 0 2");
+            Check(sockFull["refused"]?.Value<bool>() == true && sockFull["bQtyRemaining"]?.Value<int>() == jBeforeFull,
+                "Negative: Full Trophy Jewel sockets refuse extra jewel cleanly without destroying existing jewels");
+
+            // Armor Lv 1 -> 5 + Lv 5 refusal
+            alpha.Probe("give HunterAlpha item:fangforge:armor-body-ursine 1 3");
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-marrow 6 4");
+            for (int lv = 2; lv <= 5; lv++) alpha.Probe("craft_upgrade HunterAlpha 3 4");
+            var armorRefuse = alpha.Probe("craft_upgrade HunterAlpha 3 4");
+            Check(armorRefuse["refused"]?.Value<bool>() == true && armorRefuse["armorLv"]?.Value<int>() == 5,
+                "Armor Lv 1 -> 5 upgrades cleanly and refuses wasted spheres past Lv 5");
+
+            // Hunter Bow Rank III arrow damage scaling
+            alpha.Probe("give HunterAlpha item:fangforge:bow-monarch 1 0");
+            var bowMob = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 18} {AY} {AZ + 10}");
+            long bowMobId = bowMob["entityId"].Value<long>();
+            var bowR1 = alpha.Probe($"bow_damage_test HunterAlpha {bowMobId}");
+            alpha.Probe($"set_hp {bowMobId} 40");
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 3 1");
+            alpha.Probe("craft_upgrade HunterAlpha 0 1"); // Rank II
+            alpha.Probe("craft_upgrade HunterAlpha 0 1"); // Rank III
+            var bowR3 = alpha.Probe($"bow_damage_test HunterAlpha {bowMobId}");
+            Check(bowR3["delta"].Value<float>() > bowR1["delta"].Value<float>() * 1.15f,
+                "Hunter Bow Rank III projectile damage scales cleanly above Rank I",
+                $"R1={bowR1["delta"]:0.00} -> R3={bowR3["delta"]:0.00}");
+            alpha.Probe($"damage {bowMobId} 0 Crushing 999 0 0.5 0");
+
+            // =========================================================================
+            // T07: Armor Sets & 2pc/3pc Live Set Bonuses
+            // =========================================================================
+            Section("T07 — Armor Sets & 2pc / 3pc Live Set Bonuses");
+            alpha.Probe("clear_inv HunterAlpha");
+            Thread.Sleep(1150);
+            float baseMaxHpExtra = alpha.Probe("player HunterAlpha")["maxHpExtra"].Value<float>();
+            alpha.Probe("give HunterAlpha item:fangforge:armor-head-ursine 1 armorhead");
+            alpha.Probe("give HunterAlpha item:fangforge:armor-body-ursine 1 armorbody");
+            alpha.Probe("give HunterAlpha item:fangforge:armor-legs-ursine 1 armorlegs");
+            Thread.Sleep(1200); // Allow 1.0s EntityBehaviorFangArmorSets tick
+            float ursineMaxHpExtra = alpha.Probe("player HunterAlpha")["maxHpExtra"].Value<float>();
+            Check(ursineMaxHpExtra > baseMaxHpExtra + 0.5f,
+                "Equipping Ursine Warplate 3pc applies live Set Bonus stats",
+                $"maxhealthExtraPoints: {baseMaxHpExtra:0.00} -> {ursineMaxHpExtra:0.00}");
+
+            alpha.Probe("clear_inv HunterAlpha");
+            Thread.Sleep(1200);
+            float clearedMaxHpExtra = alpha.Probe("player HunterAlpha")["maxHpExtra"].Value<float>();
+            Check(Math.Abs(clearedMaxHpExtra - baseMaxHpExtra) < 0.05f,
+                "Unequipping armor set cleanly removes all set bonus stat modifiers",
+                $"restored={clearedMaxHpExtra:0.00}");
+
+            // =========================================================================
+            // T08: Explosive & Mechanical Ordnance (Blast Barrel, Flash-Charge, Snare Trap, Iron Bola)
+            // =========================================================================
+            Section("T08 — Hunter Ordnance (Blast Barrel, Flash-Charge, Snare Trap & Iron Bola)");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            // Spawn wild bear + protected trader right beside blast zone
+            var blastBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 0.5} {AY} {AZ + 3.0}");
+            long blastBearId = blastBear["entityId"].Value<long>();
+            var safeTrader = alpha.Probe($"spawn game:trader-male-survivalgoods-temperate {AX + 1.5} {AY} {AZ + 3.0}");
+            long safeTraderId = safeTrader["entityId"].Value<long>();
+            float traderHpBefore = safeTrader["hp"].Value<float>();
+            float bearHpBefore = blastBear["hp"].Value<float>();
+
+            alpha.DrainChat();
+            alpha.Probe("give HunterAlpha item:fangforge:bomb-barrel 2 0");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendHeldInteract(AX, AY, AZ + 3, blastBearId);
+            string blastMsg = alpha.WaitForChatContaining("Blast Barrel detonated", 3000);
+            Thread.Sleep(150);
+            var bearAfterBlast = alpha.Probe($"entity {blastBearId}");
+            var traderAfterBlast = alpha.Probe($"entity {safeTraderId}");
+            Check(blastMsg != null && bearAfterBlast["hp"].Value<float>() < bearHpBefore && bearAfterBlast["toppled"]?.Value<bool>() == true,
+                "Blast Barrel damages & staggers wild Bear over multiplayer HandInteraction",
+                $"HP {bearHpBefore:0.0}->{bearAfterBlast["hp"]:0.0}");
+            Check(Math.Abs(traderAfterBlast["hp"].Value<float>() - traderHpBefore) < 0.01f,
+                "Negative: Blast Barrel strictly spares nearby protected Trader");
+
+            // Concussive Flash-Charge
+            alpha.Probe("give HunterAlpha item:fangforge:bomb-concussive 2 0");
+            alpha.SendHeldInteract(AX, AY, AZ + 3, blastBearId);
+            string concMsg = alpha.WaitForChatContaining("Concussive Flash-Charge", 3000);
+            Check(concMsg != null, "Concussive Flash-Charge fires & stuns wild beasts cleanly");
+
+            // Weighted Iron Bola (positive on wolf + negative on bonded companion)
+            var bolaWolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 0.5} {AY} {AZ + 5.0}");
+            long bolaWolfId = bolaWolf["entityId"].Value<long>();
+            alpha.Probe("give HunterAlpha item:fangforge:bola-iron 3 0");
+            alpha.SendHeldInteract(0, 0, 0, bolaWolfId);
+            string bolaMsg = alpha.WaitForChatContaining("Weighted Bola entangled", 3000);
+            Check(bolaMsg != null && alpha.Probe($"entity {bolaWolfId}")["toppled"]?.Value<bool>() == true,
+                "Weighted Iron Bola entangles & topples wild Wolf (5.5s)");
+
+            var bondedWolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 0.5} {AY} {AZ + 4.0} 1.0 - ff-mp-alpha-001");
+            long bondedWolfId = bondedWolf["entityId"].Value<long>();
+            alpha.SendHeldInteract(0, 0, 0, bondedWolfId);
+            string bolaRefuse = alpha.WaitForChatContaining("Bola withheld", 3000);
+            Check(bolaRefuse != null && alpha.Probe($"entity {bondedWolfId}")["toppled"]?.Value<bool>() == false,
+                "Negative: Weighted Iron Bola strictly refuses bonded companion");
+
+            // Clear previous T08 ordnance mobs before testing Snare Trap so stray beasts don't pre-spring it
+            alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
+            alpha.Probe("heal_player HunterAlpha");
+
+            // Mechanical Spring-Jaw Snare Trap (place, ignore trader/bonded, snap on wild wolf, re-arm via TCP!)
+            int tx = AX + 6, ty = AY, tz = AZ;
+            alpha.Probe($"setblock {tx} {ty} {tz} fangforge:snaretrap");
+            var trapArmed = alpha.Probe($"blockinfo {tx} {ty} {tz}");
+            Check(trapArmed["armed"]?.Value<bool>() == true, "Snare Trap placed in ARMED state");
+            // Spawn bonded wolf right on trap -> MUST NOT spring!
+            var trapBonded = alpha.Probe($"spawn game:wolf-eurasian-adult-male {tx + 0.5} {ty} {tz + 0.5} 1.0 - ff-mp-alpha-001");
+            var noSpring = alpha.Probe($"spring_trap {tx} {ty} {tz}");
+            Check(noSpring["sprung"]?.Value<bool>() == false && noSpring["armed"]?.Value<bool>() == true,
+                "Negative: Snare Trap ignores bonded companion");
+            alpha.Probe($"damage {trapBonded["entityId"]} 0 Crushing 999 0 0.5 0");
+
+            // Spawn wild wolf on trap -> MUST spring (either automatically via OnTrapTick or on spring_trap)!
+            var trapWolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {tx + 0.5} {ty} {tz + 0.5}");
+            long trapWolfId = trapWolf["entityId"].Value<long>();
+            var didSpring = alpha.Probe($"spring_trap {tx} {ty} {tz}");
+            Check((didSpring["sprungCount"]?.Value<int>() ?? 0) >= 1 && didSpring["armed"]?.Value<bool>() == false
+                  && alpha.Probe($"entity {trapWolfId}")["toppled"]?.Value<bool>() == true,
+                "Positive: Snare Trap snaps shut on wild Wolf (6.0s topple) and transitions to SPRUNG");
+
+            // Re-arm via real multiplayer BlockInteract TCP packet!
+            alpha.Probe($"tp HunterAlpha {tx - 1.0} {ty} {tz + 0.5}");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(tx, ty, tz);
+            string rearmMsg = alpha.WaitForChatContaining("re-armed", 3000);
+            Check(rearmMsg != null && alpha.Probe($"blockinfo {tx} {ty} {tz}")["armed"]?.Value<bool>() == true,
+                "Re-arming Snare Trap via real multiplayer BlockInteract packet succeeds");
+
+            // Spring it once more so we leave it SPRUNG for Save/Reopen Persistence (T15)!
+            alpha.Probe($"spring_trap {tx} {ty} {tz}");
+            alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
+            alpha.Probe("heal_player HunterAlpha");
+
+            // =========================================================================
+            // T09: Heavy Harpoon Gun & Barbed Bolts (Fire, Explosive Payload, Reel, Release, Protection)
+            // =========================================================================
+            Section("T09 — Heavy Harpoon Gun & Barbed Bolts");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe("give HunterAlpha item:fangforge:harpoongun-steel 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:harpoonbolt-explosive 2 1");
+            alpha.Probe("give HunterAlpha item:fangforge:harpoonbolt-elder 2 2");
+
+            var harpBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 0.5} {AY} {AZ + 10.5}");
+            long harpBearId = harpBear["entityId"].Value<long>();
+            float harpHpBefore = harpBear["hp"].Value<float>();
+            var fireExp = alpha.Probe("fire_harpoon HunterAlpha 0 0 1 explosive");
+            Thread.Sleep(150);
+            var harpBearAfter = alpha.Probe($"entity {harpBearId}");
+            Check(fireExp["hit"]?.Value<bool>() == true && fireExp["hasTether"]?.Value<bool>() == true
+                  && harpBearAfter["tethered"]?.Value<bool>() == true && harpBearAfter["toppled"]?.Value<bool>() == true
+                  && harpBearAfter["hp"].Value<float>() < harpHpBefore - 12f,
+                "Steel Harpoon Gun + Explosive Blast-Cap Bolt pierces, detonates secondary blast, staggers & tethers Bear",
+                $"zone={fireExp["zone"]}, HP {harpHpBefore:0.0}->{harpBearAfter["hp"]:0.0}");
+
+            // Reel via real multiplayer HandInteraction packet, then Shift+RMB quick-release!
+            alpha.DrainChat();
+            alpha.SelectHotbarSlot(0);
+            alpha.SendHeldInteract();
+            string reelMsg = alpha.WaitForChatContaining("Reeling harpoon line", 3000);
+            Check(reelMsg != null, "Right-clicking Harpoon Gun over TCP reels active tether");
+
+            alpha.SetSneak(true);
+            Thread.Sleep(100);
+            alpha.SendHeldInteract();
+            string relMsg = alpha.WaitForChatContaining("Harpoon tether released", 3000);
+            alpha.SetSneak(false);
+            Thread.Sleep(120);
+            Check(relMsg != null && alpha.Probe($"entity {harpBearId}")["tethered"]?.Value<bool>() == false,
+                "Shift+Right-clicking Harpoon Gun over TCP releases tether cleanly");
+            alpha.Probe($"damage {harpBearId} 0 Crushing 999 0 0.5 0");
+
+            // =========================================================================
+            // T10: Hunter's Forge Upgrade Anvil & 3D Crown Wall Trophy Plaque (Over Real TCP!)
+            // =========================================================================
+            Section("T10 — Upgrade Anvil & Wall Trophy Plaque (Over Real TCP Packets)");
+            int anvilX = AX + 2, anvilY = AY, anvilZ = AZ - 2;
+            int plaqueX = AX + 4, plaqueY = AY, plaqueZ = AZ - 2;
+            alpha.Probe($"setblock {anvilX} {anvilY} {anvilZ} fangforge:upgradeanvil");
+            alpha.Probe($"setblock {plaqueX} {plaqueY} {plaqueZ} fangforge:trophyplaque-north");
+            alpha.Probe($"tp HunterAlpha {anvilX + 0.5} {AY} {anvilZ + 1.5}");
+
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe("give HunterAlpha item:fangforge:maul-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 2 left");
+            alpha.SelectHotbarSlot(0);
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string anvilMsg = alpha.WaitForChatContaining("Forged", 3000);
+            var afterAnvilP = alpha.Probe("player HunterAlpha");
+            var anvilInfo = alpha.Probe($"blockinfo {anvilX} {anvilY} {anvilZ}");
+            Check(anvilMsg != null && afterAnvilP["mainRank"]?.Value<int>() == 2 && anvilInfo["forgings"]?.Value<int>() == 1,
+                "Upgrade Anvil forged Ursine Maul to Rank II via real TCP BlockInteract packet",
+                $"forgings={anvilInfo["forgings"]}, power={afterAnvilP["mainPower"]:0.0}");
+
+            // Socket Jewel on Anvil
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-slugger 1 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string sockAnvilMsg = alpha.WaitForChatContaining("Socketed", 3000);
+            var afterSockAnvil = alpha.Probe("player HunterAlpha");
+            Check(sockAnvilMsg != null && (afterSockAnvil["mainSockets"]?.ToObject<string[]>()?.Contains("fangforge:jewel-slugger") ?? false),
+                "Upgrade Anvil socketed Slugger Jewel onto Rank II Maul via real TCP BlockInteract");
+
+            // Trophy Plaque: Negative non-trophy refusal -> Positive Gold Crown mount -> Inspect -> Retrieve -> Re-mount for persistence!
+            alpha.Probe($"tp HunterAlpha {plaqueX + 0.5} {AY} {plaqueZ + 1.5}");
+            alpha.Probe("give HunterAlpha item:game:stick 1 1");
+            alpha.SelectHotbarSlot(1);
+            alpha.DrainChat();
+            alpha.SendBlockInteract(plaqueX, plaqueY, plaqueZ);
+            string plaqueRefuse = alpha.WaitForChatContaining("Only Crown-stamped", 3000);
+            Check(plaqueRefuse != null && alpha.Probe($"blockinfo {plaqueX} {plaqueY} {plaqueZ}")["hasTrophy"]?.Value<bool>() == false,
+                "Negative: Wall Trophy Plaque refuses non-trophy item cleanly");
+
+            alpha.Probe("give HunterAlpha item:fangforge:bear-skullplate 2 2");
+            alpha.Probe("stamp_trophy HunterAlpha 2 game:bear-brown-adult-male gold 1.24 2.6");
+            alpha.SelectHotbarSlot(2);
+            alpha.DrainChat();
+            alpha.SendBlockInteract(plaqueX, plaqueY, plaqueZ);
+            string mountMsg = alpha.WaitForChatContaining("Mounted", 3000);
+            var plaqueMounted = alpha.Probe($"blockinfo {plaqueX} {plaqueY} {plaqueZ}");
+            Check(mountMsg != null && plaqueMounted["hasTrophy"]?.Value<bool>() == true && plaqueMounted["crown"]?.Value<string>() == "gold",
+                "Positive: Wall Trophy Plaque mounted Gold Crown Bear Skull-Plate over TCP",
+                $"species={plaqueMounted["species"]}, crown={plaqueMounted["crown"]}");
+
+            // Shift+RMB retrieve, then re-mount for Save/Reopen persistence test!
+            alpha.SetSneak(true);
+            Thread.Sleep(100);
+            alpha.SendBlockInteract(plaqueX, plaqueY, plaqueZ);
+            string retMsg = alpha.WaitForChatContaining("Retrieved trophy", 3000);
+            alpha.SetSneak(false);
+            Thread.Sleep(100);
+            Check(retMsg != null && alpha.Probe($"blockinfo {plaqueX} {plaqueY} {plaqueZ}")["hasTrophy"]?.Value<bool>() == false,
+                "Shift+RMB over TCP retrieves mounted trophy cleanly");
+
+            // Re-mount Gold Crown trophy for T15 Save/Reopen Persistence!
+            alpha.SelectHotbarSlot(2);
+            alpha.SendBlockInteract(plaqueX, plaqueY, plaqueZ);
+            alpha.WaitForChatContaining("Mounted", 3000);
+
+            // =========================================================================
+            // T11: P06 Spike 0.1 — 50-Cycle Attack/Guard/Offhand-Swap & Lag-Tolerant Timed Parry (100ms Latency)
+            // =========================================================================
+            Section("T11 — P06 Spike 0.1: 50-Cycle Swap/Parry Stability & 100ms Lag-Tolerant Parry");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.Probe("give HunterAlpha block:game:torch-basic-lit-up 1 left");
+            alpha.Probe("give HunterAlpha item:game:pickaxe-iron 1 1");
+
+            // 1. Non-combat utility check: Pickaxe mining consumes ZERO combat stamina!
+            float stamBeforeMining = alpha.Probe("player HunterAlpha")["stamina"].Value<float>();
+            alpha.Probe($"setblock {AX} {AY} {AZ + 2} game:soil-medium-none");
+            alpha.SelectHotbarSlot(1);
+            alpha.SendBreakBlock(AX, AY, AZ + 2);
+            Thread.Sleep(150);
+            float stamAfterMining = alpha.Probe("player HunterAlpha")["stamina"].Value<float>();
+            Check(Math.Abs(stamAfterMining - stamBeforeMining) < 0.01f,
+                "Non-combat block breaking/mining consumes ZERO combat stamina",
+                $"stamina={stamBeforeMining:0.0}->{stamAfterMining:0.0}");
+
+            // 2. 50 alternating attacks, guards, and hotbar swaps with offhand torch held!
+            bool anyStickyLock = false;
+            for (int c = 0; c < 50; c++)
+            {
+                alpha.SelectHotbarSlot(0);
+                alpha.SendCombatGuard(true, false, 100);
+                alpha.SendCombatSwing((SwingDirection)(c % 4), 0f, GameMath.PI, 0);
+                alpha.SelectHotbarSlot(1); // Hotbar swap MUST cleanly clear guard!
+                alpha.SendCombatGuard(false, false, 0);
+            }
+            Thread.Sleep(250);
+            var after50 = alpha.Probe("player HunterAlpha");
+            if (after50["guarding"]?.Value<bool>() == true || after50["bracing"]?.Value<bool>() == true) anyStickyLock = true;
+            Check(!anyStickyLock && (after50["offCode"]?.Value<string>() ?? "").Contains("torch"),
+                "Spike 0.1: 50 alternating attacks, guards & hotbar swaps leave 0 sticky locks and preserve offhand torch",
+                $"guarding={after50["guarding"]}, offhand={after50["offCode"]}");
+
+            // 3a. Anti-Spoof Lag Comp Check: client claiming 9999ms latency over TCP MUST be ignored (server uses IServerPlayer.Ping ~1ms on loopback!)
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.SelectHotbarSlot(0);
+            var sparWolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 0.5} {AY} {AZ + 2.0}");
+            long sparWolfId = sparWolf["entityId"].Value<long>();
+            alpha.DrainFeedback();
+            alpha.SendCombatGuard(true, false, 9999); // Spoofed latency MUST be ignored by server!
+            Thread.Sleep(240); // Past raw 180ms window (+ ~1ms real loopback ping) -> MUST block, NOT parry!
+            var spoofHit = alpha.Probe($"damage {alphaEid} {sparWolfId} SlashingAttack 5 0 1.0 0");
+            alpha.SendCombatGuard(false, false, 0);
+            var postSpoofP = alpha.Probe("player HunterAlpha");
+            Check(postSpoofP["lastHitParried"]?.Value<bool>() == false && postSpoofP["lastHitBlocked"]?.Value<bool>() == true,
+                "Anti-Spoof Lag Comp: Server ignores client-reported 9999ms latency and uses server-measured Ping",
+                $"parried={postSpoofP["lastHitParried"]}, blocked={postSpoofP["lastHitBlocked"]}, dmg={spoofHit["delta"]:0.00}");
+
+            // 3b. Lag-tolerant Timed Parry at 100ms server-measured RTT (hit arrives at ~210ms <= 180+100ms!)
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.DrainFeedback();
+            alpha.DrainChat();
+            int particlesBefore = alpha.ParticlePacketsReceived;
+            alpha.Probe("guard_rtt HunterAlpha true false 100"); // 100ms server-measured RTT
+            Thread.Sleep(210); // Past 180ms raw window, INSIDE 180+100ms lag-tolerant window!
+            var parryHit = alpha.Probe($"damage {alphaEid} {sparWolfId} SlashingAttack 6 0 1.0 0");
+            var parryFb = alpha.WaitForFeedback("parry", 2500);
+            var postParryP = alpha.Probe("player HunterAlpha");
+            var postParryWolf = alpha.Probe($"entity {sparWolfId}");
+            alpha.SendCombatGuard(false, false, 0);
+            Check(parryHit["delta"].Value<float>() <= 0.01f && parryFb != null
+                  && postParryP["counterReady"]?.Value<bool>() == true
+                  && postParryWolf["toppled"]?.Value<bool>() == true,
+                "Lag-Tolerant Timed Parry (100ms server RTT @ ~210ms) negates damage, opens Counterstrike & staggers attacker!",
+                $"deltaMs={parryFb?.ParryDeltaMs}, hitStopMs={parryFb?.HitStopMs}, particles+={alpha.ParticlePacketsReceived - particlesBefore}");
+
+            // 4. Active Guard Block (outside parry window -> 420ms) with Offhand Shield reduces damage by ~80%!
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe("give HunterAlpha item:game:shield-blackguard 1 left");
+            alpha.DrainFeedback();
+            alpha.SendCombatGuard(true, false, 0);
+            Thread.Sleep(420); // Well past 180ms parry window -> Active Guard Block!
+            var blockHit = alpha.Probe($"damage {alphaEid} {sparWolfId} SlashingAttack 5 0 1.0 0");
+            var guardFb = alpha.WaitForFeedback("guard", 2500);
+            alpha.SendCombatGuard(false, false, 0);
+            Check(guardFb != null && blockHit["delta"].Value<float>() > 0.1f && blockHit["delta"].Value<float>() <= 1.5f,
+                "Active Shield Guard outside 180ms window absorbs ~80% damage and sends 'guard' feedback",
+                $"raw=5.0 -> applied={blockHit["delta"]:0.00}");
+            alpha.Probe($"damage {sparWolfId} 0 Crushing 999 0 0.5 0");
+
+            // =========================================================================
+            // T12: P06 Spike 0.2 — Sweep Capsule Wall-Clank, Rate-Limit, AI LOS/Guards, 25 Interrupts & Boss Poise
+            // =========================================================================
+            Section("T12 — P06 Spike 0.2: Tunnel Wall-Clank, Swing Rate-Limit, AI Wall-LOS, 25 Interrupts & Boss Poise");
+            // Build narrow 1-block-wide stone tunnel around HunterAlpha facing +Z
+            int tunX = AX - 10, tunY = AY, tunZ = AZ;
+            for (int dz = 0; dz <= 3; dz++)
+            {
+                alpha.Probe($"setblock {tunX - 1} {tunY} {tunZ + dz} game:rock-granite");
+                alpha.Probe($"setblock {tunX - 1} {tunY + 1} {tunZ + dz} game:rock-granite");
+                alpha.Probe($"setblock {tunX + 1} {tunY} {tunZ + dz} game:rock-granite");
+                alpha.Probe($"setblock {tunX + 1} {tunY + 1} {tunZ + dz} game:rock-granite");
+            }
+            alpha.Probe($"setblock {tunX} {tunY} {tunZ + 3} game:rock-granite");
+            alpha.Probe($"setblock {tunX} {tunY + 1} {tunZ + 3} game:rock-granite");
+            alpha.Probe($"tp HunterAlpha {tunX + 0.5} {tunY} {tunZ + 0.5} 0 {GameMath.PI}");
+            alpha.Probe("give HunterAlpha item:fangforge:spear-canid 1 0");
+            alpha.SelectHotbarSlot(0);
+            var tunDrifter = alpha.Probe($"spawn game:drifter-normal {tunX + 0.5} {tunY} {tunZ + 2.2}");
+            long tunDrifterId = tunDrifter["entityId"].Value<long>();
+            float tunHp0 = tunDrifter["hp"].Value<float>();
+
+            // Wide LEFT sweep with long Spear inside narrow stone tunnel MUST CLANK & deal 0 damage!
+            Thread.Sleep(420);
+            alpha.DrainFeedback();
+            alpha.SendCombatSwing(SwingDirection.Left, 0f, GameMath.PI, 0);
+            var clankFb = alpha.WaitForFeedback("wall_clank", 2500);
+            float tunHpAfterClank = alpha.Probe($"entity {tunDrifterId}")["hp"].Value<float>();
+            Check(clankFb != null && Math.Abs(tunHpAfterClank - tunHp0) < 0.01f,
+                "Spike 0.2 Wall-Clank: Wide Spear sweep inside 1-block stone tunnel clanks off stone with 0 ghost damage");
+
+            // Narrow THRUST + immediate back-to-back spam packet (0ms apart): 1st MUST hit cleanly, 2nd MUST be rejected by server cooldown!
+            Thread.Sleep(420);
+            alpha.DrainFeedback();
+            alpha.SendCombatSwing(SwingDirection.Thrust, 0f, GameMath.PI, 0);
+            alpha.SendCombatSwing(SwingDirection.Thrust, 0f, GameMath.PI, 0); // Rapid spam packet inside 360ms cooldown!
+            var thrustFb = alpha.WaitForFeedback("swing_hit", 2500);
+            var spamFb = alpha.WaitForFeedback("swing_hit", 300);
+            float tunHpAfterThrust = alpha.Probe($"entity {tunDrifterId}")["hp"].Value<float>();
+            Check(thrustFb != null && tunHpAfterThrust < tunHp0,
+                "Spike 0.2 Tunnel Thrust: Precision Spear Thrust fits down narrow tunnel and hits target",
+                $"HP {tunHp0:0.0}->{tunHpAfterThrust:0.0}");
+            Check(spamFb == null && tunHp0 - tunHpAfterThrust < 6.0f,
+                "Anti-Spam Rate-Limit: Server rejects back-to-back TCP swing packet within weapon cooldown (0 extra damage)",
+                $"totalDmg={tunHp0 - tunHpAfterThrust:0.0}, secondFeedback={(spamFb == null ? "none" : spamFb.EventKind)}");
+
+            // AI Wall-LOS check: solid wall blocks AiTaskTelegraphStrike LOS; peaceful farm pig does NOT flank!
+            var losOpen = alpha.Probe($"los_check {tunDrifterId} HunterAlpha");
+            alpha.Probe($"setblock {tunX} {tunY} {tunZ + 1} game:rock-granite");
+            alpha.Probe($"setblock {tunX} {tunY + 1} {tunZ + 1} game:rock-granite");
+            var losBlocked = alpha.Probe($"los_check {tunDrifterId} HunterAlpha");
+            alpha.Probe($"setblock {tunX} {tunY} {tunZ + 1} air");
+            alpha.Probe($"setblock {tunX} {tunY + 1} {tunZ + 1} air");
+            Check(losOpen["clear"]?.Value<bool>() == true && losBlocked["clear"]?.Value<bool>() == false,
+                "Tactical AI Wall-LOS: AiTaskTelegraphStrike sees through open tunnel but never strikes through solid stone walls");
+
+            var farmPig = alpha.Probe($"spawn game:pig-eurasian-adult-male {AX + 6} {AY} {AZ + 6}");
+            long farmPigId = farmPig["entityId"].Value<long>();
+            var pigCalm = alpha.Probe($"pig_guard_check {farmPigId}");
+            Check(pigCalm["allowedToFlank"]?.Value<bool>() == false,
+                "Tactical AI Emotion Guard: Peaceful/unprovoked pigs never flank players");
+            alpha.Probe($"damage {farmPigId} 0 Crushing 999 0 0.5 0");
+
+            // Check tactical AI patches attached to Wolf & Drifter + 25 consecutive AI windup interrupts!
+            var tunInfo = alpha.Probe($"entity {tunDrifterId}");
+            var aiWolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 0.5} {AY} {AZ + 8.0}");
+            long aiWolfId = aiWolf["entityId"].Value<long>();
+            var aiWolfInfo = alpha.Probe($"entity {aiWolfId}");
+            Check(aiWolfInfo["hasFlankTask"]?.Value<bool>() == true && aiWolfInfo["hasTelegraphTask"]?.Value<bool>() == true
+                  && tunInfo["hasTelegraphTask"]?.Value<bool>() == true,
+                "Tactical AI JSON patches (AiTaskFlankPlayer & AiTaskTelegraphStrike) loaded cleanly on Wolf & Drifter");
+
+            int cleanInterrupts = 0;
+            for (int i = 0; i < 25; i++)
+            {
+                var ir = alpha.Probe($"interrupt_ai {aiWolfId}");
+                if (ir["interrupted"]?.Value<bool>() == true && ir["telegraphCleared"]?.Value<bool>() == true && ir["aiIntact"]?.Value<bool>() == true)
+                    cleanInterrupts++;
+            }
+            Check(cleanInterrupts == 25,
+                "Spike 0.2: 25 consecutive AI windup interrupts clear telegraph & preserve AI responsiveness",
+                $"{cleanInterrupts}/25");
+
+            // Boss Anti-Stunlock Poise Immunity (Issue #28): sturdy Bear (>=30 HP) resists 3rd rapid stagger!
+            var poiseBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 5} {AY} {AZ + 12}");
+            long poiseBearId = poiseBear["entityId"].Value<long>();
+            var pi1 = alpha.Probe($"interrupt_ai {poiseBearId}");
+            var pi2 = alpha.Probe($"interrupt_ai {poiseBearId}");
+            var pi3 = alpha.Probe($"interrupt_ai {poiseBearId}");
+            Check(pi1["interrupted"]?.Value<bool>() == true && pi2["interrupted"]?.Value<bool>() == true
+                  && pi2["poiseImmune"]?.Value<bool>() == true && pi3["interrupted"]?.Value<bool>() == false,
+                "Balance #28 Anti-Stunlock: Sturdy Bear enters poise immunity after 2 staggers & resists 3rd rapid stagger");
+
+            alpha.Probe($"damage {tunDrifterId} 0 Crushing 999 0 0.5 0");
+            alpha.Probe($"damage {aiWolfId} 0 Crushing 999 0 0.5 0");
+            alpha.Probe($"damage {poiseBearId} 0 Crushing 999 0 0.5 0");
+
+            // =========================================================================
+            // T13: P06 Core 1.1 — Directional Hit-Zone Feed, Spear Brace, Armor Matrix, PvP & Co-op Clamp
+            // =========================================================================
+            Section("T13 — P06 Core 1.1: Directional Hit-Zones, Spear Brace, Plate vs Blunt/Slash, PvP & Co-op Clamp");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            alpha.Probe("heal_player HunterAlpha");
+
+            // 1. Directional Overhead Maul sweep feeds MonsterCombat 'head' zone directly!
+            var dirBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 0.5} {AY} {AZ + 2.3} 1.0 - - {GameMath.PI}");
+            long dirBearId = dirBear["entityId"].Value<long>();
+            alpha.Probe("give HunterAlpha item:fangforge:maul-ursine 1 0");
+            alpha.SelectHotbarSlot(0);
+            Thread.Sleep(500);
+            alpha.DrainFeedback();
+            alpha.SendCombatSwing(SwingDirection.Overhead, 0f, GameMath.PI, 0, dirBearId);
+            var dirFb = alpha.WaitForFeedback("swing_hit", 2500);
+            Check(dirFb != null && dirFb.HitZone == "head",
+                "Directional Overhead Maul sweep feeds exact HitPosition -> Bear 'head' hit-zone",
+                $"zone={dirFb?.HitZone}, dmg={dirFb?.DamageApplied:0.0}");
+            alpha.Probe($"damage {dirBearId} 0 Crushing 999 0 0.5 0");
+
+            // 2. Spear Brace vs Charging Wolf!
+            alpha.Probe("give HunterAlpha item:fangforge:spear-canid 1 0");
+            alpha.SelectHotbarSlot(0);
+            var chargeWolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 0.5} {AY} {AZ + 2.6}");
+            long chargeWolfId = chargeWolf["entityId"].Value<long>();
+            float cwHp0 = chargeWolf["hp"].Value<float>();
+            alpha.DrainFeedback();
+            alpha.SendCombatGuard(true, spearBrace: true, latencyMs: 0);
+            Thread.Sleep(100);
+            alpha.Probe($"set_charge {chargeWolfId} 0 0 -0.25");
+            var braceFb = alpha.WaitForFeedback("spear_brace", 2500);
+            alpha.SendCombatGuard(false, spearBrace: false, latencyMs: 0);
+            var cwAfter = alpha.Probe($"entity {chargeWolfId}");
+            Check(braceFb != null && cwAfter["hp"].Value<float>() < cwHp0 && cwAfter["toppled"]?.Value<bool>() == true,
+                "Spear Brace intercepts charging Wolf with Pierce damage & 2.2s stagger!",
+                $"HP {cwHp0:0.0}->{cwAfter["hp"]:0.0}");
+            alpha.Probe($"damage {chargeWolfId} 0 Crushing 999 0 0.5 0");
+
+            // 3. Blunt vs Slash Armor Matrix on Plate-Armored Second Headless Client (HunterBravo)!
+            bravo.Probe($"tp HunterBravo {AX + 0.5} {AY} {AZ + 2.0} {GameMath.PI} {GameMath.PI}");
+            bravo.Probe("clear_inv HunterBravo");
+            bravo.Probe("heal_player HunterBravo");
+            bravo.Probe("give HunterBravo item:fangforge:armor-head-clockwork 1 armorhead");
+            bravo.Probe("give HunterBravo item:fangforge:armor-body-clockwork 1 armorbody");
+            bravo.Probe("give HunterBravo item:fangforge:armor-legs-clockwork 1 armorlegs");
+            var bravoInfo = bravo.Probe("player HunterBravo");
+            long bravoEid = bravoInfo["entityId"].Value<long>();
+            Check(bravoInfo["armorClass"]?.Value<string>() == "RigidPlate",
+                "Clockwork Plate armor classifies as RigidPlate via VS 1.22.8 IWearableStatsSupplier",
+                $"armorClass={bravoInfo["armorClass"]}");
+
+            // Direct Falx Slash vs RigidPlate -> DEFLECTED! (0.58x + armor_deflect packet on defender!)
+            bravo.DrainFeedback();
+            var slashPlate = alpha.Probe($"damage {bravoEid} {alphaEid} SlashingAttack 5 0 1.0 0");
+            var deflectFb = bravo.WaitForFeedback("armor_deflect", 2500);
+            bravo.Probe("heal_player HunterBravo");
+            // Direct Maul Blunt vs RigidPlate -> BRUISES THROUGH! (1.22x!)
+            var bluntPlate = alpha.Probe($"damage {bravoEid} {alphaEid} BluntAttack 5 0 1.0 0");
+            Check(deflectFb != null && bluntPlate["delta"].Value<float>() > slashPlate["delta"].Value<float>() * 1.5f,
+                "Armor Matrix: Rigid Plate deflects Falx Slash with sparks while Blunt Maul bruises straight through!",
+                $"SlashDmg={slashPlate["delta"]:0.00} vs BluntDmg={bluntPlate["delta"]:0.00}");
+
+            // 4a. Co-op Friendly-Fire Sweep Clamping: wide Left Falx sweep next to HunterBravo deals 0 damage!
+            bravo.Probe("heal_player HunterBravo");
+            float bravoHpClean = bravo.Probe("player HunterBravo")["hp"].Value<float>();
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.SelectHotbarSlot(0);
+            Thread.Sleep(420);
+            alpha.SendCombatSwing(SwingDirection.Left, 0f, GameMath.PI, 0, hintTargetId: 0);
+            Thread.Sleep(200);
+            float bravoHpAfterSweep = bravo.Probe("player HunterBravo")["hp"].Value<float>();
+            Check(Math.Abs(bravoHpAfterSweep - bravoHpClean) < 0.01f,
+                "Ecosystem #29 Friendly-Fire Sweep Clamp: wide Falx sweep protects nearby co-op teammate HunterBravo");
+
+            // 4b. Positive PvP Direct Thrust & Counterstrike Rigid Plate Bypass over TCP!
+            alpha.Probe("heal_player HunterAlpha");
+            bravo.Probe("heal_player HunterBravo");
+            // Alpha parries a hit from Bravo to open Counterstrike window, then delivers a direct Falx Thrust!
+            alpha.SendCombatGuard(true, false, 0);
+            Thread.Sleep(40);
+            alpha.Probe($"damage {alphaEid} {bravoEid} SlashingAttack 4 0 1.0 0");
+            alpha.SendCombatGuard(false, false, 0);
+            float bravoHpPreCounter = bravo.Probe("player HunterBravo")["hp"].Value<float>();
+            Thread.Sleep(420);
+            alpha.DrainFeedback();
+            alpha.SendCombatSwing(SwingDirection.Thrust, 0f, GameMath.PI, 0, hintTargetId: bravoEid);
+            var pvpCounterFb = alpha.WaitForFeedback("swing_hit", 2500);
+            var bravoPostCounter = bravo.Probe("player HunterBravo");
+            Check(pvpCounterFb != null
+                  && bravoPostCounter["hp"].Value<float>() < bravoHpPreCounter
+                  && bravoPostCounter["lastDeflected"]?.Value<bool>() == false
+                  && (bravoPostCounter["lastMatchupMult"]?.Value<float>() ?? 0f) >= 1.30f,
+                "PvP Direct Thrust & Timed-Parry Counterstrike hit HunterBravo and bypass Rigid Plate deflection!",
+                $"HP {bravoHpPreCounter:0.0}->{bravoPostCounter["hp"]:0.0}, deflected={bravoPostCounter["lastDeflected"]}, mult={bravoPostCounter["lastMatchupMult"]:0.00}");
+
+            // 5. Third-party modded weapon heuristics, smithing hammer exclusion & iron chainmail classification!
+            var heur = alpha.Probe("heuristics_check");
+            Check(heur["pickNonCombat"]?.Value<bool>() == true
+                  && heur["hammerNonCombat"]?.Value<bool>() == true
+                  && heur["moddedHalberd"]?.Value<string>() == "SpearPolearm"
+                  && heur["moddedHammer"]?.Value<string>() == "MaulHammer"
+                  && heur["moddedKatana"]?.Value<string>() == "FalxBlade"
+                  && heur["chainArmorClass"]?.Value<string>() == "ChainLamellar"
+                  && heur["plateArmorClass"]?.Value<string>() == "RigidPlate",
+                "Balance #28 Heuristics & Armor Matrix: utility hammer excluded, iron chainmail=ChainLamellar, steel plate=RigidPlate, 3rd-party weapons classified",
+                $"chain={heur["chainArmorClass"]}, plate={heur["plateArmorClass"]}, hammerUtil={heur["hammerNonCombat"]}");
+
+            // =========================================================================
+            // T14: P06 Core 2.1 — 4-State Trauma Lifecycle, Cancel-Safe Medicine, Co-op Medic & Clinic Hook
+            // =========================================================================
+            Section("T14 — P06 Core 2.1: 4-State Trauma, Cancel-Safe Field Medicine & Co-op Medic");
+            alpha.Probe("set_trauma HunterAlpha clear");
+            alpha.Probe("heal_player HunterAlpha");
+
+            // 1. Bleed -> Cancel-safety (sprint/external hit/early release = 0 consumed!)
+            alpha.Probe("set_trauma HunterAlpha bleed 2");
+            alpha.Probe("give HunterAlpha item:fangforge:med-bandage 3 0");
+            var cancelEarly = alpha.Probe("use_med HunterAlpha HunterAlpha 0.8 none");
+            var cancelSprint = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_sprint");
+            var cancelHit = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_hit");
+            Check(cancelEarly["consumed"]?.Value<int>() == 0 && cancelSprint["consumed"]?.Value<int>() == 0 && cancelHit["consumed"]?.Value<int>() == 0,
+                "Cancel-Safety: early release, sprinting, and taking EXTERNAL damage preserve Bandages (0 consumed)");
+
+            // 2. Primitive Torn Wrap MUST complete cleanly even if an INTERNAL Bleed tick fires mid-wrap!
+            alpha.Probe("give HunterAlpha item:fangforge:med-tornwrap 2 0");
+            var wrapRes = alpha.Probe("use_med HunterAlpha HunterAlpha 3.6 bleed_tick");
+            Check(wrapRes["consumed"]?.Value<int>() == 1 && wrapRes["bleedSev"]?.Value<int>() == 0,
+                "Primitive Torn Wrap completes cleanly during live internal Bleed tick without self-cancelling!");
+
+            // Ember Cautery emergency seal (rapid 1.4s apply)
+            alpha.Probe("set_trauma HunterAlpha bleed 3");
+            alpha.Probe("give HunterAlpha item:fangforge:med-cautery 2 0");
+            var cautRes = alpha.Probe("use_med HunterAlpha HunterAlpha 1.5 none");
+            Check(cautRes["consumed"]?.Value<int>() == 1 && cautRes["bleedSev"]?.Value<int>() == 0,
+                "Ember-Heated Cautery seals Bleed Lv 3 rapidly (1.4s)");
+
+            // Fracture -> WalkSpeed -28% -> Splint -> WalkSpeed -8% -> Hearthside recovery!
+            var fracOn = alpha.Probe("set_trauma HunterAlpha fracture 40");
+            float wsUnsplinted = fracOn["walkSpeed"].Value<float>();
+            alpha.Probe("give HunterAlpha item:fangforge:med-splint 2 0");
+            var splintRes = alpha.Probe("use_med HunterAlpha HunterAlpha 3.1 none");
+            float wsSplinted = alpha.Probe("player HunterAlpha")["walkSpeed"].Value<float>();
+            Check(wsUnsplinted < 0.78f && splintRes["splinted"]?.Value<bool>() == true && wsSplinted > wsUnsplinted + 0.14f,
+                "Fracture applies -28% limp; Split-Stick Splint stabilizes to -8% limp",
+                $"walkSpeed: {wsUnsplinted:0.00} -> {wsSplinted:0.00}");
+
+            // Sepsis -> HealingEffectiveness -35% -> Aqua Vitae clears cleanly
+            var sepOn = alpha.Probe("set_trauma HunterAlpha sepsis 60");
+            float healSeptic = sepOn["healEff"].Value<float>();
+            alpha.Probe("give HunterAlpha item:fangforge:med-aquavitae 2 0");
+            var avRes = alpha.Probe("use_med HunterAlpha HunterAlpha 2.1 none");
+            float healClean = alpha.Probe("player HunterAlpha")["healEff"].Value<float>();
+            Check(healSeptic < 0.72f && avRes["sepsisSec"]?.Value<float>() <= 0.01f && healClean > healSeptic + 0.25f,
+                "Sepsis impairs healing (-35%); Distilled Aqua Vitae clears Sepsis & restores healing stat",
+                $"healEff: {healSeptic:0.00} -> {healClean:0.00}");
+
+            // Concussion -> Stitch Salve clears cleanly
+            alpha.Probe("set_trauma HunterAlpha concussion 30");
+            alpha.Probe("give HunterAlpha item:fangforge:med-salve 2 0");
+            var salveRes = alpha.Probe("use_med HunterAlpha HunterAlpha 2.5 none");
+            Check(salveRes["concussionSec"]?.Value<float>() <= 0.01f,
+                "Horsetail-Comfrey Stitch Salve clears Concussion cleanly");
+
+            // Co-op Medic: fleeing out of reach cancels cleanly; standing close heals bleeding HunterBravo!
+            bravo.Probe($"tp HunterBravo {AX + 0.5} {AY} {AZ + 2.0} {GameMath.PI} {GameMath.PI}");
+            bravo.Probe("set_trauma HunterBravo bleed 2");
+            alpha.Probe("give HunterAlpha item:fangforge:med-bandage 2 0");
+            var coopFlee = alpha.Probe("use_med HunterAlpha HunterBravo 2.6 ally_flee");
+            Check(coopFlee["consumed"]?.Value<int>() == 0 && coopFlee["bleedSev"]?.Value<int>() == 2,
+                "Co-op Medic Cancel-Safety: ally moving >3.8m away cancels cleanly without consuming bandage");
+            bravo.Probe($"tp HunterBravo {AX + 0.5} {AY} {AZ + 2.0} {GameMath.PI} {GameMath.PI}");
+            var coopMed = alpha.Probe("use_med HunterAlpha HunterBravo 2.6 none");
+            Check(coopMed["consumed"]?.Value<int>() == 1 && coopMed["bleedSev"]?.Value<int>() == 0,
+                "Co-op Medic: HunterAlpha heals bleeding HunterBravo with Linen Field Bandage");
+
+            // Kin & Craft Clinic Event Bus Hook (`fangforge:clinic-treat`)
+            bravo.Probe("set_trauma HunterBravo bleed 2");
+            bravo.Probe("set_trauma HunterBravo sepsis 50");
+            var clinicRes = bravo.Probe("clinic_treat HunterBravo all");
+            Check(clinicRes["hasAny"]?.Value<bool>() == false,
+                "Kin & Craft Clinic Event Bus (fangforge:clinic-treat) clears active trauma with zero DLL coupling");
+
+            // =========================================================================
+            // Seed Exact World & Player State for T15 Save/Reopen Persistence Check!
+            // =========================================================================
+            Section("Seeding Persistent State for Server Stop/Restart Verification (T15)");
+            alpha.Probe("set_trauma HunterAlpha clear");
+            alpha.Probe("set_trauma HunterAlpha bleed 2");
+            alpha.Probe("set_trauma HunterAlpha fracture 180");
+            alpha.Probe("give HunterAlpha item:fangforge:med-splint 1 3");
+            alpha.SelectHotbarSlot(3);
+            alpha.Probe("use_med HunterAlpha HunterAlpha 3.1 none");
+            // Keep our Rank II Socketed Maul in hotbar slot 0!
+            alpha.Probe("give HunterAlpha item:fangforge:maul-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 1 left");
+            alpha.SelectHotbarSlot(0);
+            alpha.Probe($"tp HunterAlpha {anvilX + 0.5} {AY} {anvilZ + 1.5}");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-partbreaker 1 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Socketed", 3000);
+
+            // Spawn & kill an uncarved Gold Crown Bear corpse so we verify corpse carving survives save/reopen!
+            var persistBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 8} {AY} {AZ + 8} 1.24");
+            long persistBearId = persistBear["entityId"].Value<long>();
+            alpha.Probe($"damage {persistBearId} {alphaEid} SlashingAttack 999 0 0.5 0");
+
+            var persistState = new JObject
+            {
+                ["anvilX"] = anvilX, ["anvilY"] = anvilY, ["anvilZ"] = anvilZ,
+                ["plaqueX"] = plaqueX, ["plaqueY"] = plaqueY, ["plaqueZ"] = plaqueZ,
+                ["trapX"] = tx, ["trapY"] = ty, ["trapZ"] = tz,
+                ["corpseBearId"] = persistBearId
+            };
+            File.WriteAllText(stateFile, persistState.ToString());
+            alpha.Probe("save_now");
+            Thread.Sleep(300);
+            Console.WriteLine("  Persistent world & player state seeded and saved for server restart.");
+        }
+
+        static void RunStandalonePart2Reopen(string host, int port, string stateFile)
+        {
+            var st = JObject.Parse(File.ReadAllText(stateFile));
+            int anvilX = st["anvilX"].Value<int>(), anvilY = st["anvilY"].Value<int>(), anvilZ = st["anvilZ"].Value<int>();
+            int plaqueX = st["plaqueX"].Value<int>(), plaqueY = st["plaqueY"].Value<int>(), plaqueZ = st["plaqueZ"].Value<int>();
+            int trapX = st["trapX"].Value<int>(), trapY = st["trapY"].Value<int>(), trapZ = st["trapZ"].Value<int>();
+            long corpseBearId = st["corpseBearId"].Value<long>();
+
+            using var alpha = new HeadlessTcpClient("HunterAlpha", "ff-mp-alpha-001");
+            alpha.ConnectAndJoin(host, port);
+
+            // =========================================================================
+            // T15: Save / Reopen Persistence & Clean Uninstall Stat Reset
+            // =========================================================================
+            Section("T15 — Save / Reopen Persistence & Clean Uninstall Stat Reset");
+            var p = alpha.Probe("player HunterAlpha");
+            Check(p["bleedSev"]?.Value<int>() == 2 && p["fractureSec"]?.Value<float>() > 20f && p["fractureSplinted"]?.Value<bool>() == true,
+                "Active Trauma (Bleed Lv 2 + Splinted Fracture) persisted across full dedicated server restart!",
+                $"bleed={p["bleedSev"]}, fracSec={p["fractureSec"]:0.0}, splinted={p["fractureSplinted"]}");
+            Check(p["mainRank"]?.Value<int>() == 2 && (p["mainSockets"]?.ToObject<string[]>()?.Contains("fangforge:jewel-partbreaker") ?? false),
+                "Forged Rank II Maul + Socketed Part-Breaker Jewel persisted across server restart!");
+
+            var plaque = alpha.Probe($"blockinfo {plaqueX} {plaqueY} {plaqueZ}");
+            Check(plaque["hasTrophy"]?.Value<bool>() == true && plaque["crown"]?.Value<string>() == "gold" && plaque["species"]?.Value<string>() == "game:bear-brown-adult-male",
+                "Wall Trophy Plaque Gold Crown Hunt Record persisted across server restart!",
+                $"species={plaque["species"]}, crown={plaque["crown"]}, hunter={plaque["hunter"]}");
+
+            var trap = alpha.Probe($"blockinfo {trapX} {trapY} {trapZ}");
+            Check(trap["armed"]?.Value<bool>() == false && (trap["sprungCount"]?.Value<int>() ?? 0) >= 2,
+                "Mechanical Snare Trap SPRUNG state & count persisted across server restart!",
+                $"armed={trap["armed"]}, sprungCount={trap["sprungCount"]}");
+
+            var anvil = alpha.Probe($"blockinfo {anvilX} {anvilY} {anvilZ}");
+            Check((anvil["forgings"]?.Value<int>() ?? 0) >= 4,
+                "Upgrade Anvil ForgingsCompleted persisted across server restart!",
+                $"forgings={anvil["forgings"]}");
+
+            // Dead Bear Corpse survives reload and remains carvable with exact Gold Crown scale!
+            var corpse = alpha.Probe($"entity {corpseBearId}");
+            var corpseCarve = alpha.Probe($"carve HunterAlpha {corpseBearId}");
+            Check(corpse["exists"]?.Value<bool>() == true && corpse["alive"]?.Value<bool>() == false
+                  && corpse["crown"]?.Value<string>() == "gold" && (corpseCarve["count"]?.Value<int>() ?? 0) >= 3,
+                "Uncarved Gold Crown Bear corpse persisted across server restart and carved full Crown loot!",
+                $"crown={corpse["crown"]}, stacks={corpseCarve["count"]}");
+
+            // Clean Uninstall Stat Reset Check (Issue #30)
+            var uninstallSim = alpha.Probe("set_trauma HunterAlpha uninstall_sim");
+            Check(Math.Abs(uninstallSim["walkSpeed"].Value<float>() - 1.0f) < 0.02f
+                  && Math.Abs(uninstallSim["healEff"].Value<float>() - 1.0f) < 0.02f,
+                "Clean Uninstall Safety: detaching trauma modifiers restores walkspeed & healingeffectivness cleanly to 1.00",
+                $"walkSpeed={uninstallSim["walkSpeed"]:0.00}, healEff={uninstallSim["healEff"]:0.00}");
+            alpha.Probe("set_trauma HunterAlpha clear");
+
+            // =========================================================================
+            // T16: 500-Bout Arena Combat Soak (Issue #30)
+            // =========================================================================
+            Section("T16 — P06 Verification #30: 500-Bout Arena Combat, Parry & Trauma Soak");
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.SelectHotbarSlot(0);
+            var soak = alpha.Probe("soak HunterAlpha 500", timeoutMs: 30000);
+            Check(soak["bouts"]?.Value<int>() == 500
+                  && soak["parries"]?.Value<int>() == 500
+                  && soak["hits"]?.Value<int>() >= 450
+                  && soak["traumasHealed"]?.Value<int>() == 100
+                  && soak["guardStuck"]?.Value<bool>() == false
+                  && Math.Abs(soak["walkSpeed"].Value<float>() - 1.0f) < 0.02f,
+                "500-bout arena combat soak passed with 500/500 parries, 0 stuck states, 0 leaks",
+                $"parries={soak["parries"]}, hits={soak["hits"]}, healed={soak["traumasHealed"]}, memDeltaKb={soak["memDeltaKb"]}");
+        }
+
+        static void RunCoenabledSuite(string host, int port)
+        {
+            using var alpha = new HeadlessTcpClient("HunterAlpha", "ff-mp-coenable-001");
+            alpha.ConnectAndJoin(host, port);
+
+            Section("T17 — Co-Enabled Verification with Real Kin & Craft (kinandcraft) + Aetherkin (aetherkin)");
+            const int AX = 512040, AY = 3, AZ = 512040;
+            alpha.Probe("setmode HunterAlpha survival");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+
+            var ping = alpha.Probe("ping");
+            Check(ping["kinandcraft"]?.Value<bool>() == true, "Issue #34: Kin & Craft detected via mod ID 'kinandcraft'");
+            Check(ping["aetherkin"]?.Value<bool>() == true, "Aetherkin detected alongside Fang & Forge");
+            Check(ping["resting"]?.Value<bool>() == false, "Fang & Forge active (not resting)");
+            Check((ping["packs"]?.Value<int>() ?? 0) >= 5 && (ping["dropProfiles"]?.Value<int>() ?? 0) >= 35,
+                "All Aetherkin JSON packs merged automatically with zero DLL coupling",
+                $"packs={ping["packs"]}, profiles={ping["dropProfiles"]}, armorSets={ping["armorSets"]}, weapons={ping["weaponLines"]}");
+
+            // Issue #34: Kin & Craft Resident & Tamewolf MUST NEVER be matched as huntable creatures!
+            var res = alpha.Probe($"spawn kinandcraft:resident-orin {AX + 0.5} {AY} {AZ + 2.5}");
+            long resId = res["entityId"].Value<long>();
+            float resHp0 = res["hp"].Value<float>();
+            Check(res["hasHarvest"]?.Value<bool>() == false && res["hasCombat"]?.Value<bool>() == false,
+                "Issue #34: kinandcraft:resident-orin is NEVER matched by FangForgeAutoMatcher");
+
+            var tw = alpha.Probe($"spawn kinandcraft:tamewolf-adult-male {AX + 1.5} {AY} {AZ + 2.5}");
+            long twId = tw["entityId"].Value<long>();
+            float twHp0 = tw["hp"].Value<float>();
+            Check(tw["hasHarvest"]?.Value<bool>() == false && tw["hasCombat"]?.Value<bool>() == false,
+                "Issue #34: kinandcraft:tamewolf-adult-male is NEVER matched by FangForgeAutoMatcher");
+
+            // Ordnance & Directional Sweep Protection against Kin & Craft entities!
+            alpha.Probe("give HunterAlpha item:fangforge:bomb-barrel 2 0");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendHeldInteract(AX, AY, AZ + 2, 0);
+            Thread.Sleep(250);
+            Check(Math.Abs(alpha.Probe($"entity {resId}")["hp"].Value<float>() - resHp0) < 0.01f
+                  && Math.Abs(alpha.Probe($"entity {twId}")["hp"].Value<float>() - twHp0) < 0.01f,
+                "Protection: Blast Barrel strictly spares kinandcraft:resident-orin and kinandcraft:tamewolf-adult-male");
+
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendCombatSwing(SwingDirection.Left, 0f, GameMath.PI, 0);
+            Thread.Sleep(200);
+            Check(Math.Abs(alpha.Probe($"entity {resId}")["hp"].Value<float>() - resHp0) < 0.01f
+                  && Math.Abs(alpha.Probe($"entity {twId}")["hp"].Value<float>() - twHp0) < 0.01f,
+                "Protection: Directional Falx Sweep strictly clamps friendly fire on Kin & Craft residents & tamewolves");
+
+            // Snare Trap protection against Kin & Craft tamewolf
+            int tx = AX + 5, ty = AY, tz = AZ + 2;
+            alpha.Probe($"setblock {tx} {ty} {tz} fangforge:snaretrap");
+            var tw2 = alpha.Probe($"spawn kinandcraft:tamewolf-adult-male {tx + 0.5} {ty} {tz + 0.5}");
+            var trapCheck = alpha.Probe($"spring_trap {tx} {ty} {tz}");
+            Check(trapCheck["sprung"]?.Value<bool>() == false,
+                "Protection: Snare Trap strictly ignores kinandcraft:tamewolf-adult-male");
+
+            // Harpoon protection against Kin & Craft resident
+            alpha.Probe("give HunterAlpha item:fangforge:harpoongun-steel 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:harpoonbolt-iron 2 1");
+            var harpRes = alpha.Probe("fire_harpoon HunterAlpha 0 0 1 iron");
+            Check(harpRes["hit"]?.Value<bool>() == false && harpRes["fail"]?.Value<string>() == "protected-target",
+                "Protection: Harpoon Gun deflects off kinandcraft:resident-orin cleanly",
+                $"fail={harpRes["fail"]}");
+
+            // Aetherkin creature co-enabled combat + carving check!
+            var aetherMob = alpha.Probe($"spawn aetherkin:aurelung {AX + 10} {AY + 2} {AZ + 10}");
+            Check(aetherMob["hasHarvest"]?.Value<bool>() == true && aetherMob["hasCombat"]?.Value<bool>() == true,
+                "Co-enabled Aetherkin Aurelung receives Fang & Forge CrownHarvest + MonsterCombat cleanly",
+                $"family={aetherMob["family"]}, scale={aetherMob["scale"]:0.00}");
+        }
+
+        static void RunRestingSuite(string host, int port)
+        {
+            using var alpha = new HeadlessTcpClient("HunterAlpha", "ff-mp-rest-001");
+            alpha.ConnectAndJoin(host, port);
+
+            Section("T17b — Kin & Craft villagers.off Resting Mode Verification (Issue #34)");
+            var ping = alpha.Probe("ping");
+            Check(ping["kinandcraft"]?.Value<bool>() == true && ping["resting"]?.Value<bool>() == true,
+                "Fang & Forge honors Kin & Craft villagers.off switch cleanly",
+                $"kinandcraft={ping["kinandcraft"]}, resting={ping["resting"]}");
+            Check((ping["fangforgeOwnRecipes"]?.Value<int>() ?? -1) == 0,
+                "Issue #34: rest.json (dependsOn kinandcraft) disabled all 76 Fang & Forge recipes when switched off",
+                $"ownEnabled={ping["fangforgeOwnRecipes"]}, thirdPartyOutputs={ping["fangforgeRecipes"]}, origins={string.Join(",", ping["remainingRecipeOrigins"]?.ToObject<string[]>() ?? Array.Empty<string>())}");
+
+            var bear = alpha.Probe("spawn game:bear-brown-adult-male 512050 3 512050");
+            Check(bear["hasHarvest"]?.Value<bool>() == false && bear["hasCombat"]?.Value<bool>() == false,
+                "When resting, Fang & Forge attaches zero combat/harvest behaviors to spawned beasts");
+        }
+    }
+}

@@ -23,6 +23,18 @@
     {
       "code": "harpoonbolt-steel",
       "keep": 4
+    },
+    {
+      "code": "med-bandage",
+      "keep": 4
+    },
+    {
+      "code": "med-splint",
+      "keep": 2
+    },
+    {
+      "code": "med-salve",
+      "keep": 2
     }
   ]
 }
