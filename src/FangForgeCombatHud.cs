@@ -21,6 +21,8 @@ namespace FangAndForge
         string lastReticle = "";
         string lastStatus = "";
         string lastTrauma = "";
+        long lastBleedAudioMs;
+        bool wasExhausted;
 
         public override bool Focusable => false;
         public override bool UnregisterOnClose => true;
@@ -78,9 +80,26 @@ namespace FangAndForge
             bool counterReady = pe.WatchedAttributes.GetBool(EntityBehaviorCombatState.AttrCounterReady, false);
             bool exhausted = pe.WatchedAttributes.GetBool(EntityBehaviorCombatState.AttrExhausted, false);
 
-            // 1. Directional Reticle Tick (only visible while wielding a melee weapon or guarding)
+            long nowMs = capi.World.ElapsedMilliseconds;
+            var lastFb = FangForgeCombatManager.LastClientFeedback;
+            long fbAgeMs = nowMs - FangForgeCombatManager.LastClientFeedbackAtMs;
+            int pulseWindowMs = lastFb != null ? Math.Max(260, lastFb.HitStopMs * 5) : 0;
+            bool showHitStopPulse = lastFb != null && fbAgeMs >= 0 && fbAgeMs <= pulseWindowMs;
+
+            // 1. Directional Reticle Tick + Local Visual Hit-Stop Pulse (never freezes server or input!)
             string reticleText = "";
-            if (counterReady)
+            if (showHitStopPulse && lastFb.EventKind is "parry" or "guard_break" or "wall_clank" or "evade" or "armor_deflect")
+            {
+                reticleText = lastFb.EventKind switch
+                {
+                    "parry" => "[ * PARRY * ]",
+                    "guard_break" => "[ * GUARD BREAK * ]",
+                    "wall_clank" => "[ ! CLANK ! ]",
+                    "evade" => "[ ~ EVADE ~ ]",
+                    _ => "[ ! DEFLECT ! ]"
+                };
+            }
+            else if (counterReady)
             {
                 reticleText = "[ * COUNTER * ]";
             }
@@ -115,8 +134,20 @@ namespace FangAndForge
                 statusText = $"Stamina {(int)Math.Round(stamina)}/{(int)Math.Round(maxStamina)}{tag}";
             }
 
-            // 3. Subtle 4-State Physical Trauma Readout (hidden when uninjured)
+            // 3. Subtle 4-State Physical Trauma Readout (hidden when uninjured) + throttled local cues
             string traumaText = BuildTraumaReadout(pe);
+
+            int bleedSev = pe.WatchedAttributes.GetInt(EntityBehaviorTrauma.AttrBleedSeverity, 0);
+            if (bleedSev > 0 && nowMs - lastBleedAudioMs >= 4500)
+            {
+                lastBleedAudioMs = nowMs;
+                capi.World.PlaySoundAt(new AssetLocation("game:sounds/effect/squish1"), pe, null, false, 6f, 0.18f);
+            }
+            if (exhausted && !wasExhausted)
+            {
+                capi.World.PlaySoundAt(new AssetLocation("game:sounds/effect/bellows"), pe, null, false, 6f, 0.22f);
+            }
+            wasExhausted = exhausted;
 
             if (reticleText != lastReticle)
             {

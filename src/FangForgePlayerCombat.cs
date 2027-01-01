@@ -53,11 +53,21 @@ namespace FangAndForge
         [ProtoMember(1)] public FangForgeCombatConfig Config { get; set; } = new();
     }
 
+    [ProtoContract]
+    public sealed class CombatDodgePacket
+    {
+        [ProtoMember(1)] public float MoveX { get; set; }
+        [ProtoMember(2)] public float MoveZ { get; set; }
+        [ProtoMember(3)] public float Yaw { get; set; }
+        [ProtoMember(4)] public long ClientTimeMs { get; set; }
+    }
+
     public sealed class SweepExecutionResult
     {
         public bool Executed;
         public bool WallClanked;
         public bool Deflected;
+        public bool GuardBroken;
         public bool FriendlyClamped;
         public bool Exhausted;
         public bool Counterstrike;
@@ -87,6 +97,8 @@ namespace FangAndForge
         public const string AttrWallClankCount = "fangforgeWallClankCount";
         public const string AttrInterruptCount = "fangforgeInterruptCount";
         public const string AttrExhausted = "fangforgeExhausted";
+        public const string AttrDodgeCount = "fangforgeDodgeCount";
+        public const string AttrLastDodgeImpulse = "fangforgeLastDodgeImpulse";
 
         float stamina = 100f;
         float maxStamina = 100f;
@@ -100,6 +112,8 @@ namespace FangAndForge
         long lastSpendMs;
         long lastBraceTriggerMs;
         long lastSwingServerMs;
+        long lastDodgeServerMs;
+        long sidestepEvadeUntilMs;
         float tickAccum;
         float braceScanAccum;
 
@@ -111,6 +125,7 @@ namespace FangAndForge
         public bool IsExhausted => exhausted;
         public bool LastHitParried { get; private set; }
         public bool LastHitBlocked { get; private set; }
+        public bool LastHitEvaded { get; private set; }
         public ArmorMatchupResult LastIncomingMatchup { get; private set; }
 
         public EntityBehaviorCombatState(Entity entity) : base(entity)
@@ -152,6 +167,11 @@ namespace FangAndForge
             guardLagCompMs = 0;
             counterWindowUntilMs = 0;
             lastSwingServerMs = 0;
+            lastDodgeServerMs = 0;
+            sidestepEvadeUntilMs = 0;
+            LastHitParried = false;
+            LastHitBlocked = false;
+            LastHitEvaded = false;
             stamina = maxStamina;
             posture = 100f;
             if (entity?.Api?.Side == EnumAppSide.Server && entity.WatchedAttributes != null)
@@ -178,6 +198,104 @@ namespace FangAndForge
             return true;
         }
 
+        /// <summary>
+        /// Grounded Armor-Weighted Sidestep / Hop (P06 Five W's):
+        ///   - Unarmored &amp; LeatherHide get a crisp footwork sidestep + brief graze evade window.
+        ///   - ChainLamellar gets a moderate step + shorter graze window at higher stamina cost.
+        ///   - RigidPlate gets zero i-frame roll spam (0ms evade, short heavy 0.16 step at 1.65x stamina)
+        ///     so heavy armor relies on blocking, spacing, and shields!
+        /// </summary>
+        public bool TryExecuteSidestep(float moveX, float moveZ, float yaw)
+        {
+            if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive) return false;
+            if (!entity.OnGround || exhausted) return false;
+            var cfg = FangForgeCombatManager.GetConfig(entity.Api);
+            long now = NowMs();
+            if (lastDodgeServerMs > 0 && now - lastDodgeServerMs < Math.Max(300, cfg.DodgeCooldownMs))
+                return false;
+
+            var armor = FangForgeArmorMatrix.ClassifyDefenderArmor(entity);
+            float stamMult;
+            float impulseSpeed;
+            float hopY;
+            int evadeWindowMs;
+            string soundPath;
+
+            switch (armor)
+            {
+                case ArmorMaterialClass.Unarmored:
+                    stamMult = 0.85f; impulseSpeed = 0.42f; hopY = 0.13f; evadeWindowMs = 200;
+                    soundPath = "game:sounds/wearable/leather1";
+                    break;
+                case ArmorMaterialClass.LeatherHide:
+                    stamMult = 1.00f; impulseSpeed = 0.36f; hopY = 0.12f; evadeWindowMs = 170;
+                    soundPath = "game:sounds/wearable/leather1";
+                    break;
+                case ArmorMaterialClass.ChainLamellar:
+                    stamMult = 1.30f; impulseSpeed = 0.26f; hopY = 0.07f; evadeWindowMs = 90;
+                    soundPath = "game:sounds/wearable/chain1";
+                    break;
+                default: // RigidPlate
+                    stamMult = 1.65f; impulseSpeed = 0.16f; hopY = 0.03f; evadeWindowMs = 0;
+                    soundPath = "game:sounds/wearable/plate1";
+                    break;
+            }
+
+            float cost = cfg.DodgeStaminaCost * stamMult;
+            if (stamina < cost * 0.5f) return false;
+
+            // Unsplinted limb fracture cuts sidestep stride sharply
+            var trauma = entity.GetBehavior<EntityBehaviorTrauma>();
+            if (trauma != null && trauma.FractureSeconds > 0f && !trauma.FractureSplinted)
+            {
+                impulseSpeed *= 0.55f;
+                hopY *= 0.50f;
+            }
+
+            double dx = double.IsFinite(moveX) ? moveX : 0.0;
+            double dz = double.IsFinite(moveZ) ? moveZ : 0.0;
+            double len = Math.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-4)
+            {
+                double useYaw = double.IsFinite(yaw) ? yaw : entity.Pos.Yaw;
+                dx = -Math.Sin(useYaw);
+                dz = -Math.Cos(useYaw);
+                len = 1.0;
+            }
+            dx /= len;
+            dz /= len;
+
+            lastDodgeServerMs = now;
+            if (guardActive || spearBraceActive) SetGuardState(false, false, 0);
+            SpendCombatStamina(cost);
+            sidestepEvadeUntilMs = evadeWindowMs > 0 ? now + evadeWindowMs : 0L;
+
+            entity.Pos.Motion.X = dx * impulseSpeed;
+            entity.Pos.Motion.Y = Math.Max(entity.Pos.Motion.Y, hopY);
+            entity.Pos.Motion.Z = dz * impulseSpeed;
+
+            int count = entity.WatchedAttributes.GetInt(AttrDodgeCount, 0) + 1;
+            entity.WatchedAttributes.SetInt(AttrDodgeCount, count);
+            entity.WatchedAttributes.SetFloat(AttrLastDodgeImpulse, impulseSpeed);
+            entity.WatchedAttributes.MarkPathDirty(AttrDodgeCount);
+            entity.WatchedAttributes.MarkPathDirty(AttrLastDodgeImpulse);
+
+            entity.World.PlaySoundAt(new AssetLocation(soundPath), entity, null, true, 16f);
+
+            var sp = (entity as EntityPlayer)?.Player as IServerPlayer;
+            FangForgeCombatManager.SendFeedback(sp, new CombatFeedbackPacket
+            {
+                EventKind = "sidestep",
+                HitStopMs = 0,
+                DamageApplied = impulseSpeed,
+                Stamina = stamina,
+                MaxStamina = maxStamina,
+                Posture = posture,
+                Detail = $"{armor} sidestep ({impulseSpeed:0.00})"
+            });
+            return true;
+        }
+
         public bool HasCounterWindow() => NowMs() <= counterWindowUntilMs;
 
         public bool ConsumeCounterWindow()
@@ -195,6 +313,7 @@ namespace FangAndForge
         public void SetGuardState(bool active, bool brace, int clientLatencyMs)
         {
             if (entity?.Api?.Side != EnumAppSide.Server) return;
+            if (!entity.Alive && (active || brace)) { active = false; brace = false; }
             var cfg = FangForgeCombatManager.GetConfig(entity.Api);
             long now = NowMs();
 
@@ -304,8 +423,24 @@ namespace FangAndForge
             float elapsed = tickAccum;
             tickAccum = 0f;
 
+            // P06 Ranged Synergy: lightweight stamina draw-hold drain strictly while holding a bow/crossbow drawn
+            bool bowDrawing = false;
+            if (ep != null && ep.Attributes.GetInt("aiming", 0) == 1)
+            {
+                var mainStack = ep.RightHandItemSlot?.Itemstack;
+                if (mainStack != null && !FangForgeWeaponHeuristics.IsNonCombatUtilityTool(mainStack))
+                {
+                    var wp = FangForgeWeaponHeuristics.Classify(mainStack, entity.Api);
+                    if (wp.Archetype == WeaponArchetype.BowRanged)
+                    {
+                        bowDrawing = true;
+                        SpendCombatStamina(6.5f * elapsed);
+                    }
+                }
+            }
+
             // Regenerate combat stamina after a brief 0.45s recovery pause (zero drain during mining/walking!)
-            if (now - lastSpendMs >= 450 && stamina < maxStamina)
+            if (!bowDrawing && now - lastSpendMs >= 450 && stamina < maxStamina)
             {
                 float rate = exhausted ? cfg.ExhaustedRegenPerSec : cfg.StaminaRegenPerSec;
                 if (guardActive) rate *= 0.45f;
@@ -409,6 +544,7 @@ namespace FangAndForge
         {
             LastHitParried = false;
             LastHitBlocked = false;
+            LastHitEvaded = false;
             LastIncomingMatchup = default;
 
             if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive || damage <= 0f || damageSource == null)
@@ -426,6 +562,26 @@ namespace FangAndForge
             var sp = ep?.Player as IServerPlayer;
             var attacker = damageSource.GetCauseEntity();
             long now = NowMs();
+
+            // 0. Grounded Light/Medium Armor Sidestep Evasion Graze (RigidPlate gets 0ms evade — must block/parry!)
+            if (sidestepEvadeUntilMs > now)
+            {
+                sidestepEvadeUntilMs = 0;
+                LastHitEvaded = true;
+                entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/swoosh"), entity, null, true, 16f);
+                FangForgeCombatManager.SendFeedback(sp, new CombatFeedbackPacket
+                {
+                    EventKind = "evade",
+                    HitStopMs = 25,
+                    DamageApplied = 0f,
+                    Stamina = stamina,
+                    MaxStamina = maxStamina,
+                    Posture = posture,
+                    TargetEntityId = attacker?.EntityId ?? 0,
+                    Detail = "Sidestepped incoming strike!"
+                });
+                return 0f;
+            }
 
             // 1. Spear Brace interception if an enemy lunges straight into a braced spearman
             if (spearBraceActive && attacker != null && attacker.EntityId != entity.EntityId && ep != null && now - lastBraceTriggerMs >= 650)
@@ -516,11 +672,13 @@ namespace FangAndForge
                 }
             }
 
-            // 4. Armor Material Deflection Matrix on Unblocked Hit
+            // 4. Armor Material Deflection Matrix on Unblocked Hit (Ranged Bodkin-vs-Broadhead OR Melee)
             var armorClass = FangForgeArmorMatrix.ClassifyDefenderArmor(entity);
             var effDmgType = ResolveIncomingDamageType(damageSource, attacker, entity.Api);
             bool attackerCounter = (attacker?.GetBehavior<EntityBehaviorCombatState>()?.HasCounterWindow() ?? false);
-            var matchup = FangForgeArmorMatrix.Evaluate(effDmgType, armorClass, attackerCounter);
+            ArmorMatchupResult matchup = damageSource.SourceEntity is EntityProjectile incomingProj
+                ? FangForgeArmorMatrix.EvaluateProjectileMatchup(incomingProj, armorClass, attackerCounter)
+                : FangForgeArmorMatrix.Evaluate(effDmgType, armorClass, attackerCounter);
             LastIncomingMatchup = matchup;
 
             float finalDmg = damage * matchup.DamageMultiplier;
@@ -537,7 +695,7 @@ namespace FangAndForge
                     MaxStamina = maxStamina,
                     Posture = posture,
                     TargetEntityId = attacker?.EntityId ?? 0,
-                    Detail = "Plate deflected Slash!"
+                    Detail = damageSource.SourceEntity is EntityProjectile ? "Plate deflected broadhead arrow!" : "Plate deflected Slash!"
                 });
             }
 
@@ -790,15 +948,27 @@ namespace FangAndForge
                 string resolvedZone = monsterCombat?.ResolveHitZone(dmgSrc, pe) ?? "body";
                 target.ReceiveDamage(dmgSrc, dmgToSend);
 
-                if (deflected)
+                bool guardBroken = monsterCombat?.LastHitGuardBroken == true;
+                bool guardDeflected = monsterCombat?.LastHitGuardDeflected == true;
+                if (guardBroken)
+                {
+                    result.GuardBroken = true;
+                    combatState?.RecordInterrupt();
+                }
+                if (guardDeflected)
+                {
+                    result.Deflected = true;
+                }
+                else if (deflected)
                 {
                     result.Deflected = true;
                     EntityBehaviorCombatState.SpawnSparks(pe.World, entry.ImpactWorld, ColorUtil.ToRgba(235, 255, 178, 92), 12);
                     pe.World.PlaySoundAt(new AssetLocation("game:sounds/effect/anvilmergehit"), entry.ImpactWorld.X, entry.ImpactWorld.Y, entry.ImpactWorld.Z, null, true, 18f);
                 }
 
-                // Counterstrikes or heavy Maul overhead strikes attempt an AI windup interrupt!
-                if (isCounter || (profile.Archetype == WeaponArchetype.MaulHammer && dir == SwingDirection.Overhead))
+                // Counterstrikes or heavy Maul overhead strikes attempt an AI windup interrupt
+                // (skip if HandleHealthDamaged already performed a guard-break stagger on this hit so poise count isn't double-incremented!)
+                if (!guardBroken && (isCounter || (profile.Archetype == WeaponArchetype.MaulHammer && dir == SwingDirection.Overhead)))
                 {
                     if (TryInterruptAndStagger(target, isCounter ? 1.4 : 0.9, cfg))
                     {
@@ -832,18 +1002,21 @@ namespace FangAndForge
 
             FangForgeCombatManager.RecordSweepTelemetry(eye, fwd, dir, profile, result);
 
-            FangForgeCombatManager.SendFeedback(player, new CombatFeedbackPacket
+            if (!result.GuardBroken)
             {
-                EventKind = result.Deflected ? "armor_deflect" : "swing_hit",
-                HitStopMs = isCounter ? 65 : (profile.Archetype == WeaponArchetype.MaulHammer ? 55 : 35),
-                HitZone = result.HitZone,
-                DamageApplied = result.TotalDamage,
-                Stamina = combatState?.Stamina ?? 100f,
-                MaxStamina = combatState?.MaxStamina ?? 100f,
-                Posture = combatState?.Posture ?? 100f,
-                TargetEntityId = result.PrimaryTargetId,
-                Detail = $"{dir} {profile.DamageType} -> {result.HitZone}" + (isCounter ? " (COUNTER!)" : "")
-            });
+                FangForgeCombatManager.SendFeedback(player, new CombatFeedbackPacket
+                {
+                    EventKind = result.Deflected ? "armor_deflect" : "swing_hit",
+                    HitStopMs = isCounter ? 65 : (profile.Archetype == WeaponArchetype.MaulHammer ? 55 : 35),
+                    HitZone = result.HitZone,
+                    DamageApplied = result.TotalDamage,
+                    Stamina = combatState?.Stamina ?? 100f,
+                    MaxStamina = combatState?.MaxStamina ?? 100f,
+                    Posture = combatState?.Posture ?? 100f,
+                    TargetEntityId = result.PrimaryTargetId,
+                    Detail = $"{dir} {profile.DamageType} -> {result.HitZone}" + (isCounter ? " (COUNTER!)" : "")
+                });
+            }
 
             return result;
         }
@@ -888,7 +1061,7 @@ namespace FangAndForge
                 }
             }
 
-            // Interrupt active melee windup tasks safely via native AiTaskManager.StopTask
+            // Interrupt active melee windup & shield-guard tasks safely via native AiTaskManager.StopTask
             var taskAi = target.GetBehavior<EntityBehaviorTaskAI>();
             if (taskAi?.TaskManager != null)
             {
@@ -896,9 +1069,11 @@ namespace FangAndForge
                 {
                     taskAi.TaskManager.StopTask<AiTaskMeleeAttack>();
                     taskAi.TaskManager.StopTask<AiTaskTelegraphStrike>();
+                    taskAi.TaskManager.StopTask<AiTaskShieldGuard>();
                 }
                 catch { /* isolate any custom AI task edge case */ }
             }
+            AiTaskShieldGuard.ClearGuardState(target);
 
             // Apply stagger damping through EntityBehaviorMonsterCombat if present
             var monsterCombat = target.GetBehavior<EntityBehaviorMonsterCombat>();
@@ -1131,6 +1306,7 @@ namespace FangAndForge
         static FangForgeCombatConfig serverConfig = new();
         static FangForgeCombatConfig clientConfig = new();
         static CombatFeedbackPacket lastClientFeedback;
+        static long lastClientFeedbackAtMs;
         static readonly object telemetryLock = new();
         static readonly Queue<int> parryDeltaRing = new(32);
 
@@ -1140,9 +1316,11 @@ namespace FangAndForge
         static double accumMouseDx;
         static double accumMouseDy;
         static long lastClientSwingMs;
+        static long lastClientDodgeMs;
         static HudElementFangForgeCombat combatHud;
 
         public static CombatFeedbackPacket LastClientFeedback => lastClientFeedback;
+        public static long LastClientFeedbackAtMs => lastClientFeedbackAtMs;
 
         public static SwingDirection CurrentPreviewDirection
         {
@@ -1187,6 +1365,7 @@ namespace FangAndForge
                 ["hitZone"] = res.HitZone ?? "",
                 ["damage"] = res.TotalDamage,
                 ["counterstrike"] = res.Counterstrike,
+                ["guardBroken"] = res.GuardBroken,
                 ["timestampMs"] = sapi.World?.ElapsedMilliseconds ?? 0L
             };
         }
@@ -1210,8 +1389,10 @@ namespace FangAndForge
                 .RegisterMessageType<CombatGuardPacket>()
                 .RegisterMessageType<CombatFeedbackPacket>()
                 .RegisterMessageType<CombatConfigSyncPacket>()
+                .RegisterMessageType<CombatDodgePacket>()
                 .SetMessageHandler<CombatSwingPacket>(OnClientSwing)
-                .SetMessageHandler<CombatGuardPacket>(OnClientGuard);
+                .SetMessageHandler<CombatGuardPacket>(OnClientGuard)
+                .SetMessageHandler<CombatDodgePacket>(OnClientDodge);
 
             if (!isResting)
             {
@@ -1230,6 +1411,7 @@ namespace FangAndForge
                 .RegisterMessageType<CombatGuardPacket>()
                 .RegisterMessageType<CombatFeedbackPacket>()
                 .RegisterMessageType<CombatConfigSyncPacket>()
+                .RegisterMessageType<CombatDodgePacket>()
                 .SetMessageHandler<CombatFeedbackPacket>(OnServerFeedback)
                 .SetMessageHandler<CombatConfigSyncPacket>(OnServerConfigSync);
 
@@ -1239,6 +1421,8 @@ namespace FangAndForge
                 api.Input.InWorldAction += OnClientInWorldAction;
                 api.Input.RegisterHotKey("fangforgeguard", "Fang & Forge: Guard / Timed Parry", GlKeys.R, HotkeyType.CharacterControls);
                 api.Input.SetHotKeyHandler("fangforgeguard", OnClientGuardHotkey);
+                api.Input.RegisterHotKey("fangforgedodge", "Fang & Forge: Armor-Weighted Sidestep", GlKeys.V, HotkeyType.CharacterControls);
+                api.Input.SetHotKeyHandler("fangforgedodge", OnClientDodgeHotkey);
                 clientHooksRegistered = true;
 
                 combatHud?.TryClose();
@@ -1277,6 +1461,8 @@ namespace FangAndForge
             accumMouseDx = 0;
             accumMouseDy = 0;
             lastClientSwingMs = 0;
+            lastClientDodgeMs = 0;
+            lastClientFeedbackAtMs = 0;
             capi = null;
             clientChannel = null;
             clientConfig = new FangForgeCombatConfig();
@@ -1328,6 +1514,19 @@ namespace FangAndForge
             });
         }
 
+        public static void SendClientDodge(float moveX, float moveZ)
+        {
+            if (clientChannel == null || capi?.World?.Player?.Entity == null) return;
+            var pe = capi.World.Player.Entity;
+            clientChannel.SendPacket(new CombatDodgePacket
+            {
+                MoveX = moveX,
+                MoveZ = moveZ,
+                Yaw = pe.Pos.Yaw,
+                ClientTimeMs = capi.World.ElapsedMilliseconds
+            });
+        }
+
         static void OnClientMouseMove(MouseEvent e)
         {
             if (capi == null || !capi.Input.MouseGrabbed || e == null) return;
@@ -1346,6 +1545,40 @@ namespace FangAndForge
             clientGuardHeld = !clientGuardHeld;
             bool brace = clientGuardHeld && pe.Controls.Sneak && profile.CanSpearBrace;
             SendClientGuard(clientGuardHeld, brace);
+            return true;
+        }
+
+        static bool OnClientDodgeHotkey(KeyCombination comb)
+        {
+            if (capi?.World?.Player?.Entity == null || !capi.Input.MouseGrabbed) return false;
+            if (FangForgeSystem.IsVillagerLinkDisabled(capi)) return false;
+
+            var pe = capi.World.Player.Entity;
+            if (!pe.Alive || !pe.OnGround) return false;
+
+            long now = capi.World.ElapsedMilliseconds;
+            if (now - lastClientDodgeMs < Math.Max(300, clientConfig.DodgeCooldownMs)) return true;
+            lastClientDodgeMs = now;
+
+            // Compute desired sidestep direction from active movement keys (defaults to crisp step-back if neutral)
+            float fwdInput = (pe.Controls.Forward ? 1f : 0f) - (pe.Controls.Backward ? 1f : 0f);
+            float strafeInput = (pe.Controls.Right ? 1f : 0f) - (pe.Controls.Left ? 1f : 0f);
+            if (Math.Abs(fwdInput) < 0.01f && Math.Abs(strafeInput) < 0.01f) fwdInput = -1f;
+
+            double yaw = pe.Pos.Yaw;
+            double fx = Math.Sin(yaw);
+            double fz = Math.Cos(yaw);
+            double rx = -fz;
+            double rz = fx;
+            float mx = (float)(fx * fwdInput + rx * strafeInput);
+            float mz = (float)(fz * fwdInput + rz * strafeInput);
+
+            if (clientGuardHeld)
+            {
+                clientGuardHeld = false;
+                SendClientGuard(false, false);
+            }
+            SendClientDodge(mx, mz);
             return true;
         }
 
@@ -1464,9 +1697,18 @@ namespace FangAndForge
             cs?.SetGuardState(pkt.GuardActive, pkt.SpearBrace, serverPingMs);
         }
 
+        static void OnClientDodge(IServerPlayer fromPlayer, CombatDodgePacket pkt)
+        {
+            if (sapi == null || fromPlayer?.Entity == null || pkt == null) return;
+            if (FangForgeSystem.IsVillagerLinkDisabled(sapi)) return;
+            var cs = fromPlayer.Entity.GetBehavior<EntityBehaviorCombatState>();
+            cs?.TryExecuteSidestep(pkt.MoveX, pkt.MoveZ, pkt.Yaw);
+        }
+
         static void OnServerFeedback(CombatFeedbackPacket pkt)
         {
             lastClientFeedback = pkt;
+            lastClientFeedbackAtMs = capi?.World?.ElapsedMilliseconds ?? 0L;
             if (capi?.World?.Player?.Entity != null && pkt != null && pkt.HitStopMs > 0)
             {
                 capi.World.Player.Entity.WatchedAttributes.SetInt("fangforgeLastHitStopMs", pkt.HitStopMs);

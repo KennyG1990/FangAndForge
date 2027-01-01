@@ -161,7 +161,7 @@ namespace FangAndForge
 
         public void ApplyBleed(int severity, float durationSec, bool dirty = true)
         {
-            if (entity?.Api?.Side != EnumAppSide.Server) return;
+            if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
             int clamped = GameMath.Clamp(severity, 1, 3);
             int nextSev = Math.Max(BleedSeverity, clamped);
             float nextDur = Math.Max(BleedSeconds, Math.Max(5f, durationSec));
@@ -176,7 +176,7 @@ namespace FangAndForge
 
         public void ApplyFracture(float durationSec)
         {
-            if (entity?.Api?.Side != EnumAppSide.Server) return;
+            if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
             float nextDur = Math.Max(FractureSeconds, Math.Max(15f, durationSec));
             entity.WatchedAttributes.SetFloat(AttrFractureSec, nextDur);
             entity.WatchedAttributes.SetBool(AttrFractureSplinted, false);
@@ -189,7 +189,7 @@ namespace FangAndForge
 
         public void ApplyConcussion(float durationSec)
         {
-            if (entity?.Api?.Side != EnumAppSide.Server) return;
+            if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
             float nextDur = Math.Max(ConcussionSeconds, Math.Max(6f, durationSec));
             entity.WatchedAttributes.SetFloat(AttrConcussionSec, nextDur);
             MarkAllDirty();
@@ -200,7 +200,7 @@ namespace FangAndForge
 
         public void ApplySepsis(float durationSec)
         {
-            if (entity?.Api?.Side != EnumAppSide.Server) return;
+            if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
             float nextDur = Math.Max(SepsisSeconds, Math.Max(20f, durationSec));
             entity.WatchedAttributes.SetFloat(AttrSepsisSec, nextDur);
             entity.WatchedAttributes.SetBool(AttrWoundDirty, true);

@@ -57,6 +57,8 @@ namespace FangAndForge
 
         public IReadOnlyCollection<string> BrokenParts => brokenParts;
         public string State => entity.WatchedAttributes.GetString(AttrState, "calm");
+        public bool LastHitGuardDeflected { get; private set; }
+        public bool LastHitGuardBroken { get; private set; }
 
         public EntityBehaviorMonsterCombat(Entity entity, DropProfile profile) : base(entity)
         {
@@ -159,10 +161,14 @@ namespace FangAndForge
             {
                 toppledUntilHours = toppled;
             }
-            // Clear any stale harpoon tether attributes persisted across a save/reload!
+            // Clear any stale harpoon tether or AI guard attributes persisted across a save/reload!
             if (entity.WatchedAttributes.HasAttribute(FangForgeHarpoonManager.AttrTetherUntil))
             {
                 FangForgeHarpoonManager.ClearEntityTetherAttributes(entity);
+            }
+            if (entity.WatchedAttributes.GetBool(AiTaskShieldGuard.AttrAiGuarding, false))
+            {
+                AiTaskShieldGuard.ClearGuardState(entity);
             }
         }
 
@@ -293,6 +299,8 @@ namespace FangAndForge
 
         float HandleHealthDamaged(float damage, DamageSource damageSource)
         {
+            LastHitGuardDeflected = false;
+            LastHitGuardBroken = false;
             if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive || damage <= 0f || profile == null) return damage;
 
             var attacker = damageSource?.GetCauseEntity() as EntityAgent;
@@ -355,6 +363,77 @@ namespace FangAndForge
             if (isExplosion) partMult *= 1.65f;
             if (isExhausted) partMult *= 1.35f;
             if (isToppled) dmgMult *= 1.18f;
+
+            bool isCounter = attacker?.GetBehavior<EntityBehaviorCombatState>()?.HasCounterWindow() ?? false;
+
+            // P06 Tactical Enemy Shield Guard: Slash/Pierce deflects with sparks; Blunt/Explosive/Counterstrike shatters guard!
+            if (AiTaskShieldGuard.IsEntityGuarding(entity))
+            {
+                if (isBlunt || isExplosion || isCounter)
+                {
+                    LastHitGuardBroken = true;
+                    AiTaskShieldGuard.ClearGuardState(entity);
+                    PlayerWeaponSweepSystem.TryInterruptAndStagger(entity, 1.8, FangForgeCombatManager.GetConfig(entity.Api));
+                    dmgMult *= 1.25f;
+                    partMult *= 1.30f;
+                    EntityBehaviorCombatState.SpawnSparks(entity.World, entity.Pos.XYZ.Add(0, 0.9, 0), ColorUtil.ToRgba(250, 255, 206, 84), 22);
+                    entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/crusher-impact1"), entity, null, true, 20f);
+                    if (attackerPlayer != null)
+                    {
+                        var cs = attacker?.GetBehavior<EntityBehaviorCombatState>();
+                        FangForgeCombatManager.SendFeedback(attackerPlayer, new CombatFeedbackPacket
+                        {
+                            EventKind = "guard_break",
+                            HitStopMs = 65,
+                            HitZone = zone,
+                            DamageApplied = damage * dmgMult,
+                            Stamina = cs?.Stamina ?? 100f,
+                            MaxStamina = cs?.MaxStamina ?? 100f,
+                            Posture = cs?.Posture ?? 100f,
+                            TargetEntityId = entity.EntityId,
+                            Detail = $"GUARD BREAK on {entity.GetName()}!"
+                        });
+                        attackerPlayer.SendMessage(0, $"[Fang & Forge] GUARD BREAK! Shattered {entity.GetName()}'s defensive stance (1.8s stagger)!", EnumChatType.Notification);
+                    }
+                }
+                else
+                {
+                    LastHitGuardDeflected = true;
+                    dmgMult *= 0.35f;
+                    partMult *= 0.30f;
+                    EntityBehaviorCombatState.SpawnSparks(entity.World, entity.Pos.XYZ.Add(0, 0.9, 0), ColorUtil.ToRgba(240, 168, 212, 255), 14);
+                    entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/anvilhit1"), entity, null, true, 18f);
+                    if (attackerPlayer != null)
+                    {
+                        var cs = attacker?.GetBehavior<EntityBehaviorCombatState>();
+                        FangForgeCombatManager.SendFeedback(attackerPlayer, new CombatFeedbackPacket
+                        {
+                            EventKind = "armor_deflect",
+                            HitStopMs = 30,
+                            HitZone = zone,
+                            DamageApplied = damage * dmgMult,
+                            Stamina = cs?.Stamina ?? 100f,
+                            MaxStamina = cs?.MaxStamina ?? 100f,
+                            Posture = cs?.Posture ?? 100f,
+                            TargetEntityId = entity.EntityId,
+                            Detail = "Enemy guard deflected Slash — crush with Blunt or Counterstrike!"
+                        });
+                    }
+                }
+            }
+
+            // P06 Ranged Synergy: Bodkin/Steel vs Broadhead/Flint armor-material penetration curve on projectile hits!
+            if (damageSource?.SourceEntity is EntityProjectile proj)
+            {
+                var defenderArmor = FangForgeArmorMatrix.ClassifyDefenderArmor(entity);
+                var projMatch = FangForgeArmorMatrix.EvaluateProjectileMatchup(proj, defenderArmor, isCounter);
+                dmgMult *= projMatch.DamageMultiplier;
+                if (projMatch.Deflected)
+                {
+                    EntityBehaviorCombatState.SpawnSparks(entity.World, entity.Pos.XYZ.Add(0, 0.85, 0), ColorUtil.ToRgba(235, 255, 184, 96), 10);
+                    entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/anvilhit1"), entity, null, true, 16f);
+                }
+            }
 
             // Monster Hunter Aerial / Rope-Swinging Boarding Strike Bonus (works with Atlas Core ropes & mid-air leaps!)
             if (attacker != null && !isExplosion)

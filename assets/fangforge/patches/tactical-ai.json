@@ -91,5 +91,74 @@
       "maxcooldown": 6000
     },
     "file": "game:entities/lore/drifter.json"
+  },
+  {
+    "op": "add",
+    "path": "/server/behaviors/8/aitasks/-",
+    "value": {
+      "code": "fangforgeshieldguard",
+      "priority": 1.85,
+      "onlyForTypes": ["*-corrupt", "*-nightmare", "*-double-headed"],
+      "guardDurationSec": 1.8,
+      "minRange": 1.4,
+      "maxRange": 5.5,
+      "stepBackWhenWinded": true,
+      "movespeed": 0.022,
+      "mincooldown": 4500,
+      "maxcooldown": 8000
+    },
+    "file": "game:entities/lore/drifter.json"
+  },
+  {
+    "op": "add",
+    "path": "/server/behaviors/7/aitasks/-",
+    "value": {
+      "code": "fangforgeshieldguard",
+      "priority": 2.25,
+      "onlyForTypes": ["*-corrupt", "*-corrupt-sawblade"],
+      "guardDurationSec": 1.7,
+      "minRange": 1.2,
+      "maxRange": 5.2,
+      "stepBackWhenWinded": true,
+      "movespeed": 0.024,
+      "mincooldown": 4200,
+      "maxcooldown": 7500
+    },
+    "file": "game:entities/lore/locust.json"
+  },
+  {
+    "op": "add",
+    "path": "/server/behaviors/7/aitasks/-",
+    "value": {
+      "code": "fangforgetelegraphstrike",
+      "priority": 3.05,
+      "onlyForTypes": ["*-corrupt-sawblade"],
+      "damage": 16.0,
+      "damageTier": 3,
+      "damageType": "SlashingAttack",
+      "windupMs": 540,
+      "attackDurationMs": 900,
+      "attackRange": 2.5,
+      "minDist": 2.1,
+      "minVerDist": 1.5,
+      "mincooldown": 3200,
+      "maxcooldown": 5200
+    },
+    "file": "game:entities/lore/locust.json"
+  },
+  {
+    "op": "add",
+    "path": "/server/behaviors/8/aitasks/-",
+    "value": {
+      "code": "fangforgeflankplayer",
+      "priority": 1.65,
+      "movespeed": 0.044,
+      "flankRadius": 3.6,
+      "seekingRange": 15,
+      "retreatWhenWounded": false,
+      "mincooldown": 2800,
+      "maxcooldown": 5500
+    },
+    "file": "game:entities/lore/shiver.json"
   }
 ]

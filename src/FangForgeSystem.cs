@@ -103,6 +103,7 @@ namespace FangAndForge
             api.RegisterEntityBehaviorClass("fangforgemonstercombat", typeof(EntityBehaviorMonsterCombat));
             AiTaskRegistry.Register<AiTaskTelegraphStrike>("fangforgetelegraphstrike");
             AiTaskRegistry.Register<AiTaskFlankPlayer>("fangforgeflankplayer");
+            AiTaskRegistry.Register<AiTaskShieldGuard>("fangforgeshieldguard");
 
             RegisterBuiltInHooks(api);
             api.Logger.Notification("[fangforge] Core engine initialized on {0} (zero-DLL pack, combat, trauma & ordnance engine ready).", api.Side);

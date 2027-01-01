@@ -708,6 +708,7 @@ namespace FangForgeMpClient
 
             // Narrow THRUST + immediate back-to-back spam packet (0ms apart): 1st MUST hit cleanly, 2nd MUST be rejected by server cooldown!
             Thread.Sleep(420);
+            alpha.Probe($"tp_entity {tunDrifterId} {tunX + 0.5} {tunY} {tunZ + 2.2}");
             alpha.DrainFeedback();
             alpha.SendCombatSwing(SwingDirection.Thrust, 0f, GameMath.PI, 0);
             alpha.SendCombatSwing(SwingDirection.Thrust, 0f, GameMath.PI, 0); // Rapid spam packet inside 360ms cooldown!
@@ -722,6 +723,7 @@ namespace FangForgeMpClient
                 $"totalDmg={tunHp0 - tunHpAfterThrust:0.0}, secondFeedback={(spamFb == null ? "none" : spamFb.EventKind)}");
 
             // AI Wall-LOS check: solid wall blocks AiTaskTelegraphStrike LOS; peaceful farm pig does NOT flank!
+            alpha.Probe($"tp_entity {tunDrifterId} {tunX + 0.5} {tunY} {tunZ + 2.2}");
             var losOpen = alpha.Probe($"los_check {tunDrifterId} HunterAlpha");
             alpha.Probe($"setblock {tunX} {tunY} {tunZ + 1} game:rock-granite");
             alpha.Probe($"setblock {tunX} {tunY + 1} {tunZ + 1} game:rock-granite");
@@ -886,11 +888,208 @@ namespace FangForgeMpClient
                 $"lastSweepDir={telem["sweepDir"]}, parrySamples={telem["parrySamples"]}");
 
             // =========================================================================
+            // T13b: P06 Sidestep / Evade, Ranged Penetration Curves, AiTaskShieldGuard & Death Reset
+            // =========================================================================
+            Section("T13b — P06 Armor-Weighted Sidestep, Ranged Curves, AiTaskShieldGuard & Death Reset");
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe("set_trauma HunterAlpha clear");
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            Thread.Sleep(150);
+
+            // 1a. Unarmored Sidestep over real TCP (CombatDodgePacket ID 4) + cooldown anti-spam rejection!
+            int dodgesBefore = alpha.Probe("player HunterAlpha")["dodgeCount"].Value<int>();
+            alpha.DrainFeedback();
+            alpha.SendCombatDodge(1f, 0f, 0f);
+            alpha.SendCombatDodge(1f, 0f, 0f); // Immediate spam inside 650ms cooldown MUST be rejected!
+            var unarmDodgeFb = alpha.WaitForFeedback("sidestep", 2500);
+            var spamDodgeFb = alpha.WaitForFeedback("sidestep", 250);
+            var pUnarmDodge = alpha.Probe("player HunterAlpha");
+            float unarmImpulse = pUnarmDodge["lastDodgeImpulse"].Value<float>();
+            Check(unarmDodgeFb != null && spamDodgeFb == null
+                  && pUnarmDodge["dodgeCount"].Value<int>() == dodgesBefore + 1
+                  && unarmImpulse >= 0.40f
+                  && pUnarmDodge["stamina"].Value<float>() < 95f,
+                "Unarmored Sidestep fires over TCP with nimble impulse (~0.42), spends stamina & rejects spam within cooldown",
+                $"impulse={unarmImpulse:0.00}, stamina={pUnarmDodge["stamina"]:0.0}");
+
+            // 1b. Light/Unarmored Sidestep Graze Evade vs Rigid Plate 0ms Evade (no roll spam!)
+            Thread.Sleep(720);
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            Thread.Sleep(120);
+            var dodgeWolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 0.5} {AY} {AZ + 2.2}");
+            long dodgeWolfId = dodgeWolf["entityId"].Value<long>();
+            alpha.DrainFeedback();
+            alpha.SendCombatDodge(-1f, 0f, 0f);
+            var evadeDodgeFb = alpha.WaitForFeedback("sidestep", 2500);
+            var evadedHit = alpha.Probe($"damage {alphaEid} {dodgeWolfId} SlashingAttack 5 0 1.0 0");
+            var evadeFb = alpha.WaitForFeedback("evade", 2000);
+            Check(evadeDodgeFb != null && evadeFb != null && evadedHit["delta"].Value<float>() <= 0.01f,
+                "Unarmored timed Sidestep graze-evades an incoming physical strike cleanly (0 damage)");
+
+            // Equip Clockwork Plate (RigidPlate): shorter heavy step (~0.16) AND 0ms evade window!
+            Thread.Sleep(720);
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe("give HunterAlpha item:fangforge:armor-head-clockwork 1 armorhead");
+            alpha.Probe("give HunterAlpha item:fangforge:armor-body-clockwork 1 armorbody");
+            alpha.Probe("give HunterAlpha item:fangforge:armor-legs-clockwork 1 armorlegs");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            Thread.Sleep(120);
+            alpha.DrainFeedback();
+            alpha.SendCombatDodge(1f, 0f, 0f);
+            var plateDodgeFb = alpha.WaitForFeedback("sidestep", 2500);
+            var plateHitAfterDodge = alpha.Probe($"damage {alphaEid} {dodgeWolfId} BluntAttack 5 0 1.0 0");
+            var pPlateDodge = alpha.Probe("player HunterAlpha");
+            float plateImpulse = pPlateDodge["lastDodgeImpulse"].Value<float>();
+            Check(plateDodgeFb != null && plateImpulse < unarmImpulse * 0.50f
+                  && pPlateDodge["lastHitEvaded"]?.Value<bool>() == false && plateHitAfterDodge["delta"].Value<float>() > 0.05f,
+                "Rigid Plate Sidestep is armor-weighted (0.16 vs 0.42 impulse) with 0ms evade window (no anime roll spam)",
+                $"plateImpulse={plateImpulse:0.00} vs unarmImpulse={unarmImpulse:0.00}, dmgTaken={plateHitAfterDodge["delta"]:0.00}");
+            alpha.Probe($"damage {dodgeWolfId} 0 Crushing 999 0 0.5 0");
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe("set_trauma HunterAlpha clear");
+
+            // 2. Ranged Synergy: Bodkin/Steel vs Broadhead/Flint Armor Curves + Bow Draw-Hold Stamina Drain!
+            bravo.Probe($"tp HunterBravo {AX + 0.5} {AY} {AZ + 2.5} {GameMath.PI} {GameMath.PI}");
+            bravo.Probe("clear_inv HunterBravo");
+            bravo.Probe("heal_player HunterBravo");
+            bravo.Probe("give HunterBravo item:fangforge:armor-head-clockwork 1 armorhead");
+            bravo.Probe("give HunterBravo item:fangforge:armor-body-clockwork 1 armorbody");
+            bravo.Probe("give HunterBravo item:fangforge:armor-legs-clockwork 1 armorlegs");
+            alpha.Probe("give HunterAlpha item:fangforge:bow-monarch 1 0");
+            alpha.SelectHotbarSlot(0);
+
+            var flintPlate = alpha.Probe($"proj_damage_test HunterAlpha {bravoEid} game:arrow-flint 6");
+            bravo.Probe("heal_player HunterBravo");
+            var steelPlate = alpha.Probe($"proj_damage_test HunterAlpha {bravoEid} game:arrow-steel 6");
+            Check(flintPlate["deflected"]?.Value<bool>() == true
+                  && steelPlate["deflected"]?.Value<bool>() == false
+                  && steelPlate["delta"].Value<float>() > flintPlate["delta"].Value<float>() * 1.6f,
+                "Ranged Penetration (Rigid Plate): Flint broadhead deflects with sparks while Steel bodkin punches cleanly through!",
+                $"Flint={flintPlate["delta"]:0.00} (deflected={flintPlate["deflected"]}) vs Steel={steelPlate["delta"]:0.00}");
+
+            // Unarmored Bravo: Broadhead flint arrow out-damages Bodkin steel arrow on flesh!
+            bravo.Probe("clear_inv HunterBravo");
+            bravo.Probe("heal_player HunterBravo");
+            var flintFlesh = alpha.Probe($"proj_damage_test HunterAlpha {bravoEid} game:arrow-flint 6");
+            bravo.Probe("heal_player HunterBravo");
+            var steelFlesh = alpha.Probe($"proj_damage_test HunterAlpha {bravoEid} game:arrow-steel 6");
+            Check(flintFlesh["delta"].Value<float>() > steelFlesh["delta"].Value<float>() * 1.12f,
+                "Ranged Penetration (Unarmored Flesh): Broadhead flint arrow lacerates unarmored flesh harder than bodkin steel",
+                $"Flint={flintFlesh["delta"]:0.00} vs Steel={steelFlesh["delta"]:0.00}");
+            bravo.Probe("set_trauma HunterBravo clear");
+            bravo.Probe("heal_player HunterBravo");
+
+            // Heavy Bow Draw-Hold Stamina Drain (positive on Bow, negative on Iron Pickaxe!)
+            alpha.Probe("heal_player HunterAlpha");
+            float stamPreBow = alpha.Probe("player HunterAlpha")["stamina"].Value<float>();
+            alpha.Probe("set_aiming HunterAlpha 1");
+            Thread.Sleep(700);
+            alpha.Probe("set_aiming HunterAlpha 0");
+            float stamPostBow = alpha.Probe("player HunterAlpha")["stamina"].Value<float>();
+            alpha.Probe("give HunterAlpha item:game:pickaxe-iron 1 0");
+            alpha.Probe("heal_player HunterAlpha");
+            float stamPrePick = alpha.Probe("player HunterAlpha")["stamina"].Value<float>();
+            alpha.Probe("set_aiming HunterAlpha 1");
+            Thread.Sleep(650);
+            alpha.Probe("set_aiming HunterAlpha 0");
+            float stamPostPick = alpha.Probe("player HunterAlpha")["stamina"].Value<float>();
+            Check(stamPostBow < stamPreBow - 1.5f && Math.Abs(stamPostPick - stamPrePick) < 0.05f,
+                "Bow Draw-Hold drains combat stamina strictly while aiming a bow (0 drain on pickaxe)",
+                $"Bow {stamPreBow:0.0}->{stamPostBow:0.0}, Pickaxe {stamPrePick:0.0}->{stamPostPick:0.0}");
+
+            // 3. Tactical AI Patches (Sawblade Locust, Corrupt Drifter, Shiver) + AiTaskShieldGuard Slash-Deflect vs Blunt Guard-Break!
+            var sawLoc = alpha.Probe($"spawn game:locust-corrupt-sawblade {AX + 22} {AY} {AZ + 2}");
+            long sawLocId = sawLoc["entityId"].Value<long>();
+            var sawInfo = alpha.Probe($"entity {sawLocId}");
+            var shivMob = alpha.Probe($"spawn game:shiver-surface {AX + 26} {AY} {AZ + 2}");
+            long shivId = shivMob["entityId"].Value<long>();
+            var shivInfo = alpha.Probe($"entity {shivId}");
+
+            // Mechanical Sawblade Locust (RigidPlate): Steel bodkin arrow beats Flint broadhead!
+            var locFlint = alpha.Probe($"proj_damage_test HunterAlpha {sawLocId} game:arrow-flint 6");
+            alpha.Probe($"set_hp {sawLocId} 40");
+            var locSteel = alpha.Probe($"proj_damage_test HunterAlpha {sawLocId} game:arrow-steel 6");
+            Check(locSteel["delta"].Value<float>() > locFlint["delta"].Value<float>() * 1.6f,
+                "Ranged Penetration (Mechanical Locust RigidPlate): Steel bodkin punches through carapace while Flint deflects",
+                $"Flint={locFlint["delta"]:0.00} vs Steel={locSteel["delta"]:0.00}");
+            alpha.Probe($"damage {sawLocId} 0 Crushing 999 0 0.5 0");
+            alpha.Probe($"damage {shivId} 0 Crushing 999 0 0.5 0");
+
+            // Guarding Corrupt Drifter: Falx Slash sweep deflects (guard stays up); Maul Blunt sweep SHATTERS guard & staggers!
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            var guardDrifter = alpha.Probe($"spawn game:drifter-corrupt {AX + 0.5} {AY} {AZ + 2.1}");
+            long guardDrifterId = guardDrifter["entityId"].Value<long>();
+            var gdInfo = alpha.Probe($"entity {guardDrifterId}");
+            Check(sawInfo["hasGuardTask"]?.Value<bool>() == true && sawInfo["hasTelegraphTask"]?.Value<bool>() == true
+                  && gdInfo["hasGuardTask"]?.Value<bool>() == true && shivInfo["hasFlankTask"]?.Value<bool>() == true,
+                "Verified VS 1.22.8 Tactical AI patches loaded on Sawblade Locust, Corrupt Drifter, and Shiver");
+
+            alpha.Probe($"set_hp {guardDrifterId} 30");
+            alpha.Probe($"set_ai_guard {guardDrifterId} 5.0");
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.SelectHotbarSlot(0);
+            Thread.Sleep(420);
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe($"tp_entity {guardDrifterId} {AX + 0.5} {AY} {AZ + 2.1}");
+            alpha.DrainFeedback();
+            alpha.SendCombatSwing(SwingDirection.Left, 0f, GameMath.PI, 0, guardDrifterId);
+            var guardDeflFb = alpha.WaitForFeedback("armor_deflect", 2500);
+            var gdAfterSlash = alpha.Probe($"entity {guardDrifterId}");
+            float slashVsGuardDmg = 30f - gdAfterSlash["hp"].Value<float>();
+            Check(guardDeflFb != null && gdAfterSlash["aiGuarding"]?.Value<bool>() == true && slashVsGuardDmg < 4.5f,
+                "AiTaskShieldGuard (Slash Deflect): Corrupt Drifter guard deflects Falx Slash and keeps guard active",
+                $"dmg={slashVsGuardDmg:0.00}, guarding={gdAfterSlash["aiGuarding"]}");
+
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe($"set_hp {guardDrifterId} 30");
+            alpha.Probe($"set_ai_guard {guardDrifterId} 5.0");
+            alpha.Probe("give HunterAlpha item:fangforge:maul-ursine 1 0");
+            alpha.SelectHotbarSlot(0);
+            Thread.Sleep(520);
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe($"tp_entity {guardDrifterId} {AX + 0.5} {AY} {AZ + 2.0}");
+            alpha.DrainFeedback();
+            alpha.SendCombatSwing(SwingDirection.Overhead, 0f, GameMath.PI, 0, guardDrifterId);
+            var guardBreakFb = alpha.WaitForFeedback("guard_break", 2500);
+            var gdAfterMaul = alpha.Probe($"entity {guardDrifterId}");
+            float bluntVsGuardDmg = 30f - gdAfterMaul["hp"].Value<float>();
+            Check(guardBreakFb != null && gdAfterMaul["aiGuarding"]?.Value<bool>() == false
+                  && gdAfterMaul["toppled"]?.Value<bool>() == true && bluntVsGuardDmg > slashVsGuardDmg * 2.5f,
+                "AiTaskShieldGuard (Blunt Guard-Break): Ursine Maul shatters Corrupt Drifter guard & triggers 1.8s stagger!",
+                $"SlashDmg={slashVsGuardDmg:0.00} vs GuardBreakDmg={bluntVsGuardDmg:0.00}, toppled={gdAfterMaul["toppled"]}");
+
+            alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
+
+            // 4. OnEntityDeath Clean Reset (Combat State + Trauma)
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe("set_trauma HunterAlpha clear");
+            alpha.SendCombatGuard(true, false, 0);
+            alpha.Probe("set_trauma HunterAlpha bleed 2");
+            alpha.Probe("set_trauma HunterAlpha fracture 60");
+            Thread.Sleep(100);
+            var afterDeath = alpha.Probe("kill_and_revive HunterAlpha");
+            Check(afterDeath["alive"]?.Value<bool>() == true
+                  && afterDeath["guarding"]?.Value<bool>() == false
+                  && afterDeath["bracing"]?.Value<bool>() == false
+                  && afterDeath["counterReady"]?.Value<bool>() == false
+                  && afterDeath["bleedSev"]?.Value<int>() == 0
+                  && afterDeath["fractureSec"]?.Value<float>() <= 0.01f
+                  && Math.Abs(afterDeath["walkSpeed"].Value<float>() - 1.0f) < 0.02f,
+                "OnEntityDeath cleanly resets guard, stamina, counterstrike & trauma modifiers upon respawn",
+                $"alive={afterDeath["alive"]}, guard={afterDeath["guarding"]}, bleed={afterDeath["bleedSev"]}, frac={afterDeath["fractureSec"]}, ws={afterDeath["walkSpeed"]:0.00}");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+
+            // =========================================================================
             // T14: P06 Core 2.1 — 4-State Trauma Lifecycle, Cancel-Safe Medicine, Co-op Medic & Clinic Hook
             // =========================================================================
             Section("T14 — P06 Core 2.1: 4-State Trauma, Cancel-Safe Field Medicine & Co-op Medic");
             alpha.Probe("set_trauma HunterAlpha clear");
             alpha.Probe("heal_player HunterAlpha");
+            bravo.Probe("set_trauma HunterBravo clear");
+            bravo.Probe("heal_player HunterBravo");
 
             // 1. Bleed -> Cancel-safety (sprint/external hit/early release = 0 consumed!)
             alpha.Probe("set_trauma HunterAlpha bleed 2");

@@ -28,6 +28,7 @@ namespace FangAndForge
         float minVerDist = 1.6f;
         string reqEmotion;
         string forbidEmotion;
+        string[] onlyForTypes;
         int maxGen = -1;
         float elapsedMs;
         bool damageInflicted;
@@ -44,6 +45,7 @@ namespace FangAndForge
             minVerDist = taskConfig["minVerDist"].AsFloat(1.6f);
             reqEmotion = taskConfig["whenInEmotionState"].AsString(null);
             forbidEmotion = taskConfig["whenNotInEmotionState"].AsString(null);
+            onlyForTypes = taskConfig["onlyForTypes"]?.AsArray<string>();
             maxGen = taskConfig["maxGeneration"].AsInt(-1);
 
             string dtStr = ResolveStringByType(entity, taskConfig, "damageTypeByType", "damageType", "SlashingAttack");
@@ -51,6 +53,19 @@ namespace FangAndForge
             {
                 damageType = parsed;
             }
+        }
+
+        public static bool MatchesVariantFilter(Entity entity, string[] onlyForTypes)
+        {
+            if (onlyForTypes == null || onlyForTypes.Length == 0) return true;
+            string path = entity?.Code?.Path;
+            if (string.IsNullOrEmpty(path)) return false;
+            for (int i = 0; i < onlyForTypes.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(onlyForTypes[i]) && Vintagestory.API.Util.WildcardUtil.Match(onlyForTypes[i], path))
+                    return true;
+            }
+            return false;
         }
 
         public static bool PassesEmotionAndGenGuards(Entity entity, string reqEmotion, string forbidEmotion, int maxGen)
@@ -164,6 +179,7 @@ namespace FangAndForge
             if (entity == null || !entity.Alive || IsCurrentlyStaggered()) return false;
             if (cooldownUntilMs > entity.World.ElapsedMilliseconds) return false;
             if (FangForgeSystem.IsVillagerLinkDisabled(entity.Api)) return false;
+            if (!MatchesVariantFilter(entity, onlyForTypes)) return false;
             if (!PassesEmotionAndGenGuards(entity, reqEmotion, forbidEmotion, maxGen)) return false;
 
             targetEntity = FindNearestHostilePlayer(minDist + 0.6f, minVerDist);
@@ -430,6 +446,194 @@ namespace FangAndForge
                 if (pl.WorldData?.CurrentGameMode is EnumGameMode.Creative or EnumGameMode.Spectator) continue;
                 double d2 = pe.Pos.SquareDistanceTo(entity.Pos);
                 if (d2 < bestD2)
+                {
+                    bestD2 = d2;
+                    best = pe;
+                }
+            }
+            return best;
+        }
+    }
+
+    /// <summary>
+    /// P06 Tactical Enemy AI — Armored / Clockwork Tactical Guard &amp; Step-Back (`fangforgeshieldguard`):
+    ///   - Higher-tier corrupt/nightmare drifters and clockwork sawblade locusts raise a readable defensive guard
+    ///     (iron-blue glint) and step back when winded/wounded instead of mindlessly trading into blades.
+    ///   - While guarding, Slash/Pierce attacks deflect with sparks (0.35x); Blunt mauls, explosives, or timed-parry
+    ///     Counterstrikes shatter the guard cleanly (1.25x + 1.8s stagger)!
+    /// </summary>
+    public sealed class AiTaskShieldGuard : AiTaskBase
+    {
+        public const string AttrAiGuarding = "fangforgeAiGuarding";
+        public const string AttrAiGuardUntil = "fangforgeAiGuardUntil";
+
+        EntityPlayer targetPlayer;
+        float guardDurationSec = 1.8f;
+        float minRange = 1.5f;
+        float maxRange = 5.5f;
+        bool stepBackWhenWinded = true;
+        float stepBackSpeed = 0.022f;
+        string reqEmotion;
+        string forbidEmotion;
+        string[] onlyForTypes;
+        int maxGen = -1;
+        float elapsedSec;
+        bool stepBackIssued;
+
+        public AiTaskShieldGuard(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
+            : base(entity, taskConfig, aiConfig)
+        {
+            guardDurationSec = Math.Max(0.8f, taskConfig["guardDurationSec"].AsFloat(1.8f));
+            minRange = taskConfig["minRange"].AsFloat(1.5f);
+            maxRange = taskConfig["maxRange"].AsFloat(5.5f);
+            stepBackWhenWinded = taskConfig["stepBackWhenWinded"].AsBool(true);
+            stepBackSpeed = taskConfig["movespeed"].AsFloat(0.022f);
+            reqEmotion = taskConfig["whenInEmotionState"].AsString(null);
+            forbidEmotion = taskConfig["whenNotInEmotionState"].AsString(null);
+            onlyForTypes = taskConfig["onlyForTypes"]?.AsArray<string>();
+            maxGen = taskConfig["maxGeneration"].AsInt(-1);
+        }
+
+        public static bool IsEntityGuarding(Entity ent)
+        {
+            if (ent == null || !ent.Alive || ent.WatchedAttributes == null) return false;
+            if (!ent.WatchedAttributes.GetBool(AttrAiGuarding, false)) return false;
+            double nowH = ent.World?.Calendar?.TotalHours ?? 0.0;
+            double untilH = ent.WatchedAttributes.GetDouble(AttrAiGuardUntil, 0.0);
+            return untilH > nowH && untilH <= nowH + 1.0;
+        }
+
+        public static void SetGuardState(Entity ent, double realSeconds)
+        {
+            if (ent?.World == null || ent.WatchedAttributes == null) return;
+            double nowH = ent.World.Calendar?.TotalHours ?? 0.0;
+            double speed = Math.Max(1.0, ent.World.Calendar?.SpeedOfTime ?? 60.0);
+            double untilH = nowH + (Math.Max(0.25, realSeconds) * speed) / 3600.0;
+            ent.WatchedAttributes.SetBool(AttrAiGuarding, true);
+            ent.WatchedAttributes.SetDouble(AttrAiGuardUntil, untilH);
+            ent.WatchedAttributes.MarkPathDirty(AttrAiGuarding);
+            ent.WatchedAttributes.MarkPathDirty(AttrAiGuardUntil);
+
+            Vec3d glintPos = ent.Pos.XYZ.Add(0, Math.Max(0.6, (ent.SelectionBox?.Y2 ?? 1.1f) * 0.65), 0);
+            var glint = new SimpleParticleProperties(
+                6, 10, ColorUtil.ToRgba(235, 138, 198, 255),
+                glintPos.AddCopy(-0.30, -0.20, -0.30),
+                glintPos.AddCopy(0.30, 0.30, 0.30),
+                new Vec3f(-0.3f, 0.2f, -0.3f),
+                new Vec3f(0.3f, 0.6f, 0.3f),
+                Math.Max(0.5f, (float)Math.Min(1.5, realSeconds)), 0.0f, 0.14f, 0.24f, EnumParticleModel.Quad);
+            glint.VertexFlags = 230;
+            ent.World.SpawnParticles(glint);
+        }
+
+        public static void ClearGuardState(Entity ent)
+        {
+            if (ent?.WatchedAttributes == null) return;
+            if (ent.WatchedAttributes.GetBool(AttrAiGuarding, false) || ent.WatchedAttributes.HasAttribute(AttrAiGuardUntil))
+            {
+                ent.WatchedAttributes.SetBool(AttrAiGuarding, false);
+                ent.WatchedAttributes.SetDouble(AttrAiGuardUntil, 0.0);
+                ent.WatchedAttributes.MarkPathDirty(AttrAiGuarding);
+                ent.WatchedAttributes.MarkPathDirty(AttrAiGuardUntil);
+            }
+        }
+
+        bool IsCurrentlyStaggered()
+        {
+            double nowH = entity?.World?.Calendar?.TotalHours ?? 0.0;
+            double toppledUntil = entity?.WatchedAttributes?.GetDouble(EntityBehaviorMonsterCombat.AttrToppledUntil, 0.0) ?? 0.0;
+            return toppledUntil > nowH && toppledUntil <= nowH + 1.0;
+        }
+
+        public override bool ShouldExecute()
+        {
+            if (entity == null || !entity.Alive || IsCurrentlyStaggered()) return false;
+            if (cooldownUntilMs > entity.World.ElapsedMilliseconds) return false;
+            if (FangForgeSystem.IsVillagerLinkDisabled(entity.Api)) return false;
+            if (!AiTaskTelegraphStrike.MatchesVariantFilter(entity, onlyForTypes)) return false;
+            if (!AiTaskTelegraphStrike.PassesEmotionAndGenGuards(entity, reqEmotion, forbidEmotion, maxGen)) return false;
+
+            targetPlayer = FindThreatPlayer();
+            if (targetPlayer == null) return false;
+
+            // Favor tactical guard when hurt/winded or when facing an armed player in close range
+            var hp = entity.GetBehavior<EntityBehaviorHealth>();
+            bool wounded = hp != null && hp.MaxHealth > 0f && (hp.Health / hp.MaxHealth) < 0.72f;
+            return wounded || rand.NextDouble() < 0.35;
+        }
+
+        public override void StartExecute()
+        {
+            base.StartExecute();
+            elapsedSec = 0f;
+            stepBackIssued = false;
+            SetGuardState(entity, guardDurationSec);
+
+            if (stepBackWhenWinded && targetPlayer != null && pathTraverser != null)
+            {
+                var hp = entity.GetBehavior<EntityBehaviorHealth>();
+                bool winded = (hp != null && hp.MaxHealth > 0f && (hp.Health / hp.MaxHealth) <= 0.55f)
+                              || entity.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrState, "") == "exhausted";
+                if (winded)
+                {
+                    Vec3d away = entity.Pos.XYZ.SubCopy(targetPlayer.Pos.XYZ);
+                    away.Y = 0;
+                    if (away.Length() > 1e-4)
+                    {
+                        away.Normalize();
+                        Vec3d dest = entity.Pos.XYZ.AddCopy(away.X * 2.6, 0, away.Z * 2.6);
+                        pathTraverser.NavigateTo_Async(dest, stepBackSpeed, 0.5f, null, null, null, 400, 1);
+                        stepBackIssued = true;
+                    }
+                }
+            }
+        }
+
+        public override bool ContinueExecute(float dt)
+        {
+            elapsedSec += dt;
+            if (entity == null || !entity.Alive || targetPlayer == null || !targetPlayer.Alive) return false;
+            if (IsCurrentlyStaggered() || !IsEntityGuarding(entity)) return false;
+
+            double dx = targetPlayer.Pos.X - entity.Pos.X;
+            double dz = targetPlayer.Pos.Z - entity.Pos.Z;
+            if (dx * dx + dz * dz > 1e-4)
+            {
+                entity.Pos.Yaw = (float)Math.Atan2(dx, dz);
+            }
+
+            if (!stepBackIssued)
+            {
+                entity.Pos.Motion.X *= 0.45;
+                entity.Pos.Motion.Z *= 0.45;
+            }
+            return elapsedSec < guardDurationSec;
+        }
+
+        public override void FinishExecute(bool cancelled)
+        {
+            if (stepBackIssued) pathTraverser?.Stop();
+            ClearGuardState(entity);
+            targetPlayer = null;
+            base.FinishExecute(cancelled);
+        }
+
+        EntityPlayer FindThreatPlayer()
+        {
+            EntityPlayer best = null;
+            double bestD2 = maxRange * maxRange;
+            double minD2 = minRange * minRange;
+            var players = entity.World.AllOnlinePlayers;
+            if (players == null) return null;
+
+            foreach (var pl in players)
+            {
+                var pe = pl?.Entity;
+                if (pe == null || !pe.Alive || pe.Pos.Dimension != entity.Pos.Dimension) continue;
+                if (pl.WorldData?.CurrentGameMode is EnumGameMode.Creative or EnumGameMode.Spectator) continue;
+                if (Math.Abs(pe.Pos.Y - entity.Pos.Y) > 2.2) continue;
+                double d2 = pe.Pos.SquareDistanceTo(entity.Pos);
+                if (d2 >= minD2 && d2 <= bestD2 && AiTaskTelegraphStrike.HasClearLineOfSight(entity, pe))
                 {
                     bestD2 = d2;
                     best = pe;

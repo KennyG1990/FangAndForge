@@ -79,6 +79,8 @@ namespace FangAndForge
         [ProtoMember(12)] public int BossMaxConsecutiveStaggers { get; set; } = 2;
         [ProtoMember(13)] public float BossPoiseImmunitySec { get; set; } = 4.5f;
         [ProtoMember(14)] public int TelegraphMinWindupMs { get; set; } = 450;
+        [ProtoMember(15)] public float DodgeStaminaCost { get; set; } = 18f;
+        [ProtoMember(16)] public int DodgeCooldownMs { get; set; } = 650;
 
         public void Sanitize()
         {
@@ -93,6 +95,8 @@ namespace FangAndForge
             BossMaxConsecutiveStaggers = GameMath.Clamp(BossMaxConsecutiveStaggers, 1, 8);
             BossPoiseImmunitySec = GameMath.Clamp(BossPoiseImmunitySec, 1.0f, 20f);
             TelegraphMinWindupMs = GameMath.Clamp(TelegraphMinWindupMs, 300, 1500);
+            DodgeStaminaCost = GameMath.Clamp(DodgeStaminaCost, 5f, 60f);
+            DodgeCooldownMs = GameMath.Clamp(DodgeCooldownMs, 300, 2500);
         }
 
         public static FangForgeCombatConfig Load(ICoreAPI api)
@@ -421,6 +425,73 @@ namespace FangAndForge
             }
 
             return new ArmorMatchupResult(armorClass, 1.0f, false, 0.50f, 0.50f, 0.50f);
+        }
+
+        public static string ClassifyProjectileKind(EntityProjectile proj)
+        {
+            if (proj == null) return "broadhead";
+            string pcode = (proj.ProjectileStack?.Collectible?.Code?.ToString()
+                            ?? proj.Code?.ToString()
+                            ?? "").ToLowerInvariant();
+            string wcode = (proj.WeaponStack?.Collectible?.Code?.ToString() ?? "").ToLowerInvariant();
+
+            if (pcode.Contains("bullet") || pcode.Contains("stone") || wcode.Contains("sling"))
+                return "sling";
+
+            if (pcode.Contains("steel") || pcode.Contains("meteoriciron") || pcode.Contains("iron")
+                || pcode.Contains("bodkin") || pcode.Contains("erel")
+                || pcode.Contains("harpoonbolt-elder") || pcode.Contains("harpoonbolt-explosive")
+                || wcode.Contains("crossbow"))
+                return "bodkin";
+
+            return "broadhead";
+        }
+
+        /// <summary>
+        /// Ranged Armor Penetration Curves (P06 Five W's):
+        ///   - Bodkin / Iron-Steel Arrows, Crossbow &amp; Heavy Harpoon Bolts punch cleanly through Rigid Plate.
+        ///   - Broadhead / Flint / Crude / Bone / Bronze Arrows deflect off Rigid Plate with sparks while
+        ///     driving heightened Bleed laceration against Unarmored flesh and Leather hides.
+        ///   - Sling bullets transfer Blunt concussion shock even through heavy armor.
+        /// </summary>
+        public static ArmorMatchupResult EvaluateProjectileMatchup(EntityProjectile proj, ArmorMaterialClass armorClass, bool isCounterstrike)
+        {
+            if (isCounterstrike)
+            {
+                return new ArmorMatchupResult(armorClass, 1.35f, false, 1.15f, 1.25f, 1.25f);
+            }
+
+            string kind = ClassifyProjectileKind(proj);
+            if (kind == "sling")
+            {
+                return armorClass switch
+                {
+                    ArmorMaterialClass.RigidPlate => new ArmorMatchupResult(armorClass, 1.10f, false, 0.15f, 1.15f, 1.35f),
+                    ArmorMaterialClass.ChainLamellar => new ArmorMatchupResult(armorClass, 1.05f, false, 0.20f, 1.10f, 1.25f),
+                    ArmorMaterialClass.LeatherHide => new ArmorMatchupResult(armorClass, 1.00f, false, 0.25f, 1.05f, 1.15f),
+                    _ => new ArmorMatchupResult(armorClass, 1.00f, false, 0.25f, 1.05f, 1.15f)
+                };
+            }
+
+            if (kind == "bodkin")
+            {
+                return armorClass switch
+                {
+                    ArmorMaterialClass.RigidPlate => new ArmorMatchupResult(armorClass, 1.08f, false, 0.65f, 0.55f, 0.35f),
+                    ArmorMaterialClass.ChainLamellar => new ArmorMatchupResult(armorClass, 1.12f, false, 0.95f, 0.65f, 0.35f),
+                    ArmorMaterialClass.LeatherHide => new ArmorMatchupResult(armorClass, 1.05f, false, 1.15f, 0.65f, 0.40f),
+                    _ => new ArmorMatchupResult(armorClass, 1.08f, false, 1.25f, 0.70f, 0.40f)
+                };
+            }
+
+            // Broadhead / flint / crude / bone / bronze arrows: spark-deflected off Rigid Plate, lethal bleed vs flesh/hide
+            return armorClass switch
+            {
+                ArmorMaterialClass.RigidPlate => new ArmorMatchupResult(armorClass, 0.55f, true, 0.20f, 0.15f, 0.15f),
+                ArmorMaterialClass.ChainLamellar => new ArmorMatchupResult(armorClass, 0.85f, false, 0.65f, 0.45f, 0.30f),
+                ArmorMaterialClass.LeatherHide => new ArmorMatchupResult(armorClass, 1.18f, false, 1.45f, 0.75f, 0.45f),
+                _ => new ArmorMatchupResult(armorClass, 1.28f, false, 1.75f, 0.85f, 0.50f)
+            };
         }
     }
 }

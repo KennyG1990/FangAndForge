@@ -139,6 +139,14 @@ namespace FangForgeProbe
                     return new { x = pl.Entity.Pos.X, y = pl.Entity.Pos.Y, z = pl.Entity.Pos.Z, yaw = pl.Entity.Pos.Yaw, pitch = pl.Entity.Pos.Pitch };
                 }
 
+                case "tp_entity":
+                {
+                    var ent = sapi.World.GetEntityById(ParseL(parts[1])) ?? throw new InvalidOperationException("entity missing");
+                    ent.TeleportToDouble(ParseD(parts[2]), ParseD(parts[3]), ParseD(parts[4]));
+                    ent.Pos.Motion.Set(0, 0, 0);
+                    return new { x = ent.Pos.X, y = ent.Pos.Y, z = ent.Pos.Z };
+                }
+
                 case "setblock":
                 {
                     int x = ParseI(parts[1]), y = ParseI(parts[2]), z = ParseI(parts[3]);
@@ -335,7 +343,9 @@ namespace FangForgeProbe
                         activeTasks,
                         totalAiTasks = taskAi?.TaskManager?.AllTasks?.Count ?? 0,
                         hasFlankTask = taskAi?.TaskManager?.AllTasks?.Any(t => t is AiTaskFlankPlayer) ?? false,
-                        hasTelegraphTask = taskAi?.TaskManager?.AllTasks?.Any(t => t is AiTaskTelegraphStrike) ?? false
+                        hasTelegraphTask = taskAi?.TaskManager?.AllTasks?.Any(t => t is AiTaskTelegraphStrike) ?? false,
+                        hasGuardTask = taskAi?.TaskManager?.AllTasks?.Any(t => t is AiTaskShieldGuard) ?? false,
+                        aiGuarding = AiTaskShieldGuard.IsEntityGuarding(ent)
                     };
                 }
 
@@ -366,8 +376,11 @@ namespace FangForgeProbe
                         lastParryDeltaMs = pe.WatchedAttributes.GetInt(EntityBehaviorCombatState.AttrLastParryDeltaMs, -1),
                         wallClankCount = pe.WatchedAttributes.GetInt(EntityBehaviorCombatState.AttrWallClankCount, 0),
                         interruptCount = pe.WatchedAttributes.GetInt(EntityBehaviorCombatState.AttrInterruptCount, 0),
+                        dodgeCount = pe.WatchedAttributes.GetInt(EntityBehaviorCombatState.AttrDodgeCount, 0),
+                        lastDodgeImpulse = pe.WatchedAttributes.GetFloat(EntityBehaviorCombatState.AttrLastDodgeImpulse, 0f),
                         lastHitParried = cs?.LastHitParried ?? false,
                         lastHitBlocked = cs?.LastHitBlocked ?? false,
+                        lastHitEvaded = cs?.LastHitEvaded ?? false,
                         lastDeflected = cs?.LastIncomingMatchup.Deflected ?? false,
                         lastMatchupMult = cs?.LastIncomingMatchup.DamageMultiplier ?? 1f,
                         bleedSev = tr?.BleedSeverity ?? 0,
@@ -960,6 +973,87 @@ namespace FangForgeProbe
                         lengths[code] = sb.Length;
                     }
                     return new { checkedCount = lengths.Count, allNonEmpty = lengths.Values.All(v => v > 20) };
+                }
+
+                case "set_ai_guard":
+                {
+                    var ent = sapi.World.GetEntityById(ParseL(parts[1])) ?? throw new InvalidOperationException("entity missing");
+                    double sec = parts.Length > 2 ? ParseD(parts[2]) : 3.0;
+                    AiTaskShieldGuard.SetGuardState(ent, sec);
+                    return new { aiGuarding = AiTaskShieldGuard.IsEntityGuarding(ent) };
+                }
+
+                case "proj_damage_test":
+                {
+                    // proj_damage_test <attackerName> <targetEntityId> <arrowCode> <baseDmg>
+                    var pl = FindPlayer(parts[1]);
+                    var target = sapi.World.GetEntityById(ParseL(parts[2])) ?? throw new InvalidOperationException("target missing");
+                    string arrowCode = parts[3];
+                    float baseDmg = ParseF(parts[4]);
+                    pl.Entity.OnGround = true;
+
+                    var arrowItem = sapi.World.GetItem(new AssetLocation(arrowCode))
+                                    ?? throw new InvalidOperationException($"Unknown arrow item: {arrowCode}");
+                    var projType = sapi.World.GetEntityType(new AssetLocation(arrowCode))
+                                   ?? sapi.World.GetEntityType(new AssetLocation("game:arrow-iron"));
+                    var proj = sapi.World.ClassRegistry.CreateEntity(projType) as EntityProjectile
+                               ?? throw new InvalidOperationException("Could not create EntityProjectile");
+                    proj.WeaponStack = pl.Entity.RightHandItemSlot?.Itemstack;
+                    proj.ProjectileStack = new ItemStack(arrowItem, 1);
+                    proj.FiredBy = pl.Entity;
+
+                    var hp = target.GetBehavior<EntityBehaviorHealth>() ?? throw new InvalidOperationException("no health");
+                    float before = hp.Health;
+                    target.ReceiveDamage(new DamageSource
+                    {
+                        Source = EnumDamageSource.Player,
+                        Type = EnumDamageType.PiercingAttack,
+                        SourceEntity = proj,
+                        CauseEntity = pl.Entity,
+                        HitPosition = new Vec3d(0, 0.55, 0),
+                        IgnoreInvFrames = true
+                    }, baseDmg);
+                    var cs = target.GetBehavior<EntityBehaviorCombatState>();
+                    return new
+                    {
+                        kind = FangForgeArmorMatrix.ClassifyProjectileKind(proj),
+                        delta = before - hp.Health,
+                        deflected = cs?.LastIncomingMatchup.Deflected ?? false,
+                        mult = cs?.LastIncomingMatchup.DamageMultiplier ?? 1f
+                    };
+                }
+
+                case "set_aiming":
+                {
+                    var pl = FindPlayer(parts[1]);
+                    int val = ParseI(parts[2]);
+                    pl.Entity.Attributes.SetInt("aiming", val);
+                    return new { aiming = pl.Entity.Attributes.GetInt("aiming", 0) };
+                }
+
+                case "kill_and_revive":
+                {
+                    var pl = FindPlayer(parts[1]);
+                    pl.Entity.Die(EnumDespawnReason.Death, new DamageSource
+                    {
+                        Source = EnumDamageSource.Fall,
+                        Type = EnumDamageType.BluntAttack
+                    });
+                    pl.Entity.Revive();
+                    var cs = pl.Entity.GetBehavior<EntityBehaviorCombatState>();
+                    var tr = pl.Entity.GetBehavior<EntityBehaviorTrauma>();
+                    return new
+                    {
+                        alive = pl.Entity.Alive,
+                        stamina = cs?.Stamina ?? -1f,
+                        maxStamina = cs?.MaxStamina ?? -1f,
+                        guarding = cs?.GuardActive ?? false,
+                        bracing = cs?.SpearBraceActive ?? false,
+                        counterReady = cs?.HasCounterWindow() ?? false,
+                        bleedSev = tr?.BleedSeverity ?? 0,
+                        fractureSec = tr?.FractureSeconds ?? 0f,
+                        walkSpeed = pl.Entity.Stats.GetBlended("walkspeed")
+                    };
                 }
 
                 case "save_now":

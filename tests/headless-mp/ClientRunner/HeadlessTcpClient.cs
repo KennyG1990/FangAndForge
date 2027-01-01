@@ -386,6 +386,17 @@ namespace FangForgeMpClient
             });
         }
 
+        public void SendCombatDodge(float moveX, float moveZ, float yaw = 0f)
+        {
+            SendCustomPacket(FangForgeCombatManager.CombatChannelName, 4, new CombatDodgePacket
+            {
+                MoveX = moveX,
+                MoveZ = moveZ,
+                Yaw = yaw,
+                ClientTimeMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            });
+        }
+
         public List<string> DrainChat()
         {
             var list = new List<string>();
