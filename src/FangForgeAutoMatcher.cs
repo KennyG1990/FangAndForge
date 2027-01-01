@@ -22,7 +22,7 @@ namespace FangAndForge
             "player", "trader", "villager", "resident", "npc", "human", "seraph", "guard", "merchant",
             "boat", "raft", "projectile", "arrow", "spear", "thrown", "item", "mannequin", "dummy",
             "elevator", "butterfly", "grub", "worm", "bee", "chicken", "hare", "baby", "cub", "pup",
-            "calf", "lamb", "piglet", "hacked"
+            "calf", "lamb", "piglet", "hacked", "tamewolf"
         };
 
         static readonly Dictionary<string, DropProfile> CachedArchetypes = new(StringComparer.OrdinalIgnoreCase)
@@ -38,7 +38,7 @@ namespace FangAndForge
         {
             if (entity?.Code == null || entity.Properties == null) return null;
             string fullCode = entity.Code.ToString().ToLowerInvariant();
-            if (entity.Code.Domain == "game" || entity.Code.Domain == "villagersample") return null;
+            if (entity.Code.Domain is "game" or "kinandcraft" or "villagersample") return null;
 
             for (int i = 0; i < ExcludedKeywords.Length; i++)
             {

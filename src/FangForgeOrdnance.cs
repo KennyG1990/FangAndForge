@@ -24,6 +24,7 @@ namespace FangAndForge
             handling = EnumHandHandling.PreventDefault;
 
             if (byEntity.World.Side != EnumAppSide.Server) return;
+            if (FangForgeSystem.IsVillagerLinkDisabled(byEntity.Api)) return;
 
             string kind = Variant != null && Variant.TryGetValue("kind", out var k) ? k : "barrel";
             bool isConcussive = string.Equals(kind, "concussive", StringComparison.OrdinalIgnoreCase);
@@ -86,11 +87,8 @@ namespace FangAndForge
             int grounded = 0;
             foreach (var target in entities)
             {
-                // Safety: never blast bonded companions or friendly villagers/traders!
-                var harvest = target.GetBehavior<EntityBehaviorCrownHarvest>();
-                if (harvest != null && harvest.IsBondedAnimal()) continue;
-                string tcode = target.Code?.ToString()?.ToLowerInvariant() ?? "";
-                if (tcode.Contains("trader") || tcode.Contains("villager") || tcode.Contains("hacked")) continue;
+                // Safety: never blast bonded companions or friendly villagers/traders/residents/tamewolves!
+                if (BlockEntitySnareTrap.IsProtectedFriendly(target)) continue;
 
                 double dist = origin.DistanceTo(target.Pos.XYZ);
                 float falloff = GameMath.Clamp(1.0f - (float)(dist / (radius + 0.8)), 0.35f, 1.0f);
@@ -219,6 +217,7 @@ namespace FangAndForge
         public bool TrySpringNow()
         {
             if (!Armed || Api?.Side != EnumAppSide.Server || Api.World == null) return false;
+            if (FangForgeSystem.IsVillagerLinkDisabled(Api)) return false;
             var center = Pos.ToVec3d().Add(0.5, 0.35, 0.5);
             var cands = Api.World.GetEntitiesAround(center, 1.55f, 1.55f, e =>
                 e is EntityAgent && e.Alive && e is not EntityPlayer &&
@@ -226,7 +225,7 @@ namespace FangAndForge
 
             foreach (var target in cands)
             {
-                if (IsProtected(target)) continue;
+                if (IsProtectedFriendly(target)) continue;
 
                 Armed = false;
                 SprungCount++;
@@ -263,7 +262,7 @@ namespace FangAndForge
             return false;
         }
 
-        static bool IsProtected(Entity target)
+        internal static bool IsProtectedFriendly(Entity target)
         {
             if (target is not EntityAgent || target is EntityPlayer || target.GetBehavior<EntityBehaviorHealth>() == null)
                 return true;
@@ -272,8 +271,13 @@ namespace FangAndForge
             if (target.WatchedAttributes.GetBool("aetherTamed", false) ||
                 !string.IsNullOrEmpty(target.WatchedAttributes.GetString("aetherOwnerUid", "")))
                 return true;
+            string domain = target.Code?.Domain ?? "";
+            if (string.Equals(domain, "kinandcraft", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(domain, "villagersample", StringComparison.OrdinalIgnoreCase))
+                return true;
             string code = target.Code?.ToString()?.ToLowerInvariant() ?? "";
-            return code.Contains("trader") || code.Contains("villager") || code.Contains("hacked") || code.Contains("tamed");
+            return code.Contains("trader") || code.Contains("villager") || code.Contains("resident") ||
+                   code.Contains("kinandcraft") || code.Contains("hacked") || code.Contains("tamed") || code.Contains("tamewolf");
         }
 
         public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
@@ -311,6 +315,7 @@ namespace FangAndForge
             if (!firstEvent || slot?.Itemstack == null || byEntity == null) return;
             handling = EnumHandHandling.PreventDefault;
             if (byEntity.World.Side != EnumAppSide.Server) return;
+            if (FangForgeSystem.IsVillagerLinkDisabled(byEntity.Api)) return;
 
             var player = (byEntity as EntityPlayer)?.Player as IServerPlayer;
             Entity target = entitySel?.Entity;
@@ -354,11 +359,7 @@ namespace FangAndForge
                 return;
             }
 
-            var harvest = target.GetBehavior<EntityBehaviorCrownHarvest>();
-            string tcode = target.Code?.ToString()?.ToLowerInvariant() ?? "";
-            if ((harvest != null && harvest.IsBondedAnimal()) ||
-                !string.IsNullOrEmpty(target.WatchedAttributes.GetString("aetherOwnerUid", "")) ||
-                tcode.Contains("trader") || tcode.Contains("villager") || tcode.Contains("hacked") || tcode.Contains("tamed"))
+            if (BlockEntitySnareTrap.IsProtectedFriendly(target))
             {
                 player?.SendMessage(0, "[Fang & Forge] Bola withheld — will not entangle bonded companions or villagers.", EnumChatType.Notification);
                 return;

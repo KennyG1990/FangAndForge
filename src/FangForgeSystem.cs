@@ -48,7 +48,14 @@ namespace FangAndForge
             if (api?.ObjectCache == null) return false;
             if (!api.ObjectCache.TryGetValue("villagers.off", out var obj) || obj == null) return false;
             if (obj is bool b) return b;
-            if (obj is ICollection<string> set) return set.Contains("fangforge");
+            if (obj is IEnumerable<string> set)
+            {
+                foreach (var entry in set)
+                {
+                    if (string.Equals(entry, "fangforge", StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                return false;
+            }
             if (obj is string s) return s.Contains("fangforge", StringComparison.OrdinalIgnoreCase);
             return false;
         }
@@ -134,9 +141,9 @@ namespace FangAndForge
             api.Event.PlayerRespawn += OnPlayerEnsureArmorBehavior;
             FangForgeHarpoonManager.Start(api);
 
-            if (api.ModLoader.IsModEnabled("villagersample"))
+            if (api.ModLoader.IsModEnabled("kinandcraft"))
             {
-                api.Logger.Notification("[fangforge] Kin & Craft (villagersample) detected — Guild Hunter, Monster Blacksmith & Trophy Armorer trades and Crown record hooks active.");
+                api.Logger.Notification("[fangforge] Kin & Craft (kinandcraft) detected — Guild Hunter, Monster Blacksmith & Trophy Armorer trades and Crown record hooks active.");
             }
             if (FangForgeAtlasBridge.IsInstalled(api))
             {

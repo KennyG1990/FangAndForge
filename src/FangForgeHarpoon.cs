@@ -514,9 +514,13 @@ namespace FangAndForge
             if (target.WatchedAttributes.GetBool("aetherTamed", false) ||
                 !string.IsNullOrEmpty(target.WatchedAttributes.GetString("aetherOwnerUid", "")))
                 return true;
+            string domain = target.Code?.Domain ?? "";
+            if (string.Equals(domain, "kinandcraft", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(domain, "villagersample", StringComparison.OrdinalIgnoreCase))
+                return true;
             string code = target.Code?.ToString()?.ToLowerInvariant() ?? "";
-            if (code.Contains("trader") || code.Contains("villager") || code.Contains("kinandcraft") ||
-                code.Contains("hacked") || code.Contains("tamed") || code.Contains("tamewolf")) return true;
+            if (code.Contains("trader") || code.Contains("villager") || code.Contains("resident") ||
+                code.Contains("kinandcraft") || code.Contains("hacked") || code.Contains("tamed") || code.Contains("tamewolf")) return true;
             return false;
         }
 

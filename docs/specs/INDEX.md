@@ -92,7 +92,7 @@ To bring Monster Hunter's signature **Miniature Gold Crown**, **Silver Crown**, 
 
 ## 5. Kin & Craft + Society Sim Integration (Optional Zero-DLL)
 
-When **Kin & Craft (`villagersample`)** is installed alongside **Fang & Forge**, `assets/fangforge/config/villagerlink.json` and `assets/fangforge/config/villagertrades/` activate cleanly with zero compile-time coupling (and respect `api.ObjectCache["villagers.off"]` if an admin disables `fangforge`):
+When **Kin & Craft (`kinandcraft`)** is installed alongside **Fang & Forge**, `assets/fangforge/config/villagerlink.json` and `assets/fangforge/config/villagertrades/` activate cleanly with zero compile-time coupling (and respect `api.ObjectCache["villagers.off"]` if an admin disables `fangforge`):
 
 | Villager Role | Integration Behavior |
 |---|---|
