@@ -160,6 +160,14 @@ namespace FangAndForge
                 CombatProfile = new CombatProfile
                 {
                     BreakableZones = zones,
+                    Weaknesses = archetypeKey switch
+                    {
+                        "archetype:temporal-horror" => new[] { "blunt" },
+                        "archetype:sky-stalker" => new[] { "pierce" },
+                        "archetype:armored-titan" => new[] { "blunt", "pierce" },
+                        "archetype:apex-predator" => new[] { "slash" },
+                        _ => new[] { "pierce", "slash" }
+                    },
                     ZoneBreakDrops = new Dictionary<string, List<DropEntry>>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["head"] = new() { new DropEntry { Code = drops[Math.Min(2, drops.Count - 1)].Code, QtyMin = 1, QtyMax = 2, Chance = 1.0f } },

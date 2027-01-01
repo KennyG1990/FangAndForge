@@ -162,8 +162,8 @@ namespace FangAndForge
             if (profile == null || entity.Api.Side != EnumAppSide.Server) return Array.Empty<ItemStack>();
             var rand = entity.World.Rand;
             float scale = ResolveScale();
-            CrownTier crown = EvaluateCrown(scale);
             bool suppressCrown = ShouldSuppressCrownDrops();
+            CrownTier crown = suppressCrown ? CrownTier.None : EvaluateCrown(scale);
             var results = new List<ItemStack>();
             var codes = new List<string>();
 
@@ -199,7 +199,7 @@ namespace FangAndForge
         {
             if (stack == null || profile == null) return;
             float scale = ResolveScale();
-            CrownTier crown = EvaluateCrown(scale);
+            CrownTier crown = ShouldSuppressCrownDrops() ? CrownTier.None : EvaluateCrown(scale);
             float len = (profile.ScaleConfig?.BaseLengthBlocks ?? 1.6f) * scale;
             stack.Attributes.SetString("fangforgeRecordSpecies", entity.Code?.ToString() ?? "");
             stack.Attributes.SetFloat("fangforgeRecordScale", scale);
@@ -213,8 +213,8 @@ namespace FangAndForge
         {
             var rand = entity.World.Rand;
             float scale = ResolveScale();
-            CrownTier crown = EvaluateCrown(scale);
             bool bonded = ShouldSuppressCrownDrops();
+            CrownTier crown = bonded ? CrownTier.None : EvaluateCrown(scale);
             bool partBreak = entity.WatchedAttributes.GetBool(AttrPartBreak, false);
 
             float yieldMult = crown switch

@@ -494,14 +494,25 @@ namespace FangForgeMpClient
             var harpBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 0.5} {AY} {AZ + 10.5}");
             long harpBearId = harpBear["entityId"].Value<long>();
             float harpHpBefore = harpBear["hp"].Value<float>();
+            int gunDurBefore = alpha.Probe("player HunterAlpha")["mainDur"].Value<int>();
             var fireExp = alpha.Probe("fire_harpoon HunterAlpha 0 0 1 explosive");
             Thread.Sleep(150);
             var harpBearAfter = alpha.Probe($"entity {harpBearId}");
+            int gunDurAfterSurv = alpha.Probe("player HunterAlpha")["mainDur"].Value<int>();
             Check(fireExp["hit"]?.Value<bool>() == true && fireExp["hasTether"]?.Value<bool>() == true
                   && harpBearAfter["tethered"]?.Value<bool>() == true && harpBearAfter["toppled"]?.Value<bool>() == true
-                  && harpBearAfter["hp"].Value<float>() < harpHpBefore - 12f,
-                "Steel Harpoon Gun + Explosive Blast-Cap Bolt pierces, detonates secondary blast, staggers & tethers Bear",
-                $"zone={fireExp["zone"]}, HP {harpHpBefore:0.0}->{harpBearAfter["hp"]:0.0}");
+                  && harpBearAfter["hp"].Value<float>() < harpHpBefore - 12f
+                  && gunDurAfterSurv == gunDurBefore - 1,
+                "Steel Harpoon Gun + Explosive Blast-Cap Bolt pierces, detonates secondary blast, staggers, tethers Bear & wears 1 durability in Survival",
+                $"zone={fireExp["zone"]}, HP {harpHpBefore:0.0}->{harpBearAfter["hp"]:0.0}, gunDur={gunDurBefore}->{gunDurAfterSurv}");
+
+            // Pull tethered Bear further along +Z while HunterAlpha stands unbraced -> MUST receive server-authorized 'harpoon_tug' impulse packet over TCP!
+            alpha.DrainFeedback();
+            alpha.Probe($"tp_entity {harpBearId} {AX + 0.5} {AY} {AZ + 16.0}");
+            var tugFb = alpha.WaitForFeedback("harpoon_tug", 2500);
+            Check(tugFb != null && tugFb.ImpulseZ > 0.005f,
+                "Multiplayer Harpoon Tug: Stretching tether on unbraced standing hunter delivers server-authorized 'harpoon_tug' client impulse toward Bear",
+                $"tugImpulse=({tugFb?.ImpulseX:0.000},{tugFb?.ImpulseY:0.000},{tugFb?.ImpulseZ:0.000})");
 
             // Reel via real multiplayer HandInteraction packet, then Shift+RMB quick-release!
             alpha.DrainChat();
@@ -518,6 +529,22 @@ namespace FangForgeMpClient
             Thread.Sleep(120);
             Check(relMsg != null && alpha.Probe($"entity {harpBearId}")["tethered"]?.Value<bool>() == false,
                 "Shift+Right-clicking Harpoon Gun over TCP releases tether cleanly");
+
+            // Creative mode harpoon firing MUST NOT damage gun durability!
+            Thread.Sleep(950);
+            alpha.Probe("setmode HunterAlpha creative");
+            int gunDurBeforeCreative = alpha.Probe("player HunterAlpha")["mainDur"].Value<int>();
+            alpha.Probe($"tp_entity {harpBearId} {AX + 0.5} {AY} {AZ + 10.5}");
+            var fireCre = alpha.Probe("fire_harpoon HunterAlpha 0 0 1 elder");
+            int gunDurAfterCreative = alpha.Probe("player HunterAlpha")["mainDur"].Value<int>();
+            alpha.SetSneak(true);
+            Thread.Sleep(80);
+            alpha.SendHeldInteract();
+            alpha.SetSneak(false);
+            alpha.Probe("setmode HunterAlpha survival");
+            Check(fireCre["fired"]?.Value<bool>() == true && gunDurAfterCreative == gunDurBeforeCreative,
+                "Creative Mode Harpoon Gun firing preserves gun durability (0 wear)",
+                $"dur={gunDurBeforeCreative}->{gunDurAfterCreative}");
             alpha.Probe($"damage {harpBearId} 0 Crushing 999 0 0.5 0");
 
             // =========================================================================
@@ -607,9 +634,10 @@ namespace FangForgeMpClient
             alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 1");
             var gridMajorRefuse = alpha.Probe("craft_upgrade HunterAlpha 0 1");
             Check(gridMajorRefuse["refused"]?.Value<bool>() == true
+                  && gridMajorRefuse["consumeBlocked"]?.Value<bool>() == true
                   && (gridMajorRefuse["sockets"]?.ToObject<string[]>()?.Length ?? -1) == 0
                   && gridMajorRefuse["bQtyRemaining"]?.Value<int>() == 1,
-                "Negative (Grid): Rank I Falx (0 Major sockets) refuses Major Jewel without destroying jewel");
+                "Negative (Grid): Rank I Falx (0 Major sockets) refuses Major Jewel (both OnCreatedByCrafting & ConsumeCraftingIngredients)");
 
             // 2. Negative (Real TCP Anvil): Rank I Falx MUST refuse Major jewel on Upgrade Anvil without consuming it
             alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 left");
@@ -767,9 +795,12 @@ namespace FangForgeMpClient
             alpha.Probe($"damage {farmRamId} {alphaEid} BluntAttack 14.0 local_head");
             var farmMidDrops = alpha.Probe($"count_drops {AX + 6.5} {AY} {AZ + 3.0} 4");
             bool farmDroppedHorn = farmMidDrops["items"]?.Any(i => i["code"]?.Value<string>() == "fangforge:ungulate-ramhorn") ?? false;
-            // Kill & carve gen-3 farm ram -> MUST yield zero Crown-stamped or ancient trophies!
+            // Kill & carve gen-3 farm ram -> MUST yield zero Crown-stamped/ancient trophies, NO [Gold Crown chat, and crownTier='standard' on carve event!
+            alpha.DrainChat();
             alpha.Probe($"damage {farmRamId} {alphaEid} BluntAttack 999 0 0.5 0");
             var farmCarve = alpha.Probe($"carve HunterAlpha {farmRamId}");
+            var farmCarveEv = alpha.Probe("carve_events");
+            string goldCrownChat = alpha.WaitForChatContaining("Gold Crown", 250);
             bool anyFarmCrownOrAncient = farmCarve["items"]?.Any(i =>
                 !string.IsNullOrEmpty(i["crown"]?.Value<string>())
                 || i["code"]?.Value<string>() == "fangforge:ungulate-monarchheart"
@@ -777,9 +808,21 @@ namespace FangForgeMpClient
             Check(farmGenRes["suppressCrown"]?.Value<bool>() == true
                   && !(farmRamInfo["infoText"]?.Value<string>()?.Contains("Hunt Crown:") ?? true)
                   && !farmDroppedHorn
-                  && !anyFarmCrownOrAncient,
-                "Negative (Farm Gen 3 Livestock): Generation 3 Bighorn Ram suppresses Hunt Crown HUD, mid-fight horn drops, and Crown/Ancient carves",
-                $"gen={farmGenRes["generation"]}, midHorn={farmDroppedHorn}, crownOrAncientCarve={anyFarmCrownOrAncient}");
+                  && !anyFarmCrownOrAncient
+                  && goldCrownChat == null
+                  && farmCarveEv["crown"]?.Value<string>() == "none",
+                "Negative (Farm Gen 3 Livestock): Generation 3 Bighorn Ram zeroes CrownTier, suppresses Hunt Crown HUD, mid-fight horn drops, Gold Crown chat/events & Crown/Ancient carves",
+                $"gen={farmGenRes["generation"]}, midHorn={farmDroppedHorn}, carveEvCrown={farmCarveEv["crown"]}, goldChat={(goldCrownChat != null)}");
+
+            // 9. Newly Covered VS 1.22.8 Wild Ungulates: Wild Muskox (caprinae) & Thomson's Gazelle (cervidae)
+            var wildMuskox = alpha.Probe($"spawn game:goat-muskox-adult-male {AX + 4.5} {AY} {AZ + 5.0}");
+            var wildGazelle = alpha.Probe($"spawn game:gazelle-thomson-adult-male {AX + 6.5} {AY} {AZ + 5.0}");
+            Check(wildMuskox["hasHarvest"]?.Value<bool>() == true && wildMuskox["hasCombat"]?.Value<bool>() == true
+                  && wildMuskox["family"]?.Value<string>() == "fangforge:caprinae"
+                  && wildGazelle["hasHarvest"]?.Value<bool>() == true && wildGazelle["hasCombat"]?.Value<bool>() == true
+                  && wildGazelle["family"]?.Value<string>() == "fangforge:cervidae",
+                "VS 1.22.8 Wild Ungulate Coverage: Muskox (goat-*) -> caprinae & Thomson's Gazelle (gazelle-*) -> cervidae",
+                $"muskox={wildMuskox["family"]}, gazelle={wildGazelle["family"]}");
 
             alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
 
@@ -1621,6 +1664,17 @@ namespace FangForgeMpClient
             var restAnvil = alpha.Probe("blockinfo 512042 3 512038");
             Check(restAnvil["forgings"]?.Value<int>() == 0 && alpha.Probe("player HunterAlpha")["mainRank"]?.Value<int>() == 1,
                 "When resting, Upgrade Anvil performs 0 forgings and leaves weapon untouched");
+
+            // Verify Harpoon Gun is cleanly suppressed while resting (0 ammo consumed, 0 tethers)
+            alpha.Probe("setmode HunterAlpha survival");
+            alpha.Probe("give HunterAlpha item:fangforge:harpoongun-steel 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:harpoonbolt-iron 2 1");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendHeldInteract();
+            Thread.Sleep(150);
+            int boltsAfterRest = alpha.Probe("count_inv HunterAlpha fangforge:harpoonbolt-iron")["total"].Value<int>();
+            Check(boltsAfterRest == 2,
+                "When resting, ItemHarpoonGun consumes 0 bolts and fires 0 tethers");
         }
     }
 }

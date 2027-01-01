@@ -232,7 +232,8 @@
     },
     {
       "entityPatterns": [
-        "game:deer-*-adult-*"
+        "game:deer-*-adult-*",
+        "game:gazelle-*-adult-*"
       ],
       "family": "fangforge:cervidae",
       "carvePulls": 2,
@@ -322,7 +323,8 @@
     {
       "entityPatterns": [
         "game:sheep-bighorn-adult-*",
-        "game:sheep-mouflon-adult-*"
+        "game:sheep-mouflon-adult-*",
+        "game:goat-*-adult-*"
       ],
       "family": "fangforge:caprinae",
       "carvePulls": 1,

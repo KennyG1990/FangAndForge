@@ -67,6 +67,7 @@ namespace FangAndForge
         public double LastTensionN;
         public float LastStrain;
         public double LastParticleTime;
+        public double LastTugPacketTime;
         public double CreatedAtSec;
         public double MaxDurationSec = 45.0;
     }
@@ -400,7 +401,8 @@ namespace FangAndForge
 
             res.Fired = true;
             CooldownUntilSec[shooter.EntityId] = now + gunSpec.CooldownSec;
-            if (gunSlot?.Itemstack != null)
+            bool isCreative = ((shooter as EntityPlayer)?.Player as IServerPlayer)?.WorldData?.CurrentGameMode == EnumGameMode.Creative;
+            if (!isCreative && gunSlot?.Itemstack != null)
             {
                 gunSlot.Itemstack.Collectible.DamageItem(shooter.World, shooter, gunSlot, 1);
                 gunSlot.MarkDirty();
@@ -430,7 +432,7 @@ namespace FangAndForge
             SpawnMuzzleBurst(shooter.World, eye.AddCopy(dir.X * 0.6, dir.Y * 0.6, dir.Z * 0.6), dir);
 
             // 1. Check solid terrain wall distance so bolts never tunnel through hills/walls
-            double maxClearDist = ComputeTerrainClearDistance(shooter.World, eye, dir, maxRange);
+            double maxClearDist = ComputeTerrainClearDistance(shooter.World, eye, dir, maxRange, shooter.Pos.Dimension);
 
             // 2. Check shooter's current Atlas Core boat (supports both AI carriers and EntityPlayer via WhereAboard!)
             FangForgeAtlasBridge.TryGetAboardBody(shooter, out object shooterBody, out Guid shooterBodyId, out _, out Vec3d shooterDeckLocal);
@@ -563,7 +565,7 @@ namespace FangAndForge
                 var under = new BlockPos(
                     (int)Math.Floor(shooter.Pos.X),
                     (int)Math.Floor(shooter.Pos.Y - 0.25),
-                    (int)Math.Floor(shooter.Pos.Z), 0);
+                    (int)Math.Floor(shooter.Pos.Z), shooter.Pos.Dimension);
                 var blk = shooter.World.BlockAccessor.GetBlock(under, BlockLayersAccess.Solid);
                 worldFallbackCell = (blk != null && blk.Id != 0) ? under : null;
             }
@@ -720,7 +722,7 @@ namespace FangAndForge
                 var under = new BlockPos(
                     (int)Math.Floor(shooter.Pos.X),
                     (int)Math.Floor(shooter.Pos.Y - 0.25),
-                    (int)Math.Floor(shooter.Pos.Z), 0);
+                    (int)Math.Floor(shooter.Pos.Z), shooter.Pos.Dimension);
                 var blk = shooter.World.BlockAccessor.GetBlock(under, BlockLayersAccess.Solid);
                 groundCell = (blk != null && blk.Id != 0) ? under : null;
             }
@@ -1009,9 +1011,25 @@ namespace FangAndForge
                     // Standing hunter on foot feels true F / m_hunter tug (bigger creature drags you!)
                     double accel = Math.Min(16.0, appliedTensionN / Math.Max(40.0, anchorMassKg));
                     double dv = accel * dt / VsTickRate;
-                    shooter.Pos.Motion.X = GameMath.Clamp(shooter.Pos.Motion.X + dirToTarget.X * dv, -0.35, 0.35);
-                    shooter.Pos.Motion.Y = GameMath.Clamp(shooter.Pos.Motion.Y + dirToTarget.Y * dv * 0.65, -0.25, 0.28);
-                    shooter.Pos.Motion.Z = GameMath.Clamp(shooter.Pos.Motion.Z + dirToTarget.Z * dv, -0.35, 0.35);
+                    double ix = dirToTarget.X * dv;
+                    double iy = dirToTarget.Y * dv * 0.65;
+                    double iz = dirToTarget.Z * dv;
+                    shooter.Pos.Motion.X = GameMath.Clamp(shooter.Pos.Motion.X + ix, -0.35, 0.35);
+                    shooter.Pos.Motion.Y = GameMath.Clamp(shooter.Pos.Motion.Y + iy, -0.25, 0.28);
+                    shooter.Pos.Motion.Z = GameMath.Clamp(shooter.Pos.Motion.Z + iz, -0.35, 0.35);
+                    if (shooter is EntityPlayer epShooter && epShooter.Player is IServerPlayer spShooter
+                        && now - t.LastTugPacketTime >= 0.10)
+                    {
+                        t.LastTugPacketTime = now;
+                        FangForgeCombatManager.SendFeedback(spShooter, new CombatFeedbackPacket
+                        {
+                            EventKind = "harpoon_tug",
+                            ImpulseX = (float)GameMath.Clamp(ix * 2.0, -0.35, 0.35),
+                            ImpulseY = (float)GameMath.Clamp(iy * 2.0, -0.25, 0.28),
+                            ImpulseZ = (float)GameMath.Clamp(iz * 2.0, -0.35, 0.35),
+                            TargetEntityId = target.EntityId
+                        });
+                    }
                 }
 
                 // 2. Publish zero-DLL tether force vector to creature WatchedAttributes (consumed by Aetherkin flight solver!)
@@ -1091,10 +1109,10 @@ namespace FangAndForge
             return true;
         }
 
-        static double ComputeTerrainClearDistance(IWorldAccessor world, Vec3d origin, Vec3d dir, double maxRange)
+        static double ComputeTerrainClearDistance(IWorldAccessor world, Vec3d origin, Vec3d dir, double maxRange, int dimension)
         {
             var ba = world.BlockAccessor;
-            var pos = new BlockPos(0);
+            var pos = new BlockPos(dimension);
             for (double d = 0.75; d <= maxRange; d += 0.35)
             {
                 double x = origin.X + dir.X * d;
@@ -1220,6 +1238,7 @@ namespace FangAndForge
             if (!firstEvent || slot?.Itemstack == null || byEntity == null) return;
             handling = EnumHandHandling.PreventDefault;
             if (byEntity.World.Side != EnumAppSide.Server) return;
+            if (FangForgeSystem.IsVillagerLinkDisabled(byEntity.Api)) return;
 
             bool sneak = byEntity.Controls?.Sneak == true || byEntity.Controls?.ShiftKey == true;
             if (FangForgeHarpoonManager.HasActiveTether(byEntity.EntityId))

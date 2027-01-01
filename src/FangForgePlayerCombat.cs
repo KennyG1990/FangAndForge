@@ -1747,6 +1747,15 @@ namespace FangAndForge
                     pe.Pos.Motion.Z = GameMath.Clamp(pkt.ImpulseZ, -0.65f, 0.65f);
                 }
             }
+            else if (string.Equals(pkt.EventKind, "harpoon_tug", StringComparison.OrdinalIgnoreCase) && pe.Alive)
+            {
+                if (float.IsFinite(pkt.ImpulseX) && float.IsFinite(pkt.ImpulseY) && float.IsFinite(pkt.ImpulseZ))
+                {
+                    pe.Pos.Motion.X = GameMath.Clamp(pe.Pos.Motion.X + pkt.ImpulseX, -0.45, 0.45);
+                    pe.Pos.Motion.Y = GameMath.Clamp(pe.Pos.Motion.Y + pkt.ImpulseY, -0.25, 0.28);
+                    pe.Pos.Motion.Z = GameMath.Clamp(pe.Pos.Motion.Z + pkt.ImpulseZ, -0.45, 0.45);
+                }
+            }
         }
 
         static void OnServerConfigSync(CombatConfigSyncPacket pkt)

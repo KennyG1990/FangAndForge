@@ -196,6 +196,7 @@ namespace FangAndForge
             var sp = byPlayer as IServerPlayer;
             if (Api.Side == EnumAppSide.Server)
             {
+                if (FangForgeSystem.IsVillagerLinkDisabled(Api)) return true;
                 if (!Armed)
                 {
                     Armed = true;

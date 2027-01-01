@@ -105,7 +105,7 @@ namespace FangAndForge
         public int Tier { get; set; } = 2;
         public int Durability { get; set; } = 400;
         public int Sockets { get; set; } = 1;
-        public int MajorSockets { get; set; }
+        public int? MajorSockets { get; set; }
     }
 
     public sealed class TraitDef

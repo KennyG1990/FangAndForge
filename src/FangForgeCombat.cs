@@ -657,8 +657,7 @@ namespace FangAndForge
 
             var rand = entity.World.Rand;
             var harvest = entity.GetBehavior<EntityBehaviorCrownHarvest>();
-            bool suppressCrown = harvest != null && ((profile.SuppressCrownOnBonded && harvest.IsBondedAnimal()) || harvest.IsDomesticatedLivestock());
-            if (suppressCrown) return;
+            if (harvest != null && harvest.ShouldSuppressCrownDrops()) return;
 
             foreach (var entry in list)
             {

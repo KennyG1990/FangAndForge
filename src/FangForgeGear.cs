@@ -60,7 +60,7 @@ namespace FangAndForge
             string code = stack?.Collectible?.Code?.ToString() ?? "";
             var line = FangForgeSystem.GetRegistry(api)?.WeaponLines.TryGetValue(code, out var wl) == true ? wl : null;
             var rdef = line?.Ranks?.FirstOrDefault(r => r.Rank == rank);
-            if (rdef != null) return Math.Max(0, rdef.MajorSockets);
+            if (rdef?.MajorSockets != null) return Math.Max(0, rdef.MajorSockets.Value);
             return rank >= 4 ? 2 : (rank >= 3 ? 1 : 0);
         }
 

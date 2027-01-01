@@ -26,6 +26,9 @@ namespace FangForgeProbe
         int plaqueEventCount;
         string lastPlaqueCrown = "";
         string lastPlaqueSpecies = "";
+        int carveEventCount;
+        string lastCarveCrown = "";
+        string lastCarveSpecies = "";
 
         public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Server;
 
@@ -43,6 +46,16 @@ namespace FangForgeProbe
                     lastPlaqueSpecies = tree.GetString("species", "");
                 }
             }, 0.5, "fangforge:plaque-mounted");
+
+            api.Event.RegisterEventBusListener((string evName, ref EnumHandling handling, IAttribute data) =>
+            {
+                if (data is ITreeAttribute tree)
+                {
+                    carveEventCount++;
+                    lastCarveCrown = tree.GetString("crownTier", "");
+                    lastCarveSpecies = tree.GetString("species", "");
+                }
+            }, 0.5, "fangforge:crown-carve");
 
             api.ChatCommands.Create("ffprobe")
                 .WithDescription("Fang & Forge headless multiplayer test probe")
@@ -532,14 +545,24 @@ namespace FangForgeProbe
                     var bhW = sa.Itemstack.Collectible.GetBehavior<CollectibleBehaviorFangWeapon>();
                     var bhA = sa.Itemstack.Collectible.GetBehavior<CollectibleBehaviorFangArmor>();
                     var handling = EnumHandling.PassThrough;
+                    var consumeHandling = EnumHandling.PassThrough;
                     var inputs = new ItemSlot[] { dummyInv[0], dummyInv[1] };
 
-                    if (bhW != null) bhW.OnCreatedByCrafting(inputs, dummyInv[2], null, ref handling);
-                    else if (bhA != null) bhA.OnCreatedByCrafting(inputs, dummyInv[2], null, ref handling);
+                    if (bhW != null)
+                    {
+                        bhW.OnCreatedByCrafting(inputs, dummyInv[2], null, ref handling);
+                        bhW.ConsumeCraftingIngredients(inputs, dummyInv[2], null, ref consumeHandling);
+                    }
+                    else if (bhA != null)
+                    {
+                        bhA.OnCreatedByCrafting(inputs, dummyInv[2], null, ref handling);
+                        bhA.ConsumeCraftingIngredients(inputs, dummyInv[2], null, ref consumeHandling);
+                    }
 
                     var outStack = dummyInv[2].Itemstack;
                     bool refused = outStack == null;
-                    if (!refused)
+                    bool consumeBlocked = consumeHandling == EnumHandling.PreventDefault;
+                    if (!refused && !consumeBlocked)
                     {
                         sa.Itemstack = outStack;
                         sa.MarkDirty();
@@ -550,6 +573,7 @@ namespace FangForgeProbe
                     return new
                     {
                         refused,
+                        consumeBlocked,
                         rank = outStack != null ? CollectibleBehaviorFangWeapon.GetRank(outStack) : CollectibleBehaviorFangWeapon.GetRank(sa.Itemstack),
                         sockets = outStack != null ? CollectibleBehaviorFangWeapon.GetSockets(outStack) : CollectibleBehaviorFangWeapon.GetSockets(sa.Itemstack),
                         armorLv = outStack != null ? CollectibleBehaviorFangArmor.GetLevel(outStack) : CollectibleBehaviorFangArmor.GetLevel(sa.Itemstack),
@@ -1142,6 +1166,16 @@ namespace FangForgeProbe
                         count = plaqueEventCount,
                         crown = lastPlaqueCrown,
                         species = lastPlaqueSpecies
+                    };
+                }
+
+                case "carve_events":
+                {
+                    return new
+                    {
+                        count = carveEventCount,
+                        crown = lastCarveCrown,
+                        species = lastCarveSpecies
                     };
                 }
 
