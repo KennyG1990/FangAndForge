@@ -568,7 +568,7 @@ namespace FangAndForge
 
         public override void OnHeldInteractStart(ItemSlot slot, EntityAgent byEntity, BlockSelection blockSel, EntitySelection entitySel, bool firstEvent, ref EnumHandHandling handling)
         {
-            if (slot?.Itemstack == null || byEntity == null) return;
+            if (!firstEvent || slot?.Itemstack == null || byEntity == null) return;
             handling = EnumHandHandling.PreventDefault;
 
             if (byEntity.World.Side != EnumAppSide.Server) return;
@@ -593,7 +593,7 @@ namespace FangAndForge
                 Completed = false
             };
 
-            byEntity.World.PlaySoundAt(new AssetLocation("game:sounds/player/clothrustle"), byEntity, null, true, 10f);
+            byEntity.World.PlaySoundAt(new AssetLocation("game:sounds/player/poultice"), byEntity, null, true, 10f);
         }
 
         public override bool OnHeldInteractStep(float secondsUsed, ItemSlot slot, EntityAgent byEntity, BlockSelection blockSel, EntitySelection entitySel)
@@ -691,7 +691,7 @@ namespace FangAndForge
                 slot.MarkDirty();
             }
 
-            string sfx = kind == "cautery" ? "game:sounds/effect/extinguish" : "game:sounds/player/clothrustle";
+            string sfx = kind == "cautery" ? "game:sounds/effect/extinguish1" : "game:sounds/player/poultice-applied";
             user.World.PlaySoundAt(new AssetLocation(sfx), target, null, true, 14f);
 
             string summary = kind switch

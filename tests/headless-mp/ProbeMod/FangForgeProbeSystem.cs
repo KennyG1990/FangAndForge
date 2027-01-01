@@ -691,7 +691,7 @@ namespace FangForgeProbe
 
                     bool wasSprint = user.Entity.Controls.Sprint;
                     if (cancelMode == "cancel_sprint") user.Entity.Controls.Sprint = true;
-                    if (cancelMode == "cancel_hit")
+                    if (cancelMode == "cancel_hit" || cancelMode == "cancel_hit_repeat")
                     {
                         user.Entity.ReceiveDamage(new DamageSource
                         {
@@ -699,6 +699,11 @@ namespace FangForgeProbe
                             Type = EnumDamageType.BluntAttack,
                             IgnoreInvFrames = true
                         }, 2.0f);
+                        if (cancelMode == "cancel_hit_repeat")
+                        {
+                            var h2 = EnumHandHandling.NotHandled;
+                            med.OnHeldInteractStart(slot, user.Entity, null, esel, false, ref h2);
+                        }
                     }
                     if (cancelMode == "bleed_tick")
                     {

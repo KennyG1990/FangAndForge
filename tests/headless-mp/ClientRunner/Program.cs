@@ -795,7 +795,7 @@ namespace FangForgeMpClient
             alpha.Probe($"damage {farmRamId} {alphaEid} BluntAttack 14.0 local_head");
             var farmMidDrops = alpha.Probe($"count_drops {AX + 6.5} {AY} {AZ + 3.0} 4");
             bool farmDroppedHorn = farmMidDrops["items"]?.Any(i => i["code"]?.Value<string>() == "fangforge:ungulate-ramhorn") ?? false;
-            // Kill & carve gen-3 farm ram -> MUST yield zero Crown-stamped/ancient trophies, NO [Gold Crown chat, and crownTier='standard' on carve event!
+            // Kill & carve gen-3 farm ram -> MUST yield zero Crown-stamped/ancient trophies, NO [Gold Crown chat, and crownTier='none' on carve event!
             alpha.DrainChat();
             alpha.Probe($"damage {farmRamId} {alphaEid} BluntAttack 999 0 0.5 0");
             var farmCarve = alpha.Probe($"carve HunterAlpha {farmRamId}");
@@ -879,22 +879,22 @@ namespace FangForgeMpClient
                 "Anti-Spoof Lag Comp: Server ignores client-reported 9999ms latency and uses server-measured Ping",
                 $"parried={postSpoofP["lastHitParried"]}, blocked={postSpoofP["lastHitBlocked"]}, dmg={spoofHit["delta"]:0.00}");
 
-            // 3b. Lag-tolerant Timed Parry at 100ms server-measured RTT (hit arrives at ~210ms <= 180+100ms!)
+            // 3b. Lag-tolerant Timed Parry at 120ms server-measured RTT (window=300ms; hit arrives at ~215-260ms, strictly >180ms raw window!)
             alpha.Probe("heal_player HunterAlpha");
             alpha.DrainFeedback();
             alpha.DrainChat();
             int particlesBefore = alpha.ParticlePacketsReceived;
-            alpha.Probe("guard_rtt HunterAlpha true false 100"); // 100ms server-measured RTT
-            Thread.Sleep(210); // Past 180ms raw window, INSIDE 180+100ms lag-tolerant window!
+            alpha.Probe("guard_rtt HunterAlpha true false 120"); // 120ms server-measured RTT (<= 150ms cap -> 300ms window)
+            Thread.Sleep(195); // Strictly past 180ms raw window, safely inside 180+120=300ms lag-tolerant window!
             var parryHit = alpha.Probe($"damage {alphaEid} {sparWolfId} SlashingAttack 6 0 1.0 0");
             var parryFb = alpha.WaitForFeedback("parry", 2500);
             var postParryP = alpha.Probe("player HunterAlpha");
             var postParryWolf = alpha.Probe($"entity {sparWolfId}");
             alpha.SendCombatGuard(false, false, 0);
-            Check(parryHit["delta"].Value<float>() <= 0.01f && parryFb != null
+            Check(parryHit["delta"].Value<float>() <= 0.01f && parryFb != null && parryFb.ParryDeltaMs > 180
                   && postParryP["counterReady"]?.Value<bool>() == true
                   && postParryWolf["toppled"]?.Value<bool>() == true,
-                "Lag-Tolerant Timed Parry (100ms server RTT @ ~210ms) negates damage, opens Counterstrike & staggers attacker!",
+                "Lag-Tolerant Timed Parry (120ms server RTT, delta > 180ms) negates damage, opens Counterstrike & staggers attacker!",
                 $"deltaMs={parryFb?.ParryDeltaMs}, hitStopMs={parryFb?.HitStopMs}, particles+={alpha.ParticlePacketsReceived - particlesBefore}");
 
             // 4. Active Guard Block (outside parry window -> 420ms) with Offhand Shield reduces damage by ~80%!
@@ -963,6 +963,23 @@ namespace FangForgeMpClient
                 "Anti-Spam Rate-Limit: Server rejects back-to-back TCP swing packet within weapon cooldown (0 extra damage)",
                 $"totalDmg={tunHp0 - tunHpAfterThrust:0.0}, secondFeedback={(spamFb == null ? "none" : spamFb.EventKind)}");
 
+            // Regression: Level Spear Thrust (pitch=PI) MUST reliably hit short/low-hitbox enemies (Locust 0.60m / crawling drifter 0.60m) on the same floor!
+            alpha.Probe($"tp_entity {tunDrifterId} {AX + 12} {AY} {AZ + 12}");
+            Thread.Sleep(450);
+            var lowLocust = alpha.Probe($"spawn game:locust-bronze {tunX + 0.5} {tunY} {tunZ + 1.8}");
+            long lowLocustId = lowLocust["entityId"].Value<long>();
+            float lowLocHp0 = lowLocust["hp"].Value<float>();
+            alpha.Probe($"tp HunterAlpha {tunX + 0.5} {tunY} {tunZ + 0.5} 0 {GameMath.PI}");
+            alpha.Probe($"tp_entity {lowLocustId} {tunX + 0.5} {tunY} {tunZ + 1.8}");
+            alpha.DrainFeedback();
+            alpha.SendCombatSwing(SwingDirection.Thrust, 0f, GameMath.PI, 0);
+            var lowHitFb = alpha.WaitForFeedback("swing_hit", 2500);
+            float lowLocHp1 = alpha.Probe($"entity {lowLocustId}")["hp"].Value<float>();
+            Check(lowHitFb != null && lowLocHp1 < lowLocHp0,
+                "Low-Hitbox Sweep Envelope: Level Spear Thrust hits short-profile Bronze Locust (0.60m) cleanly on same floor",
+                $"HP {lowLocHp0:0.0}->{lowLocHp1:0.0}");
+            alpha.Probe($"damage {lowLocustId} 0 Crushing 999 0 0.5 0");
+
             // AI Wall-LOS check: solid wall blocks AiTaskTelegraphStrike LOS; peaceful farm pig does NOT flank!
             alpha.Probe($"tp_entity {tunDrifterId} {tunX + 0.5} {tunY} {tunZ + 2.2}");
             var losOpen = alpha.Probe($"los_check {tunDrifterId} HunterAlpha");
@@ -1028,6 +1045,8 @@ namespace FangForgeMpClient
             alpha.Probe("give HunterAlpha item:fangforge:maul-ursine 1 0");
             alpha.SelectHotbarSlot(0);
             Thread.Sleep(500);
+            alpha.Probe($"tp_entity {dirBearId} {AX + 0.5} {AY} {AZ + 2.3}");
+            alpha.Probe($"set_yaw {dirBearId} {GameMath.PI}");
             alpha.DrainFeedback();
             alpha.SendCombatSwing(SwingDirection.Overhead, 0f, GameMath.PI, 0, dirBearId);
             var dirFb = alpha.WaitForFeedback("swing_hit", 2500);
@@ -1362,14 +1381,18 @@ namespace FangForgeMpClient
             bravo.Probe("set_trauma HunterBravo clear");
             bravo.Probe("heal_player HunterBravo");
 
-            // 1. Bleed -> Cancel-safety (sprint/external hit/early release = 0 consumed!)
+            // 1. Bleed -> Cancel-safety (sprint/external hit/early release/firstEvent=false repeat = 0 consumed!)
             alpha.Probe("set_trauma HunterAlpha bleed 2");
             alpha.Probe("give HunterAlpha item:fangforge:med-bandage 3 0");
             var cancelEarly = alpha.Probe("use_med HunterAlpha HunterAlpha 0.8 none");
             var cancelSprint = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_sprint");
             var cancelHit = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_hit");
-            Check(cancelEarly["consumed"]?.Value<int>() == 0 && cancelSprint["consumed"]?.Value<int>() == 0 && cancelHit["consumed"]?.Value<int>() == 0,
-                "Cancel-Safety: early release, sprinting, and taking EXTERNAL damage preserve Bandages (0 consumed)");
+            var cancelHitRep = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_hit_repeat");
+            Check(cancelEarly["consumed"]?.Value<int>() == 0
+                  && cancelSprint["consumed"]?.Value<int>() == 0
+                  && cancelHit["consumed"]?.Value<int>() == 0
+                  && cancelHitRep["consumed"]?.Value<int>() == 0,
+                "Cancel-Safety: early release, sprinting, external damage & firstEvent=false repeats preserve Bandages (0 consumed)");
 
             // 2. Primitive Torn Wrap MUST complete cleanly even if an INTERNAL Bleed tick fires mid-wrap!
             alpha.Probe("give HunterAlpha item:fangforge:med-tornwrap 2 0");

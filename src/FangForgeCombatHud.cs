@@ -66,6 +66,14 @@ namespace FangAndForge
         {
             var pe = capi?.World?.Player?.Entity;
             if (pe == null || SingleComposer == null) return;
+            if (!pe.Alive)
+            {
+                if (lastReticle != "") { lastReticle = ""; SingleComposer.GetDynamicText("reticle")?.SetNewText(""); }
+                if (lastStatus != "") { lastStatus = ""; SingleComposer.GetDynamicText("status")?.SetNewText(""); }
+                if (lastTrauma != "") { lastTrauma = ""; SingleComposer.GetDynamicText("trauma")?.SetNewText(""); }
+                wasExhausted = false;
+                return;
+            }
 
             var mainStack = pe.RightHandItemSlot?.Itemstack;
             var profile = FangForgeWeaponHeuristics.Classify(mainStack, capi);

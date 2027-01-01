@@ -76,7 +76,7 @@ namespace FangAndForge
                     {
                         Api.World.SpawnItemEntity(give, Pos.ToVec3d().Add(0.5, 0.5, 0.5));
                     }
-                    Api.World.PlaySoundAt(new AssetLocation("game:sounds/player/collect"), Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, null, true, 12f);
+                    Api.World.PlaySoundAt(new AssetLocation("game:sounds/player/collect1"), Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, null, true, 12f);
                     sp?.SendMessage(0, "[Fang & Forge] Retrieved trophy from Wall Plaque.", EnumChatType.Notification);
                 }
                 return true;

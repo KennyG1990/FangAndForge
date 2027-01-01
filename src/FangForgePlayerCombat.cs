@@ -830,7 +830,7 @@ namespace FangAndForge
             result.Executed = true;
 
             int dimension = pe.Pos.Dimension;
-            Vec3d eye = pe.Pos.XYZ.Add(pe.LocalEyePos.X, Math.Max(0.85, pe.LocalEyePos.Y - 0.25), pe.LocalEyePos.Z);
+            Vec3d eye = pe.Pos.XYZ.Add(pe.LocalEyePos.X, Math.Max(0.85, pe.LocalEyePos.Y - 0.35), pe.LocalEyePos.Z);
             // Derive forward/right/up vectors from VS canonical yaw/pitch (or entity view vector if zeroed)
             Vec3d fwd = ComputeAimForward(pe, yaw, pitch);
             Vec3d worldUp = new(0, 1, 0);
@@ -1236,10 +1236,14 @@ namespace FangAndForge
             hitWorld = null;
             var box = ent.SelectionBox ?? ent.CollisionBox;
             double pad = radius;
+            double boxTop = box?.Y2 ?? 1.4;
+            // Short/crawling enemies (crawling drifters ~0.6m, locusts ~0.55m) on the same floor are struck
+            // by a level chest-height thrust/slash without forcing the player to stare straight at the ground.
+            double lowTargetBoost = boxTop < 1.15 ? Math.Min(0.65, 1.15 - boxTop) : 0.0;
             double minX = ent.Pos.X + (box?.X1 ?? -0.45) - pad;
             double maxX = ent.Pos.X + (box?.X2 ?? 0.45) + pad;
             double minY = ent.Pos.Y + (box?.Y1 ?? 0.0) - pad * 0.4;
-            double maxY = ent.Pos.Y + (box?.Y2 ?? 1.4) + pad;
+            double maxY = ent.Pos.Y + boxTop + pad + lowTargetBoost;
             double minZ = ent.Pos.Z + (box?.Z1 ?? -0.45) - pad;
             double maxZ = ent.Pos.Z + (box?.Z2 ?? 0.45) + pad;
 
@@ -1729,10 +1733,14 @@ namespace FangAndForge
 
         static void OnServerFeedback(CombatFeedbackPacket pkt)
         {
-            lastClientFeedback = pkt;
-            lastClientFeedbackAtMs = capi?.World?.ElapsedMilliseconds ?? 0L;
+            if (pkt == null) return;
+            if (!string.Equals(pkt.EventKind, "harpoon_tug", StringComparison.OrdinalIgnoreCase))
+            {
+                lastClientFeedback = pkt;
+                lastClientFeedbackAtMs = capi?.World?.ElapsedMilliseconds ?? 0L;
+            }
             var pe = capi?.World?.Player?.Entity;
-            if (pe == null || pkt == null) return;
+            if (pe == null) return;
 
             if (pkt.HitStopMs > 0)
             {
