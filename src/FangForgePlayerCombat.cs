@@ -45,6 +45,9 @@ namespace FangAndForge
         [ProtoMember(8)] public float Posture { get; set; }
         [ProtoMember(9)] public long TargetEntityId { get; set; }
         [ProtoMember(10)] public string Detail { get; set; } = "";
+        [ProtoMember(11)] public float ImpulseX { get; set; }
+        [ProtoMember(12)] public float ImpulseY { get; set; }
+        [ProtoMember(13)] public float ImpulseZ { get; set; }
     }
 
     [ProtoContract]
@@ -67,6 +70,7 @@ namespace FangAndForge
         public bool Executed;
         public bool WallClanked;
         public bool Deflected;
+        public bool GuardDeflected;
         public bool GuardBroken;
         public bool FriendlyClamped;
         public bool Exhausted;
@@ -291,6 +295,9 @@ namespace FangAndForge
                 Stamina = stamina,
                 MaxStamina = maxStamina,
                 Posture = posture,
+                ImpulseX = (float)(dx * impulseSpeed),
+                ImpulseY = hopY,
+                ImpulseZ = (float)(dz * impulseSpeed),
                 Detail = $"{armor} sidestep ({impulseSpeed:0.00})"
             });
             return true;
@@ -675,10 +682,18 @@ namespace FangAndForge
             // 4. Armor Material Deflection Matrix on Unblocked Hit (Ranged Bodkin-vs-Broadhead OR Melee)
             var armorClass = FangForgeArmorMatrix.ClassifyDefenderArmor(entity);
             var effDmgType = ResolveIncomingDamageType(damageSource, attacker, entity.Api);
-            bool attackerCounter = (attacker?.GetBehavior<EntityBehaviorCombatState>()?.HasCounterWindow() ?? false);
-            ArmorMatchupResult matchup = damageSource.SourceEntity is EntityProjectile incomingProj
-                ? FangForgeArmorMatrix.EvaluateProjectileMatchup(incomingProj, armorClass, attackerCounter)
-                : FangForgeArmorMatrix.Evaluate(effDmgType, armorClass, attackerCounter);
+            var attackerCombat = attacker?.GetBehavior<EntityBehaviorCombatState>();
+            bool attackerCounter = attackerCombat?.HasCounterWindow() ?? false;
+            ArmorMatchupResult matchup;
+            if (damageSource.SourceEntity is EntityProjectile incomingProj)
+            {
+                matchup = FangForgeArmorMatrix.EvaluateProjectileMatchup(incomingProj, armorClass, attackerCounter);
+                if (attackerCounter) attackerCombat.ConsumeCounterWindow();
+            }
+            else
+            {
+                matchup = FangForgeArmorMatrix.Evaluate(effDmgType, armorClass, attackerCounter);
+            }
             LastIncomingMatchup = matchup;
 
             float finalDmg = damage * matchup.DamageMultiplier;
@@ -709,9 +724,15 @@ namespace FangAndForge
             return finalDmg;
         }
 
-        static EnumDamageType ResolveIncomingDamageType(DamageSource src, Entity attacker, ICoreAPI api)
+        public static EnumDamageType ResolveIncomingDamageType(DamageSource src, Entity attacker, ICoreAPI api)
         {
             if (src == null) return EnumDamageType.BluntAttack;
+            if (src.SourceEntity is EntityProjectile proj)
+            {
+                return FangForgeArmorMatrix.ClassifyProjectileKind(proj) == "sling"
+                    ? EnumDamageType.BluntAttack
+                    : EnumDamageType.PiercingAttack;
+            }
             if (src.Type != EnumDamageType.BluntAttack) return src.Type;
             if (attacker is EntityAgent ag && ag.RightHandItemSlot?.Itemstack != null)
             {
@@ -958,6 +979,7 @@ namespace FangAndForge
                 if (guardDeflected)
                 {
                     result.Deflected = true;
+                    result.GuardDeflected = true;
                 }
                 else if (deflected)
                 {
@@ -1002,7 +1024,7 @@ namespace FangAndForge
 
             FangForgeCombatManager.RecordSweepTelemetry(eye, fwd, dir, profile, result);
 
-            if (!result.GuardBroken)
+            if (!result.GuardBroken && !result.GuardDeflected)
             {
                 FangForgeCombatManager.SendFeedback(player, new CombatFeedbackPacket
                 {
@@ -1709,9 +1731,21 @@ namespace FangAndForge
         {
             lastClientFeedback = pkt;
             lastClientFeedbackAtMs = capi?.World?.ElapsedMilliseconds ?? 0L;
-            if (capi?.World?.Player?.Entity != null && pkt != null && pkt.HitStopMs > 0)
+            var pe = capi?.World?.Player?.Entity;
+            if (pe == null || pkt == null) return;
+
+            if (pkt.HitStopMs > 0)
             {
-                capi.World.Player.Entity.WatchedAttributes.SetInt("fangforgeLastHitStopMs", pkt.HitStopMs);
+                pe.WatchedAttributes.SetInt("fangforgeLastHitStopMs", pkt.HitStopMs);
+            }
+            if (string.Equals(pkt.EventKind, "sidestep", StringComparison.OrdinalIgnoreCase) && pe.Alive)
+            {
+                if (float.IsFinite(pkt.ImpulseX) && float.IsFinite(pkt.ImpulseY) && float.IsFinite(pkt.ImpulseZ))
+                {
+                    pe.Pos.Motion.X = GameMath.Clamp(pkt.ImpulseX, -0.65f, 0.65f);
+                    pe.Pos.Motion.Y = Math.Max(pe.Pos.Motion.Y, GameMath.Clamp(pkt.ImpulseY, 0f, 0.35f));
+                    pe.Pos.Motion.Z = GameMath.Clamp(pkt.ImpulseZ, -0.65f, 0.65f);
+                }
             }
         }
 

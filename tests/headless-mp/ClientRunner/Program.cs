@@ -909,9 +909,11 @@ namespace FangForgeMpClient
             Check(unarmDodgeFb != null && spamDodgeFb == null
                   && pUnarmDodge["dodgeCount"].Value<int>() == dodgesBefore + 1
                   && unarmImpulse >= 0.40f
+                  && Math.Abs(unarmDodgeFb.ImpulseX - 0.42f) < 0.03f
+                  && unarmDodgeFb.ImpulseY >= 0.12f
                   && pUnarmDodge["stamina"].Value<float>() < 95f,
-                "Unarmored Sidestep fires over TCP with nimble impulse (~0.42), spends stamina & rejects spam within cooldown",
-                $"impulse={unarmImpulse:0.00}, stamina={pUnarmDodge["stamina"]:0.0}");
+                "Unarmored Sidestep fires over TCP with server-authorized client impulse (~0.42, hopY=0.13), spends stamina & rejects spam",
+                $"impulse=({unarmDodgeFb?.ImpulseX:0.00},{unarmDodgeFb?.ImpulseY:0.00},{unarmDodgeFb?.ImpulseZ:0.00}), stamina={pUnarmDodge["stamina"]:0.0}");
 
             // 1b. Light/Unarmored Sidestep Graze Evade vs Rigid Plate 0ms Evade (no roll spam!)
             Thread.Sleep(720);
@@ -943,14 +945,15 @@ namespace FangForgeMpClient
             var pPlateDodge = alpha.Probe("player HunterAlpha");
             float plateImpulse = pPlateDodge["lastDodgeImpulse"].Value<float>();
             Check(plateDodgeFb != null && plateImpulse < unarmImpulse * 0.50f
+                  && Math.Abs(plateDodgeFb.ImpulseX - 0.16f) < 0.03f && plateDodgeFb.ImpulseY <= 0.04f
                   && pPlateDodge["lastHitEvaded"]?.Value<bool>() == false && plateHitAfterDodge["delta"].Value<float>() > 0.05f,
-                "Rigid Plate Sidestep is armor-weighted (0.16 vs 0.42 impulse) with 0ms evade window (no anime roll spam)",
-                $"plateImpulse={plateImpulse:0.00} vs unarmImpulse={unarmImpulse:0.00}, dmgTaken={plateHitAfterDodge["delta"]:0.00}");
+                "Rigid Plate Sidestep is armor-weighted (0.16 vs 0.42 client impulse) with 0ms evade window (no anime roll spam)",
+                $"plateImpulse=({plateDodgeFb?.ImpulseX:0.00},{plateDodgeFb?.ImpulseY:0.00}) vs unarmImpulse={unarmImpulse:0.00}, dmgTaken={plateHitAfterDodge["delta"]:0.00}");
             alpha.Probe($"damage {dodgeWolfId} 0 Crushing 999 0 0.5 0");
             alpha.Probe("clear_inv HunterAlpha");
             alpha.Probe("set_trauma HunterAlpha clear");
 
-            // 2. Ranged Synergy: Bodkin/Steel vs Broadhead/Flint Armor Curves + Bow Draw-Hold Stamina Drain!
+            // 2. Ranged Synergy: Bodkin/Steel vs Broadhead/Flint vs Sling Armor Curves + Bow Draw-Hold Stamina Drain!
             bravo.Probe($"tp HunterBravo {AX + 0.5} {AY} {AZ + 2.5} {GameMath.PI} {GameMath.PI}");
             bravo.Probe("clear_inv HunterBravo");
             bravo.Probe("heal_player HunterBravo");
@@ -968,6 +971,32 @@ namespace FangForgeMpClient
                   && steelPlate["delta"].Value<float>() > flintPlate["delta"].Value<float>() * 1.6f,
                 "Ranged Penetration (Rigid Plate): Flint broadhead deflects with sparks while Steel bodkin punches cleanly through!",
                 $"Flint={flintPlate["delta"]:0.00} (deflected={flintPlate["deflected"]}) vs Steel={steelPlate["delta"]:0.00}");
+
+            // Sling stone bullet stays BluntAttack (even while holding a sling!) & deals shock through Rigid Plate
+            alpha.Probe("give HunterAlpha item:game:sling 1 0");
+            alpha.SelectHotbarSlot(0);
+            bravo.Probe("heal_player HunterBravo");
+            var slingPlate = alpha.Probe($"proj_damage_test HunterAlpha {bravoEid} game:stone-granite 6");
+            Check(slingPlate["kind"]?.Value<string>() == "sling"
+                  && slingPlate["resolvedDmgType"]?.Value<string>() == "BluntAttack"
+                  && slingPlate["deflected"]?.Value<bool>() == false,
+                "Ranged Synergy (Sling): Stone bullet resolves BluntAttack (Concussion/Fracture path) and is not deflected as broadhead",
+                $"kind={slingPlate["kind"]}, dmgType={slingPlate["resolvedDmgType"]}, mult={slingPlate["mult"]:0.00}");
+
+            // Post-parry projectile strike consumes the attacker's counterstrike window!
+            alpha.Probe("give HunterAlpha item:fangforge:bow-monarch 1 0");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendCombatGuard(true, false, 0);
+            Thread.Sleep(40);
+            alpha.Probe($"damage {alphaEid} {bravoEid} SlashingAttack 4 0 1.0 0");
+            alpha.SendCombatGuard(false, false, 0);
+            bravo.Probe("heal_player HunterBravo");
+            var counterProj = alpha.Probe($"proj_damage_test HunterAlpha {bravoEid} game:arrow-flint 6");
+            Check(counterProj["deflected"]?.Value<bool>() == false
+                  && (counterProj["mult"]?.Value<float>() ?? 0f) >= 1.30f
+                  && counterProj["attackerCounterReady"]?.Value<bool>() == false,
+                "Post-Parry Projectile Counterstrike bypasses Plate deflection once and consumes the counterstrike window",
+                $"mult={counterProj["mult"]:0.00}, counterRemaining={counterProj["attackerCounterReady"]}");
 
             // Unarmored Bravo: Broadhead flint arrow out-damages Bodkin steel arrow on flesh!
             bravo.Probe("clear_inv HunterBravo");
@@ -1017,7 +1046,7 @@ namespace FangForgeMpClient
             alpha.Probe($"damage {sawLocId} 0 Crushing 999 0 0.5 0");
             alpha.Probe($"damage {shivId} 0 Crushing 999 0 0.5 0");
 
-            // Guarding Corrupt Drifter: Falx Slash sweep deflects (guard stays up); Maul Blunt sweep SHATTERS guard & staggers!
+            // Guarding Corrupt Drifter: Falx Slash sweep deflects (guard stays up, 1 single armor_deflect packet); Maul Blunt SHATTERS guard!
             alpha.Probe("heal_player HunterAlpha");
             alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
             var guardDrifter = alpha.Probe($"spawn game:drifter-corrupt {AX + 0.5} {AY} {AZ + 2.1}");
@@ -1037,11 +1066,12 @@ namespace FangForgeMpClient
             alpha.DrainFeedback();
             alpha.SendCombatSwing(SwingDirection.Left, 0f, GameMath.PI, 0, guardDrifterId);
             var guardDeflFb = alpha.WaitForFeedback("armor_deflect", 2500);
+            var dupDeflFb = alpha.WaitForFeedback("armor_deflect", 200);
             var gdAfterSlash = alpha.Probe($"entity {guardDrifterId}");
             float slashVsGuardDmg = 30f - gdAfterSlash["hp"].Value<float>();
-            Check(guardDeflFb != null && gdAfterSlash["aiGuarding"]?.Value<bool>() == true && slashVsGuardDmg < 4.5f,
-                "AiTaskShieldGuard (Slash Deflect): Corrupt Drifter guard deflects Falx Slash and keeps guard active",
-                $"dmg={slashVsGuardDmg:0.00}, guarding={gdAfterSlash["aiGuarding"]}");
+            Check(guardDeflFb != null && dupDeflFb == null && gdAfterSlash["aiGuarding"]?.Value<bool>() == true && slashVsGuardDmg < 4.5f,
+                "AiTaskShieldGuard (Slash Deflect): Corrupt Drifter guard deflects Falx Slash with single feedback packet & keeps guard active",
+                $"dmg={slashVsGuardDmg:0.00}, guarding={gdAfterSlash["aiGuarding"]}, dupPacket={(dupDeflFb != null)}");
 
             alpha.Probe("heal_player HunterAlpha");
             alpha.Probe($"set_hp {guardDrifterId} 30");

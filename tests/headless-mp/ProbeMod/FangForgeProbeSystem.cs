@@ -1002,24 +1002,31 @@ namespace FangForgeProbe
                     proj.ProjectileStack = new ItemStack(arrowItem, 1);
                     proj.FiredBy = pl.Entity;
 
-                    var hp = target.GetBehavior<EntityBehaviorHealth>() ?? throw new InvalidOperationException("no health");
-                    float before = hp.Health;
-                    target.ReceiveDamage(new DamageSource
+                    var dmgSrc = new DamageSource
                     {
                         Source = EnumDamageSource.Player,
-                        Type = EnumDamageType.PiercingAttack,
+                        Type = FangForgeArmorMatrix.ClassifyProjectileKind(proj) == "sling"
+                            ? EnumDamageType.BluntAttack
+                            : EnumDamageType.PiercingAttack,
                         SourceEntity = proj,
                         CauseEntity = pl.Entity,
                         HitPosition = new Vec3d(0, 0.55, 0),
                         IgnoreInvFrames = true
-                    }, baseDmg);
+                    };
+                    var resolvedDmgType = EntityBehaviorCombatState.ResolveIncomingDamageType(dmgSrc, pl.Entity, sapi);
+                    var hp = target.GetBehavior<EntityBehaviorHealth>() ?? throw new InvalidOperationException("no health");
+                    float before = hp.Health;
+                    target.ReceiveDamage(dmgSrc, baseDmg);
                     var cs = target.GetBehavior<EntityBehaviorCombatState>();
+                    var atkCs = pl.Entity.GetBehavior<EntityBehaviorCombatState>();
                     return new
                     {
                         kind = FangForgeArmorMatrix.ClassifyProjectileKind(proj),
+                        resolvedDmgType = resolvedDmgType.ToString(),
                         delta = before - hp.Health,
                         deflected = cs?.LastIncomingMatchup.Deflected ?? false,
-                        mult = cs?.LastIncomingMatchup.DamageMultiplier ?? 1f
+                        mult = cs?.LastIncomingMatchup.DamageMultiplier ?? 1f,
+                        attackerCounterReady = atkCs?.HasCounterWindow() ?? false
                     };
                 }
 

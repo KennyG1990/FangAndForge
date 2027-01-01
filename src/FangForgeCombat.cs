@@ -365,6 +365,7 @@ namespace FangAndForge
             if (isToppled) dmgMult *= 1.18f;
 
             bool isCounter = attacker?.GetBehavior<EntityBehaviorCombatState>()?.HasCounterWindow() ?? false;
+            var attackerCombat = attacker?.GetBehavior<EntityBehaviorCombatState>();
 
             // P06 Tactical Enemy Shield Guard: Slash/Pierce deflects with sparks; Blunt/Explosive/Counterstrike shatters guard!
             if (AiTaskShieldGuard.IsEntityGuarding(entity))
@@ -380,7 +381,7 @@ namespace FangAndForge
                     entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/crusher-impact1"), entity, null, true, 20f);
                     if (attackerPlayer != null)
                     {
-                        var cs = attacker?.GetBehavior<EntityBehaviorCombatState>();
+                        var cs = attackerCombat;
                         FangForgeCombatManager.SendFeedback(attackerPlayer, new CombatFeedbackPacket
                         {
                             EventKind = "guard_break",
@@ -405,7 +406,7 @@ namespace FangAndForge
                     entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/anvilhit1"), entity, null, true, 18f);
                     if (attackerPlayer != null)
                     {
-                        var cs = attacker?.GetBehavior<EntityBehaviorCombatState>();
+                        var cs = attackerCombat;
                         FangForgeCombatManager.SendFeedback(attackerPlayer, new CombatFeedbackPacket
                         {
                             EventKind = "armor_deflect",
@@ -428,6 +429,7 @@ namespace FangAndForge
                 var defenderArmor = FangForgeArmorMatrix.ClassifyDefenderArmor(entity);
                 var projMatch = FangForgeArmorMatrix.EvaluateProjectileMatchup(proj, defenderArmor, isCounter);
                 dmgMult *= projMatch.DamageMultiplier;
+                if (isCounter) attackerCombat?.ConsumeCounterWindow();
                 if (projMatch.Deflected)
                 {
                     EntityBehaviorCombatState.SpawnSparks(entity.World, entity.Pos.XYZ.Add(0, 0.85, 0), ColorUtil.ToRgba(235, 255, 184, 96), 10);
@@ -671,10 +673,18 @@ namespace FangAndForge
 
             // Explicit non-Blunt damage types (SlashingAttack, PiercingAttack, Fire, Heat, Frost, Poison, Electricity, Acid, Crushing, Explosion) keep their explicit type.
             if (dtype != EnumDamageType.BluntAttack || src?.Source == EnumDamageSource.Explosion) return;
-            if (src?.SourceEntity is EntityProjectile)
+            if (src?.SourceEntity is EntityProjectile proj)
             {
-                isPierce = true;
-                isBlunt = false;
+                if (FangForgeArmorMatrix.ClassifyProjectileKind(proj) == "sling")
+                {
+                    isBlunt = true;
+                    isPierce = false;
+                }
+                else
+                {
+                    isPierce = true;
+                    isBlunt = false;
+                }
                 return;
             }
 
