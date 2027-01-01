@@ -124,6 +124,12 @@ namespace FangAndForge
             return !string.IsNullOrEmpty(owner);
         }
 
+        public bool IsDomesticatedLivestock() =>
+            entity.WatchedAttributes.GetInt("generation", 0) >= 3;
+
+        public bool ShouldSuppressCrownDrops() =>
+            (profile != null && profile.SuppressCrownOnBonded && IsBondedAnimal()) || IsDomesticatedLivestock();
+
         public override void OnEntityDeath(DamageSource damageSourceForDeath)
         {
             base.OnEntityDeath(damageSourceForDeath);
@@ -157,6 +163,7 @@ namespace FangAndForge
             var rand = entity.World.Rand;
             float scale = ResolveScale();
             CrownTier crown = EvaluateCrown(scale);
+            bool suppressCrown = ShouldSuppressCrownDrops();
             var results = new List<ItemStack>();
             var codes = new List<string>();
 
@@ -166,7 +173,7 @@ namespace FangAndForge
 
             foreach (var entry in source)
             {
-                if (!PassesGate(entry, crown, scale, bonded: false)) continue;
+                if (!PassesGate(entry, crown, scale, bonded: suppressCrown)) continue;
                 bool isDelicate = entry.Code.Contains("pelt") || entry.Code.Contains("hide") || entry.Code.Contains("silk") ||
                                   entry.Code.Contains("gland") || entry.Code.Contains("sac") || entry.Code.Contains("lens") ||
                                   entry.Code.Contains("bladder") || entry.Code.Contains("gem") || entry.Code.Contains("pearl");
@@ -180,7 +187,7 @@ namespace FangAndForge
 
             // Reward hunters who broke parts before capturing with a bonus Bone/Marrow Armor Sphere!
             int brokenCount = entity.GetBehavior<EntityBehaviorMonsterCombat>()?.BrokenParts.Count ?? 0;
-            if (brokenCount >= 1)
+            if (!suppressCrown && brokenCount >= 1)
             {
                 string sphereCode = brokenCount >= 2 ? "fangforge:armorsphere-marrow" : "fangforge:armorsphere-bone";
                 AddDropMerged(results, codes, new DropEntry { Code = sphereCode, Rarity = "uncommon", QtyMin = 1, QtyMax = 1, Chance = 1f }, 1, scale, crown, byPlayer);
@@ -207,7 +214,7 @@ namespace FangAndForge
             var rand = entity.World.Rand;
             float scale = ResolveScale();
             CrownTier crown = EvaluateCrown(scale);
-            bool bonded = profile.SuppressCrownOnBonded && IsBondedAnimal();
+            bool bonded = ShouldSuppressCrownDrops();
             bool partBreak = entity.WatchedAttributes.GetBool(AttrPartBreak, false);
 
             float yieldMult = crown switch
@@ -375,7 +382,7 @@ namespace FangAndForge
 
         static bool PassesGate(DropEntry entry, CrownTier crown, float scale, bool bonded)
         {
-            if (bonded && entry.Rarity is "mantle" or "ancient") return false;
+            if (bonded && (entry.Rarity is "mantle" or "ancient" || entry.StampTrophyRecord)) return false;
             if (entry.MinScale > 0f && scale < entry.MinScale) return false;
             return (entry.MinCrown?.ToLowerInvariant()) switch
             {
@@ -411,11 +418,14 @@ namespace FangAndForge
         {
             base.GetInfoText(infotext);
             if (profile == null) return;
-            float s = ResolveScale();
-            CrownTier c = EvaluateCrown(s);
-            if (c is CrownTier.Ancient or CrownTier.Gold or CrownTier.Silver or CrownTier.Mini)
+            if (!ShouldSuppressCrownDrops())
             {
-                infotext.AppendLine($"Hunt Crown: {FormatCrownName(c)} ({s:0.00}×)");
+                float s = ResolveScale();
+                CrownTier c = EvaluateCrown(s);
+                if (c is CrownTier.Ancient or CrownTier.Gold or CrownTier.Silver or CrownTier.Mini)
+                {
+                    infotext.AppendLine($"Hunt Crown: {FormatCrownName(c)} ({s:0.00}×)");
+                }
             }
             if (entity.WatchedAttributes.GetBool(AttrPartBreak, false))
             {

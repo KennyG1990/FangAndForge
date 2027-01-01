@@ -47,11 +47,68 @@ namespace FangAndForge
         public static string[] GetSockets(ItemStack stack) =>
             (stack?.Attributes?[AttrSockets] as StringArrayAttribute)?.value ?? Array.Empty<string>();
 
-        int GetMaxSocketsForRank(ItemStack stack, int rank)
+        public static int GetMaxSocketsForRank(ICoreAPI api, ItemStack stack, int rank)
         {
-            var line = FangForgeSystem.GetRegistry(api)?.WeaponLines.TryGetValue(collObj.Code?.ToString() ?? "", out var wl) == true ? wl : null;
+            string code = stack?.Collectible?.Code?.ToString() ?? "";
+            var line = FangForgeSystem.GetRegistry(api)?.WeaponLines.TryGetValue(code, out var wl) == true ? wl : null;
             var rdef = line?.Ranks?.FirstOrDefault(r => r.Rank == rank);
             return rdef?.Sockets ?? Math.Min(3, rank);
+        }
+
+        public static int GetMaxMajorSocketsForRank(ICoreAPI api, ItemStack stack, int rank)
+        {
+            string code = stack?.Collectible?.Code?.ToString() ?? "";
+            var line = FangForgeSystem.GetRegistry(api)?.WeaponLines.TryGetValue(code, out var wl) == true ? wl : null;
+            var rdef = line?.Ranks?.FirstOrDefault(r => r.Rank == rank);
+            if (rdef != null) return Math.Max(0, rdef.MajorSockets);
+            return rank >= 4 ? 2 : (rank >= 3 ? 1 : 0);
+        }
+
+        public static bool IsMajorJewel(ICoreAPI api, string jewelCode)
+        {
+            if (string.IsNullOrEmpty(jewelCode)) return false;
+            var reg = FangForgeSystem.GetRegistry(api);
+            if (reg != null && reg.Jewels.TryGetValue(jewelCode, out var jdef))
+            {
+                return string.Equals(jdef.SlotSize, "major", StringComparison.OrdinalIgnoreCase);
+            }
+            return false;
+        }
+
+        public static bool CanSocketJewel(ICoreAPI api, ItemStack weaponStack, string jewelCode, out string denyReason)
+        {
+            denyReason = "";
+            if (weaponStack == null || string.IsNullOrEmpty(jewelCode))
+            {
+                denyReason = "Missing weapon or jewel.";
+                return false;
+            }
+            int rank = GetRank(weaponStack);
+            var existing = GetSockets(weaponStack);
+            int maxSockets = GetMaxSocketsForRank(api, weaponStack, rank);
+            if (existing.Length >= maxSockets)
+            {
+                denyReason = $"All {maxSockets} Trophy Socket(s) on {weaponStack.GetName()} are full (upgrade Rank to unlock more).";
+                return false;
+            }
+
+            if (IsMajorJewel(api, jewelCode))
+            {
+                int maxMajor = GetMaxMajorSocketsForRank(api, weaponStack, rank);
+                int usedMajor = 0;
+                foreach (var s in existing)
+                {
+                    if (IsMajorJewel(api, s)) usedMajor++;
+                }
+                if (usedMajor >= maxMajor)
+                {
+                    denyReason = maxMajor <= 0
+                        ? $"Major Trophy Jewels require a Major Socket (upgrade {weaponStack.GetName()} to Rank III+)."
+                        : $"All {maxMajor} Major Socket(s) on {weaponStack.GetName()} are already occupied.";
+                    return false;
+                }
+            }
+            return true;
         }
 
         public override float GetAttackPower(ItemStack itemstack, float baseAttackPower, ref EnumHandling bhHandling)
@@ -132,15 +189,15 @@ namespace FangAndForge
 
                 if (jewelSlot?.Itemstack != null)
                 {
-                    int maxSockets = GetMaxSocketsForRank(inputWeapon, prevRank);
-                    if (prevSockets.Count >= maxSockets)
+                    string jcode = jewelSlot.Itemstack.Collectible.Code.ToString();
+                    if (!CanSocketJewel(api, inputWeapon, jcode, out _))
                     {
-                        // Full sockets: refuse crafting output cleanly so existing jewels are NEVER destroyed!
+                        // Full sockets or missing Major socket capacity: refuse crafting cleanly so existing jewels are NEVER destroyed!
                         outputSlot.Itemstack = null;
                         bhHandling = EnumHandling.PreventSubsequent;
                         return;
                     }
-                    prevSockets.Add(jewelSlot.Itemstack.Collectible.Code.ToString());
+                    prevSockets.Add(jcode);
                     outputSlot.Itemstack.Attributes.SetInt(AttrRank, prevRank);
                 }
                 else if (upgradeSlot?.Itemstack != null)
@@ -182,7 +239,7 @@ namespace FangAndForge
             if (inputWeapon != null)
             {
                 int prevRank = GetRank(inputWeapon);
-                if (jewelSlot?.Itemstack != null && GetSockets(inputWeapon).Length >= GetMaxSocketsForRank(inputWeapon, prevRank))
+                if (jewelSlot?.Itemstack != null && !CanSocketJewel(api, inputWeapon, jewelSlot.Itemstack.Collectible.Code?.ToString(), out _))
                 {
                     bhHandling = EnumHandling.PreventDefault;
                     return true;
@@ -223,17 +280,40 @@ namespace FangAndForge
             };
             dsc.AppendLine($"Fang & Forge: {rankName}");
 
-            var reg = FangForgeSystem.GetRegistry(api ?? world?.Api);
+            var useApi = api ?? world?.Api;
+            var reg = FangForgeSystem.GetRegistry(useApi);
             var line = reg?.WeaponLines.TryGetValue(collObj.Code?.ToString() ?? "", out var wl) == true ? wl : null;
             var rdef = line?.Ranks?.FirstOrDefault(r => r.Rank == rank);
-            int maxSockets = rdef?.Sockets ?? Math.Min(3, rank);
+            int maxSockets = GetMaxSocketsForRank(useApi, st, rank);
+            int maxMajor = GetMaxMajorSocketsForRank(useApi, st, rank);
             if (rdef != null)
             {
                 dsc.AppendLine($"Forged Attack Power: {rdef.Damage:0.0} (Tier {rdef.Tier})");
             }
 
             var sockets = GetSockets(st);
-            dsc.AppendLine($"Trophy Sockets ({sockets.Length}/{maxSockets}): {(sockets.Length == 0 ? "Empty" : string.Join(", ", sockets.Select(FormatJewelName)))}");
+            string majorInfo = maxMajor > 0 ? $" · {maxMajor} Major" : "";
+            dsc.AppendLine($"Trophy Sockets ({sockets.Length}/{maxSockets}{majorInfo}): {(sockets.Length == 0 ? "Empty" : string.Join(", ", sockets.Select(FormatJewelName)))}");
+
+            if (reg != null && sockets.Length > 0)
+            {
+                double warmthSum = 0.0;
+                foreach (var jc in sockets)
+                {
+                    if (reg.Jewels.TryGetValue(jc, out var jdef) && jdef.Traits != null)
+                    {
+                        foreach (var jt in jdef.Traits)
+                        {
+                            if (string.Equals(jt.Type, "warmth", StringComparison.OrdinalIgnoreCase))
+                                warmthSum += jt.Value;
+                        }
+                    }
+                }
+                if (warmthSum > 0.05)
+                {
+                    dsc.AppendLine($"Socketed Warmth: +{warmthSum:0.0}°C cold resilience while equipped");
+                }
+            }
 
             if (line?.InnateTraits != null && line.InnateTraits.Count > 0)
             {
@@ -447,17 +527,36 @@ namespace FangAndForge
 
         public override string PropertyName() => "fangforgearmorsets";
 
+        public override void OnEntityDespawn(EntityDespawnData despawn)
+        {
+            if (entity?.Stats != null)
+            {
+                foreach (var stat in appliedStats2) entity.Stats.Remove(stat, StatKey2pc);
+                foreach (var stat in appliedStats3) entity.Stats.Remove(stat, StatKey3pc);
+            }
+            appliedStats2.Clear();
+            appliedStats3.Clear();
+            lastEquipmentSig = "";
+            base.OnEntityDespawn(despawn);
+        }
+
         public override void OnGameTick(float dt)
         {
             base.OnGameTick(dt);
             if (entity.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
+            if (FangForgeSystem.IsVillagerLinkDisabled(entity.Api)) return;
             tickAccum += dt;
             if (tickAccum < 1.0f) return;
             tickAccum = 0f;
 
             var ep = entity as EntityPlayer;
             var reg = FangForgeSystem.GetRegistry(entity.Api);
-            if (ep?.Player == null || reg == null || reg.ArmorSets.Count == 0) return;
+            if (ep?.Player == null || reg == null) return;
+
+            // Apply passive cold-resilience warmth from socketed Frostguard/warmth jewels and Bearskin Hearth Rugs!
+            ApplyPassiveWarmth(ep, reg);
+
+            if (reg.ArmorSets.Count == 0) return;
 
             var charInv = ep.Player.InventoryManager?.GetOwnInventory(GlobalConstants.characterInvClassName);
             if (charInv == null) return;
@@ -518,6 +617,55 @@ namespace FangAndForge
                 float avgLevel = levelSums[kv.Key] / (float)pieces;
                 InvokeCustomHook(set.Bonus2pc, set.SetId, pieces, avgLevel, ep, hooks);
                 if (pieces >= 3) InvokeCustomHook(set.Bonus3pc, set.SetId, pieces, avgLevel, ep, hooks);
+            }
+        }
+
+        void ApplyPassiveWarmth(EntityPlayer ep, FangForgeRegistry reg)
+        {
+            double warmthPoints = 0.0;
+            void ScanStack(ItemStack st)
+            {
+                if (st?.Collectible == null) return;
+                foreach (var jc in CollectibleBehaviorFangWeapon.GetSockets(st))
+                {
+                    if (reg.Jewels.TryGetValue(jc, out var jdef) && jdef.Traits != null)
+                    {
+                        foreach (var tr in jdef.Traits)
+                        {
+                            if (string.Equals(tr.Type, "warmth", StringComparison.OrdinalIgnoreCase) && tr.Value > 0.0)
+                                warmthPoints += tr.Value;
+                        }
+                    }
+                }
+            }
+
+            ScanStack(ep.RightHandItemSlot?.Itemstack);
+            ScanStack(ep.LeftHandItemSlot?.Itemstack);
+
+            // Bearskin / Polar Hearth Rug floor insulation warmth while standing/resting on a rug
+            var ba = ep.World?.BlockAccessor;
+            if (ba != null)
+            {
+                var bp = ep.Pos.AsBlockPos;
+                var atFeet = ba.GetBlock(bp);
+                string fcode = atFeet?.Code?.Path ?? "";
+                if (!fcode.Contains("hearthrug"))
+                {
+                    var below = ba.GetBlock(new BlockPos(bp.X, bp.Y - 1, bp.Z, bp.dimension));
+                    fcode = below?.Code?.Path ?? "";
+                }
+                if (fcode.Contains("hearthrug-polar")) warmthPoints += 4.0;
+                else if (fcode.Contains("hearthrug")) warmthPoints += 2.5;
+            }
+
+            if (warmthPoints > 0.05)
+            {
+                var bt = ep.GetBehavior<Vintagestory.GameContent.EntityBehaviorBodyTemperature>();
+                if (bt != null && bt.CurBodyTemperature < 36.7f)
+                {
+                    float delta = GameMath.Clamp((float)(warmthPoints * 0.045), 0.05f, 0.25f);
+                    bt.CurBodyTemperature = Math.Min(36.9f, bt.CurBodyTemperature + delta);
+                }
             }
         }
 

@@ -587,6 +587,202 @@ namespace FangForgeMpClient
             alpha.SendBlockInteract(plaqueX, plaqueY, plaqueZ);
             alpha.WaitForChatContaining("Mounted", 3000);
 
+            // Verify zero-DLL plaque-mounted event bus fired cleanly!
+            var plaqueEv = alpha.Probe("plaque_events");
+            Check((plaqueEv["count"]?.Value<int>() ?? 0) >= 2
+                  && plaqueEv["crown"]?.Value<string>() == "gold"
+                  && plaqueEv["species"]?.Value<string>() == "game:bear-brown-adult-male",
+                "Zero-DLL Event Bus: BlockEntityTrophyPlaque published fangforge:plaque-mounted event on mount",
+                $"events={plaqueEv["count"]}, crown={plaqueEv["crown"]}, species={plaqueEv["species"]}");
+
+            // =========================================================================
+            // T10b: Major Jewel Sockets, Chisel Extraction, Warmth, Weaknesses & Livestock Suppression
+            // =========================================================================
+            Section("T10b — Major Jewel Sockets, Chisel Extraction, Warmth, Weaknesses & Livestock Rules");
+            alpha.Probe($"tp HunterAlpha {anvilX + 0.5} {AY} {anvilZ + 1.5}");
+            alpha.Probe("clear_inv HunterAlpha");
+
+            // 1. Negative (Grid Crafting): Rank I Falx (majorSockets: 0) MUST refuse Major jewel (jewel-horrorsbane) without consuming it
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 1");
+            var gridMajorRefuse = alpha.Probe("craft_upgrade HunterAlpha 0 1");
+            Check(gridMajorRefuse["refused"]?.Value<bool>() == true
+                  && (gridMajorRefuse["sockets"]?.ToObject<string[]>()?.Length ?? -1) == 0
+                  && gridMajorRefuse["bQtyRemaining"]?.Value<int>() == 1,
+                "Negative (Grid): Rank I Falx (0 Major sockets) refuses Major Jewel without destroying jewel");
+
+            // 2. Negative (Real TCP Anvil): Rank I Falx MUST refuse Major jewel on Upgrade Anvil without consuming it
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 left");
+            alpha.SelectHotbarSlot(0);
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string majorAnvilDeny = alpha.WaitForChatContaining("Major Socket", 3000);
+            var pAfterMajorDeny = alpha.Probe("player HunterAlpha");
+            Check(majorAnvilDeny != null
+                  && (pAfterMajorDeny["mainSockets"]?.ToObject<string[]>()?.Length ?? -1) == 0
+                  && pAfterMajorDeny["offQty"]?.Value<int>() == 1,
+                "Negative (Anvil TCP): Rank I Falx refuses Major Trophy Jewel & preserves off-hand jewel");
+
+            // 3. Positive (Real TCP Anvil): Upgrade Falx to Rank III (majorSockets: 1) -> Major Jewel sockets cleanly!
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 2 left");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ); // Rank I -> II
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ); // Rank II -> III
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 left");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string majorOkMsg = alpha.WaitForChatContaining("Socketed", 3000);
+            var pRank3Major = alpha.Probe("player HunterAlpha");
+            Check(majorOkMsg != null && pRank3Major["mainRank"]?.Value<int>() == 3
+                  && (pRank3Major["mainSockets"]?.ToObject<string[]>()?.Contains("fangforge:jewel-horrorsbane") ?? false),
+                "Positive (Anvil TCP): Rank III Falx unlocks 1 Major Socket and accepts Horror's Bane Jewel");
+
+            // 4. Negative (Major Cap at Rank III = 1): Second Major Jewel MUST be refused even though 1 total socket remains!
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-wyrmslayer 1 left");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string secondMajorDeny = alpha.WaitForChatContaining("Major Socket", 3000);
+            var pAfter2ndMajor = alpha.Probe("player HunterAlpha");
+            Check(secondMajorDeny != null
+                  && (pAfter2ndMajor["mainSockets"]?.ToObject<string[]>()?.Length ?? 0) == 1
+                  && pAfter2ndMajor["offQty"]?.Value<int>() == 1,
+                "Negative (Anvil TCP): Rank III Falx (max 1 Major) refuses 2nd Major Jewel while keeping total slot free");
+
+            // 5. Non-Destructive Chisel Jewel Extraction on Upgrade Anvil (Positive + Negative!)
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 2 left");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Socketed", 3000);
+            alpha.Probe("set_dur HunterAlpha 0 222");
+            alpha.Probe("give HunterAlpha item:game:chisel-iron 1 left");
+            int chiselDurBefore = alpha.Probe("player HunterAlpha")["offDur"].Value<int>();
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string extractMsg = alpha.WaitForChatContaining("Extracted", 3000);
+            var pAfterExtract = alpha.Probe("player HunterAlpha");
+            int jewelInvCount = alpha.Probe("count_inv HunterAlpha fangforge:jewel-horrorsbane")["total"].Value<int>();
+            Check(extractMsg != null
+                  && pAfterExtract["mainRank"]?.Value<int>() == 3
+                  && pAfterExtract["mainDur"]?.Value<int>() == 222
+                  && (pAfterExtract["mainSockets"]?.ToObject<string[]>()?.Length ?? -1) == 0
+                  && jewelInvCount >= 1
+                  && pAfterExtract["offDur"]?.Value<int>() == chiselDurBefore - 1,
+                "Positive (Anvil TCP): Chisel cleanly extracts Horror's Bane Jewel, preserves Rank III & durability 222, costs 1 chisel durability",
+                $"dur={pAfterExtract["mainDur"]}, jewelInInv={jewelInvCount}, chiselDur={chiselDurBefore}->{pAfterExtract["offDur"]}");
+
+            // Negative Chisel extraction on 0 sockets -> refuses cleanly with 0 chisel durability cost!
+            int chiselDurEmptyBefore = pAfterExtract["offDur"].Value<int>();
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string extractEmptyMsg = alpha.WaitForChatContaining("no socketed Trophy Jewels", 3000);
+            int chiselDurEmptyAfter = alpha.Probe("player HunterAlpha")["offDur"].Value<int>();
+            Check(extractEmptyMsg != null && chiselDurEmptyAfter == chiselDurEmptyBefore,
+                "Negative (Anvil TCP): Chisel on weapon with 0 sockets refuses cleanly with 0 chisel durability damage");
+
+            // 6. Passive Warmth: Frostguard Jewel (+2.0) & Polar Bearskin Hearth Rug (+4.0) vs simultaneous HunterBravo control at 34.0°C
+            int rugX = AX - 4, rugY = AY, rugZ = AZ - 2;
+            alpha.Probe($"setblock {rugX} {rugY} {rugZ} fangforge:hearthrug-polar");
+            alpha.Probe("clear_inv HunterAlpha");
+            bravo.Probe("clear_inv HunterBravo");
+            bravo.Probe($"tp HunterBravo {AX + 2.5} {AY} {AZ + 0.5}");
+
+            // Equip weapon socketed with Frostguard Jewel (`warmth: 2.0`) on HunterAlpha while HunterBravo stays unarmed
+            alpha.Probe($"tp HunterAlpha {anvilX + 0.5} {AY} {anvilZ + 1.5}");
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-frostguard 1 left");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Socketed", 3000);
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5}");
+            alpha.Probe("body_temp HunterAlpha 34.0");
+            bravo.Probe("body_temp HunterBravo 34.0");
+            Thread.Sleep(2400);
+            float frostguardTemp = alpha.Probe("body_temp HunterAlpha")["bodyTemp"].Value<float>();
+            float controlTemp1 = bravo.Probe("body_temp HunterBravo")["bodyTemp"].Value<float>();
+            float frostGain = frostguardTemp - controlTemp1;
+            Check(frostGain >= 0.08f,
+                "Positive: Socketed Frostguard Jewel (warmth) boosts native EntityBehaviorBodyTemperature above simultaneous control",
+                $"frostguard={frostguardTemp:0.000}°C vs control={controlTemp1:0.000}°C (gain=+{frostGain:0.000}°C)");
+
+            // Stand on Polar Bearskin Hearth Rug with empty hands (`+4.0` floor insulation warmth) vs simultaneous HunterBravo control
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe($"tp HunterAlpha {rugX + 0.5} {rugY} {rugZ + 0.5}");
+            alpha.Probe("body_temp HunterAlpha 34.0");
+            bravo.Probe("body_temp HunterBravo 34.0");
+            Thread.Sleep(2400);
+            float rugTemp = alpha.Probe("body_temp HunterAlpha")["bodyTemp"].Value<float>();
+            float controlTemp2 = bravo.Probe("body_temp HunterBravo")["bodyTemp"].Value<float>();
+            float rugGain = rugTemp - controlTemp2;
+            Check(rugGain >= 0.16f && rugGain > frostGain,
+                "Positive: Standing on Polar Bearskin Hearth Rug boosts native body temperature insulation above control & Frostguard",
+                $"polarRug={rugTemp:0.000}°C vs control={controlTemp2:0.000}°C (gain=+{rugGain:0.000}°C > frostGain=+{frostGain:0.000}°C)");
+            alpha.Probe("body_temp HunterAlpha 37.0");
+            bravo.Probe("body_temp HunterBravo 37.0");
+            alpha.Probe($"setblock {rugX} {rugY} {rugZ} air");
+
+            // 7. CombatProfile.Weaknesses (+12% Tactical Weakness Damage on Wolf: weaknesses = ["slash"])
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5}");
+            var weakWolfA = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 0.5} {AY} {AZ + 3.0} 1.0 25");
+            var weakWolfB = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 2.5} {AY} {AZ + 3.0} 1.0 25");
+            long wwAId = weakWolfA["entityId"].Value<long>();
+            long wwBId = weakWolfB["entityId"].Value<long>();
+            var slashHit = alpha.Probe($"damage {wwAId} {alphaEid} SlashingAttack 5.0 0 0.5 0");
+            var bluntHit = alpha.Probe($"damage {wwBId} {alphaEid} BluntAttack 5.0 0 0.5 0");
+            var wwAInfo = alpha.Probe($"entity {wwAId}");
+            var wwBInfo = alpha.Probe($"entity {wwBId}");
+            float slashDelta = slashHit["delta"].Value<float>();
+            float bluntDelta = bluntHit["delta"].Value<float>();
+            Check(wwAInfo["lastWeakness"]?.Value<string>() == "slash"
+                  && string.IsNullOrEmpty(wwBInfo["lastWeakness"]?.Value<string>())
+                  && slashDelta > bluntDelta * 1.08f,
+                "CombatProfile.Weaknesses: Wolf (weak to slash) takes +12% tactical weakness damage vs non-weakness blunt",
+                $"slash={slashDelta:0.00} (weak={wwAInfo["lastWeakness"]}) vs blunt={bluntDelta:0.00} (weak='{wwBInfo["lastWeakness"]}')");
+            alpha.Probe($"damage {wwAId} 0 Crushing 999 0 0.5 0");
+            alpha.Probe($"damage {wwBId} 0 Crushing 999 0 0.5 0");
+
+            // 8. Domesticated Livestock (generation >= 3) Crown Suppression vs Wild (generation 0)
+            var wildRam = alpha.Probe($"spawn game:sheep-bighorn-adult-male {AX + 4.5} {AY} {AZ + 3.0} 1.24 25");
+            long wildRamId = wildRam["entityId"].Value<long>();
+            var wildRamInfo = alpha.Probe($"entity {wildRamId}");
+            Check(wildRamInfo["suppressCrown"]?.Value<bool>() == false
+                  && (wildRamInfo["infoText"]?.Value<string>()?.Contains("Hunt Crown: Gold Crown") ?? false),
+                "Positive (Wild Gen 0): Wild Gold Crown Bighorn Ram displays Hunt Crown & allows Crown drops");
+            alpha.Probe($"damage {wildRamId} 0 Crushing 999 0 0.5 0");
+
+            var farmRam = alpha.Probe($"spawn game:sheep-bighorn-adult-male {AX + 6.5} {AY} {AZ + 3.0} 1.24 25");
+            long farmRamId = farmRam["entityId"].Value<long>();
+            var farmGenRes = alpha.Probe($"set_gen {farmRamId} 3");
+            var farmRamInfo = alpha.Probe($"entity {farmRamId}");
+            // Break head on gen-3 farm ram -> mid-fight ramhorn drop MUST be suppressed!
+            alpha.Probe($"damage {farmRamId} {alphaEid} BluntAttack 14.0 local_head");
+            var farmMidDrops = alpha.Probe($"count_drops {AX + 6.5} {AY} {AZ + 3.0} 4");
+            bool farmDroppedHorn = farmMidDrops["items"]?.Any(i => i["code"]?.Value<string>() == "fangforge:ungulate-ramhorn") ?? false;
+            // Kill & carve gen-3 farm ram -> MUST yield zero Crown-stamped or ancient trophies!
+            alpha.Probe($"damage {farmRamId} {alphaEid} BluntAttack 999 0 0.5 0");
+            var farmCarve = alpha.Probe($"carve HunterAlpha {farmRamId}");
+            bool anyFarmCrownOrAncient = farmCarve["items"]?.Any(i =>
+                !string.IsNullOrEmpty(i["crown"]?.Value<string>())
+                || i["code"]?.Value<string>() == "fangforge:ungulate-monarchheart"
+                || i["code"]?.Value<string>() == "fangforge:ungulate-ramhorn") ?? false;
+            Check(farmGenRes["suppressCrown"]?.Value<bool>() == true
+                  && !(farmRamInfo["infoText"]?.Value<string>()?.Contains("Hunt Crown:") ?? true)
+                  && !farmDroppedHorn
+                  && !anyFarmCrownOrAncient,
+                "Negative (Farm Gen 3 Livestock): Generation 3 Bighorn Ram suppresses Hunt Crown HUD, mid-fight horn drops, and Crown/Ancient carves",
+                $"gen={farmGenRes["generation"]}, midHorn={farmDroppedHorn}, crownOrAncientCarve={anyFarmCrownOrAncient}");
+
+            alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
+
             // =========================================================================
             // T11: P06 Spike 0.1 — 50-Cycle Attack/Guard/Offhand-Swap & Lag-Tolerant Timed Parry (100ms Latency)
             // =========================================================================
@@ -707,7 +903,9 @@ namespace FangForgeMpClient
                 "Spike 0.2 Wall-Clank: Wide Spear sweep inside 1-block stone tunnel clanks off stone with 0 ghost damage");
 
             // Narrow THRUST + immediate back-to-back spam packet (0ms apart): 1st MUST hit cleanly, 2nd MUST be rejected by server cooldown!
-            Thread.Sleep(420);
+            Thread.Sleep(450);
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe($"tp HunterAlpha {tunX + 0.5} {tunY} {tunZ + 0.5} 0 {GameMath.PI}");
             alpha.Probe($"tp_entity {tunDrifterId} {tunX + 0.5} {tunY} {tunZ + 2.2}");
             alpha.DrainFeedback();
             alpha.SendCombatSwing(SwingDirection.Thrust, 0f, GameMath.PI, 0);
@@ -1367,6 +1565,31 @@ namespace FangForgeMpClient
             Check(aetherMob["hasHarvest"]?.Value<bool>() == true && aetherMob["hasCombat"]?.Value<bool>() == true,
                 "Co-enabled Aetherkin Aurelung receives Fang & Forge CrownHarvest + MonsterCombat cleanly",
                 $"family={aetherMob["family"]}, scale={aetherMob["scale"]:0.00}");
+
+            // Co-enabled Aetherkin Major Jewel socket enforcement (Rank I refused, Rank III accepted over real TCP Anvil!)
+            int coAnvilX = AX + 2, coAnvilY = AY, coAnvilZ = AZ - 2;
+            alpha.Probe($"setblock {coAnvilX} {coAnvilY} {coAnvilZ} fangforge:upgradeanvil");
+            alpha.Probe($"tp HunterAlpha {coAnvilX + 0.5} {AY} {coAnvilZ + 1.5}");
+            alpha.Probe("clear_inv HunterAlpha");
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:aetherkin:jewel-calderabreak 1 left");
+            alpha.SelectHotbarSlot(0);
+            alpha.DrainChat();
+            alpha.SendBlockInteract(coAnvilX, coAnvilY, coAnvilZ);
+            string aetherMajorDeny = alpha.WaitForChatContaining("Major Socket", 3000);
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 2 left");
+            alpha.SendBlockInteract(coAnvilX, coAnvilY, coAnvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.SendBlockInteract(coAnvilX, coAnvilY, coAnvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.Probe("give HunterAlpha item:aetherkin:jewel-calderabreak 1 left");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(coAnvilX, coAnvilY, coAnvilZ);
+            string aetherMajorOk = alpha.WaitForChatContaining("Socketed", 3000);
+            var coAfter = alpha.Probe("player HunterAlpha");
+            Check(aetherMajorDeny != null && aetherMajorOk != null
+                  && (coAfter["mainSockets"]?.ToObject<string[]>()?.Contains("aetherkin:jewel-calderabreak") ?? false),
+                "Co-enabled Aetherkin Major Jewel (jewel-calderabreak): refused on Rank I, socketed cleanly on Rank III via TCP Anvil");
         }
 
         static void RunRestingSuite(string host, int port)
@@ -1386,6 +1609,18 @@ namespace FangForgeMpClient
             var bear = alpha.Probe("spawn game:bear-brown-adult-male 512050 3 512050");
             Check(bear["hasHarvest"]?.Value<bool>() == false && bear["hasCombat"]?.Value<bool>() == false,
                 "When resting, Fang & Forge attaches zero combat/harvest behaviors to spawned beasts");
+
+            // Verify Upgrade Anvil interaction is cleanly suppressed while resting
+            alpha.Probe("setblock 512042 3 512038 fangforge:upgradeanvil");
+            alpha.Probe("tp HunterAlpha 512042.5 3 512039.5");
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 1 left");
+            alpha.SelectHotbarSlot(0);
+            alpha.SendBlockInteract(512042, 3, 512038);
+            Thread.Sleep(200);
+            var restAnvil = alpha.Probe("blockinfo 512042 3 512038");
+            Check(restAnvil["forgings"]?.Value<int>() == 0 && alpha.Probe("player HunterAlpha")["mainRank"]?.Value<int>() == 1,
+                "When resting, Upgrade Anvil performs 0 forgings and leaves weapon untouched");
         }
     }
 }

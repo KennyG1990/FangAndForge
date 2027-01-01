@@ -109,6 +109,22 @@ namespace FangAndForge
                     MarkDirty(true);
                     Api.World.PlaySoundAt(new AssetLocation("game:sounds/block/planks"), Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, null, true, 14f);
                     sp?.SendMessage(0, $"[Fang & Forge] Mounted {RecordItemName} on Trophy Plaque! ({FormatSummaryLine()})", EnumChatType.Notification);
+
+                    if (Api is ICoreServerAPI sapi && !FangForgeSystem.IsVillagerLinkDisabled(sapi))
+                    {
+                        var ev = new TreeAttribute();
+                        ev.SetString("species", RecordSpecies ?? "");
+                        ev.SetString("crownTier", RecordCrown ?? "");
+                        ev.SetFloat("scale", RecordScale);
+                        ev.SetFloat("lengthBlocks", RecordLength);
+                        ev.SetString("hunterName", RecordHunter ?? "");
+                        ev.SetString("playerUid", byPlayer.PlayerUID ?? "");
+                        ev.SetString("itemCode", single.Collectible?.Code?.ToString() ?? "");
+                        ev.SetInt("x", Pos.X);
+                        ev.SetInt("y", Pos.Y);
+                        ev.SetInt("z", Pos.Z);
+                        sapi.Event.PushEvent("fangforge:plaque-mounted", ev);
+                    }
                 }
                 return true;
             }
@@ -217,7 +233,7 @@ namespace FangAndForge
             {
                 string tier = (RecordCrown ?? "").ToLowerInvariant() switch
                 {
-                    "gold" => "gold",
+                    "gold" or "ancient" or "mini" => "gold",
                     "silver" => "silver",
                     _ => "standard"
                 };
@@ -294,9 +310,9 @@ namespace FangAndForge
 
     /// <summary>
     /// FF-SPEC-13: Interactive Hunter's Forge Upgrade Anvil (`fangforge:upgradeanvil`).
-    /// Hold a Fang &amp; Forge weapon or armor piece in your main hand and an Armor Sphere or
-    /// Trophy Jewel in your off-hand, then right-click the anvil to forge Rank I-IV upgrades,
-    /// Lv 1-5 armor upgrades, or Trophy Jewel sockets with durability ratio preservation.
+    /// Hold a Fang &amp; Forge weapon or armor piece in your main hand and an Armor Sphere,
+    /// Trophy Jewel, or Chisel in your off-hand, then right-click the anvil to forge Rank I-IV upgrades,
+    /// Lv 1-5 armor upgrades, Trophy Jewel socketing, or non-destructive Jewel extraction with durability preservation.
     /// </summary>
     public sealed class BlockUpgradeAnvil : Block
     {
@@ -326,11 +342,12 @@ namespace FangAndForge
             var sp = byPlayer as IServerPlayer;
 
             if (Api.Side != EnumAppSide.Server) return true;
+            if (FangForgeSystem.IsVillagerLinkDisabled(Api)) return true;
 
             if (mainStack?.Collectible == null)
             {
                 sp?.SendMessage(0,
-                    $"[Hunter's Anvil] Hold a Fang & Forge weapon or armor piece in your main hand and an Armor Sphere or Trophy Jewel in your off-hand, then right-click to forge. (Total forgings: {ForgingsCompleted})",
+                    $"[Hunter's Anvil] Hold a Fang & Forge weapon or armor piece in your main hand and an Armor Sphere, Trophy Jewel, or Chisel in your off-hand, then right-click to forge. (Total forgings: {ForgingsCompleted})",
                     EnumChatType.Notification);
                 return true;
             }
@@ -348,20 +365,60 @@ namespace FangAndForge
             string offCode = offStack?.Collectible?.Code?.ToString() ?? "";
             bool isSphere = offCode.Contains("armorsphere-", StringComparison.OrdinalIgnoreCase);
             bool isJewel = offCode.Contains(":jewel-", StringComparison.OrdinalIgnoreCase);
+            bool isChisel = offStack?.Collectible?.Tool == EnumTool.Chisel
+                            || (!isSphere && !isJewel && offCode.Contains("chisel", StringComparison.OrdinalIgnoreCase));
 
             if (isWeapon)
             {
                 int rank = CollectibleBehaviorFangWeapon.GetRank(mainStack);
                 var sockets = CollectibleBehaviorFangWeapon.GetSockets(mainStack);
-                var reg = FangForgeSystem.GetRegistry(Api);
-                var line = reg?.WeaponLines.TryGetValue(mainStack.Collectible.Code?.ToString() ?? "", out var wl) == true ? wl : null;
-                int maxSockets = line?.Ranks?.FirstOrDefault(r => r.Rank == rank)?.Sockets ?? Math.Min(3, rank);
+                int maxSockets = CollectibleBehaviorFangWeapon.GetMaxSocketsForRank(Api, mainStack, rank);
+                int maxMajor = CollectibleBehaviorFangWeapon.GetMaxMajorSocketsForRank(Api, mainStack, rank);
 
                 if (offStack == null)
                 {
+                    string majorTag = maxMajor > 0 ? $" · {maxMajor} Major" : "";
                     sp?.SendMessage(0,
-                        $"[Hunter's Anvil] {mainStack.GetName()} — Rank {rank}/4 · Sockets {sockets.Length}/{maxSockets}. Hold an Armor Sphere or Trophy Jewel in your off-hand and right-click to forge!",
+                        $"[Hunter's Anvil] {mainStack.GetName()} — Rank {rank}/4 · Sockets {sockets.Length}/{maxSockets}{majorTag}. Hold an Armor Sphere, Trophy Jewel, or Chisel in your off-hand and right-click!",
                         EnumChatType.Notification);
+                    return true;
+                }
+
+                if (isChisel)
+                {
+                    if (sockets.Length == 0)
+                    {
+                        sp?.SendMessage(0, $"[Hunter's Anvil] {mainStack.GetName()} has no socketed Trophy Jewels to extract.", EnumChatType.Notification);
+                        return true;
+                    }
+                    string poppedCode = sockets[sockets.Length - 1];
+                    var poppedItem = Api.World.GetItem(new AssetLocation(poppedCode));
+                    if (poppedItem == null)
+                    {
+                        sp?.SendMessage(0, $"[Hunter's Anvil] Could not resolve socketed jewel item ({poppedCode}).", EnumChatType.Notification);
+                        return true;
+                    }
+
+                    var remaining = new string[sockets.Length - 1];
+                    Array.Copy(sockets, 0, remaining, 0, remaining.Length);
+                    if (remaining.Length > 0)
+                        mainStack.Attributes[CollectibleBehaviorFangWeapon.AttrSockets] = new StringArrayAttribute(remaining);
+                    else
+                        mainStack.Attributes.RemoveAttribute(CollectibleBehaviorFangWeapon.AttrSockets);
+                    mainSlot.MarkDirty();
+
+                    if (byPlayer.WorldData?.CurrentGameMode != EnumGameMode.Creative)
+                    {
+                        offStack.Collectible.DamageItem(Api.World, byPlayer.Entity, offSlot, 1);
+                        offSlot.MarkDirty();
+                    }
+
+                    var extracted = new ItemStack(poppedItem, 1);
+                    if (!byPlayer.InventoryManager.TryGiveItemstack(extracted, true))
+                    {
+                        Api.World.SpawnItemEntity(extracted, Pos.ToVec3d().Add(0.5, 1.05, 0.5));
+                    }
+                    FinishForgeFx(sp, $"Extracted {extracted.GetName()} cleanly from {mainStack.GetName()} ({remaining.Length}/{maxSockets} sockets remaining)!");
                     return true;
                 }
 
@@ -388,9 +445,9 @@ namespace FangAndForge
 
                 if (isJewel)
                 {
-                    if (sockets.Length >= maxSockets)
+                    if (!CollectibleBehaviorFangWeapon.CanSocketJewel(Api, mainStack, offCode, out string denyReason))
                     {
-                        sp?.SendMessage(0, $"[Hunter's Anvil] All {maxSockets} Trophy Socket(s) on {mainStack.GetName()} are full (upgrade Rank to unlock more).", EnumChatType.Notification);
+                        sp?.SendMessage(0, $"[Hunter's Anvil] {denyReason}", EnumChatType.Notification);
                         return true;
                     }
                     var updated = new List<string>(sockets) { offCode };
@@ -402,7 +459,7 @@ namespace FangAndForge
                     return true;
                 }
 
-                sp?.SendMessage(0, "[Hunter's Anvil] Off-hand item must be an Armor Sphere (Rank upgrade) or Trophy Jewel (Socket).", EnumChatType.Notification);
+                sp?.SendMessage(0, "[Hunter's Anvil] Off-hand item must be an Armor Sphere (Rank upgrade), Trophy Jewel (Socket), or Chisel (Extract jewel).", EnumChatType.Notification);
                 return true;
             }
 
@@ -469,7 +526,7 @@ namespace FangAndForge
         public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
         {
             base.GetBlockInfo(forPlayer, dsc);
-            dsc.AppendLine("Hunter's Forge Bench (Main hand: Weapon/Armor · Off-hand: Armor Sphere or Trophy Jewel · RMB to forge)");
+            dsc.AppendLine("Hunter's Forge Bench (Main hand: Weapon/Armor · Off-hand: Armor Sphere, Trophy Jewel, or Chisel · RMB to forge/extract)");
             if (ForgingsCompleted > 0)
             {
                 dsc.AppendLine($"Masterwork Forgings Completed: {ForgingsCompleted}");

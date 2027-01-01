@@ -23,6 +23,9 @@ namespace FangForgeProbe
     public sealed class FangForgeProbeSystem : ModSystem
     {
         ICoreServerAPI sapi;
+        int plaqueEventCount;
+        string lastPlaqueCrown = "";
+        string lastPlaqueSpecies = "";
 
         public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Server;
 
@@ -30,6 +33,16 @@ namespace FangForgeProbe
         {
             if (Environment.GetEnvironmentVariable("FANGFORGE_MP_TEST") != "1") return;
             sapi = api;
+
+            api.Event.RegisterEventBusListener((string evName, ref EnumHandling handling, IAttribute data) =>
+            {
+                if (data is ITreeAttribute tree)
+                {
+                    plaqueEventCount++;
+                    lastPlaqueCrown = tree.GetString("crownTier", "");
+                    lastPlaqueSpecies = tree.GetString("species", "");
+                }
+            }, 0.5, "fangforge:plaque-mounted");
 
             api.ChatCommands.Create("ffprobe")
                 .WithDescription("Fang & Forge headless multiplayer test probe")
@@ -316,6 +329,9 @@ namespace FangForgeProbe
                     if (taskAi?.TaskManager?.ActiveTasksBySlot != null)
                         activeTasks = taskAi.TaskManager.ActiveTasksBySlot.Count(t => t != null);
 
+                    var infoSb = new StringBuilder();
+                    harv?.GetInfoText(infoSb);
+
                     return new
                     {
                         exists = true,
@@ -330,6 +346,10 @@ namespace FangForgeProbe
                         state = comb?.State ?? "",
                         brokenParts = comb?.BrokenParts.ToArray() ?? Array.Empty<string>(),
                         killQuality = ent.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrKillQuality, ""),
+                        lastWeakness = ent.WatchedAttributes.GetString("fangforgeLastWeakness", ""),
+                        generation = ent.WatchedAttributes.GetInt("generation", 0),
+                        suppressCrown = harv?.ShouldSuppressCrownDrops() ?? false,
+                        infoText = infoSb.ToString(),
                         toppled = toppledUntil > nowH,
                         grounded = groundedUntil > nowH,
                         telegraphing = telegraphUntil > nowH,
@@ -356,6 +376,7 @@ namespace FangForgeProbe
                     var hp = pe.GetBehavior<EntityBehaviorHealth>();
                     var cs = pe.GetBehavior<EntityBehaviorCombatState>();
                     var tr = pe.GetBehavior<EntityBehaviorTrauma>();
+                    var bt = pe.GetBehavior<EntityBehaviorBodyTemperature>();
                     var main = pe.RightHandItemSlot?.Itemstack;
                     var off = pe.LeftHandItemSlot?.Itemstack;
                     return new
@@ -365,6 +386,7 @@ namespace FangForgeProbe
                         alive = pe.Alive,
                         hp = hp?.Health ?? 0f,
                         maxHp = hp?.MaxHealth ?? 0f,
+                        bodyTemp = bt?.CurBodyTemperature ?? 37f,
                         stamina = cs?.Stamina ?? -1f,
                         maxStamina = cs?.MaxStamina ?? -1f,
                         posture = cs?.Posture ?? -1f,
@@ -403,7 +425,8 @@ namespace FangForgeProbe
                         mainMaxDur = main?.Collectible?.GetMaxDurability(main) ?? 0,
                         mainPower = main?.Collectible?.GetAttackPower(main) ?? 0f,
                         offCode = off?.Collectible?.Code?.ToString() ?? "",
-                        offQty = off?.StackSize ?? 0
+                        offQty = off?.StackSize ?? 0,
+                        offDur = off?.Collectible?.GetRemainingDurability(off) ?? 0
                     };
                 }
 
@@ -1060,6 +1083,65 @@ namespace FangForgeProbe
                         bleedSev = tr?.BleedSeverity ?? 0,
                         fractureSec = tr?.FractureSeconds ?? 0f,
                         walkSpeed = pl.Entity.Stats.GetBlended("walkspeed")
+                    };
+                }
+
+                case "set_gen":
+                {
+                    var ent = sapi.World.GetEntityById(ParseL(parts[1])) ?? throw new InvalidOperationException("entity missing");
+                    int gen = ParseI(parts[2]);
+                    ent.WatchedAttributes.SetInt("generation", gen);
+                    ent.WatchedAttributes.MarkPathDirty("generation");
+                    var harv = ent.GetBehavior<EntityBehaviorCrownHarvest>();
+                    return new
+                    {
+                        generation = ent.WatchedAttributes.GetInt("generation", 0),
+                        suppressCrown = harv?.ShouldSuppressCrownDrops() ?? false
+                    };
+                }
+
+                case "body_temp":
+                {
+                    var pl = FindPlayer(parts[1]);
+                    var bt = pl.Entity.GetBehavior<EntityBehaviorBodyTemperature>()
+                             ?? throw new InvalidOperationException("no body temperature behavior");
+                    if (parts.Length > 2)
+                    {
+                        bt.CurBodyTemperature = ParseF(parts[2]);
+                    }
+                    return new { bodyTemp = bt.CurBodyTemperature };
+                }
+
+                case "count_inv":
+                {
+                    var pl = FindPlayer(parts[1]);
+                    string needle = parts[2];
+                    int total = 0;
+                    void CountInv(IInventory inv)
+                    {
+                        if (inv == null) return;
+                        foreach (var s in inv)
+                        {
+                            var code = s?.Itemstack?.Collectible?.Code?.ToString();
+                            if (!string.IsNullOrEmpty(code) && code.Contains(needle, StringComparison.OrdinalIgnoreCase))
+                                total += s.Itemstack.StackSize;
+                        }
+                    }
+                    CountInv(pl.InventoryManager.GetHotbarInventory());
+                    CountInv(pl.InventoryManager.GetOwnInventory(GlobalConstants.backpackInvClassName));
+                    var off = pl.Entity.LeftHandItemSlot?.Itemstack;
+                    if (off?.Collectible?.Code?.ToString()?.Contains(needle, StringComparison.OrdinalIgnoreCase) == true)
+                        total += off.StackSize;
+                    return new { total };
+                }
+
+                case "plaque_events":
+                {
+                    return new
+                    {
+                        count = plaqueEventCount,
+                        crown = lastPlaqueCrown,
+                        species = lastPlaqueSpecies
                     };
                 }
 

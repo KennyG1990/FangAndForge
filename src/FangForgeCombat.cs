@@ -364,6 +364,17 @@ namespace FangAndForge
             if (isExhausted) partMult *= 1.35f;
             if (isToppled) dmgMult *= 1.18f;
 
+            // Monster Hunter Elemental / Physical Weakness Bonus (+12% when exploiting CombatProfile.Weaknesses!)
+            if (MatchesProfileWeakness(dtype, isSlash, isBlunt, isPierce, isExplosion, out string matchedWeakness))
+            {
+                dmgMult *= 1.12f;
+                entity.WatchedAttributes.SetString("fangforgeLastWeakness", matchedWeakness);
+            }
+            else if (entity.WatchedAttributes.HasAttribute("fangforgeLastWeakness"))
+            {
+                entity.WatchedAttributes.RemoveAttribute("fangforgeLastWeakness");
+            }
+
             bool isCounter = attacker?.GetBehavior<EntityBehaviorCombatState>()?.HasCounterWindow() ?? false;
             var attackerCombat = attacker?.GetBehavior<EntityBehaviorCombatState>();
 
@@ -646,7 +657,8 @@ namespace FangAndForge
 
             var rand = entity.World.Rand;
             var harvest = entity.GetBehavior<EntityBehaviorCrownHarvest>();
-            if (harvest != null && profile.SuppressCrownOnBonded && harvest.IsBondedAnimal()) return;
+            bool suppressCrown = harvest != null && ((profile.SuppressCrownOnBonded && harvest.IsBondedAnimal()) || harvest.IsDomesticatedLivestock());
+            if (suppressCrown) return;
 
             foreach (var entry in list)
             {
@@ -662,6 +674,36 @@ namespace FangAndForge
                 }
                 entity.World.SpawnItemEntity(stack, entity.Pos.XYZ.Add(0, 0.5, 0));
             }
+        }
+
+        bool MatchesProfileWeakness(EnumDamageType dtype, bool isSlash, bool isBlunt, bool isPierce, bool isExplosion, out string matched)
+        {
+            matched = "";
+            var list = profile?.CombatProfile?.Weaknesses;
+            if (list == null || list.Length == 0) return false;
+            for (int i = 0; i < list.Length; i++)
+            {
+                string w = (list[i] ?? "").Trim().ToLowerInvariant();
+                if (string.IsNullOrEmpty(w)) continue;
+                bool hit = w switch
+                {
+                    "slash" or "slashing" => isSlash,
+                    "blunt" or "crushing" => isBlunt || dtype == EnumDamageType.Crushing,
+                    "pierce" or "piercing" => isPierce,
+                    "fire" or "heat" => dtype is EnumDamageType.Fire or EnumDamageType.Heat,
+                    "frost" or "cold" => dtype == EnumDamageType.Frost,
+                    "acid" => dtype == EnumDamageType.Acid,
+                    "electricity" or "lightning" => dtype == EnumDamageType.Electricity,
+                    "explosion" or "blast" => isExplosion,
+                    _ => false
+                };
+                if (hit)
+                {
+                    matched = w;
+                    return true;
+                }
+            }
+            return false;
         }
 
         void ResolveEffectiveDamageClass(DamageSource src, EntityAgent attacker, out bool isSlash, out bool isBlunt, out bool isPierce)
