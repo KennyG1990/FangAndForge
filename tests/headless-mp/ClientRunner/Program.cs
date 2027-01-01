@@ -684,9 +684,12 @@ namespace FangForgeMpClient
                 alpha.Probe($"setblock {tunX - 1} {tunY + 1} {tunZ + dz} game:rock-granite");
                 alpha.Probe($"setblock {tunX + 1} {tunY} {tunZ + dz} game:rock-granite");
                 alpha.Probe($"setblock {tunX + 1} {tunY + 1} {tunZ + dz} game:rock-granite");
+                alpha.Probe($"setblock {tunX} {tunY + 2} {tunZ + dz} game:rock-granite");
             }
             alpha.Probe($"setblock {tunX} {tunY} {tunZ + 3} game:rock-granite");
             alpha.Probe($"setblock {tunX} {tunY + 1} {tunZ + 3} game:rock-granite");
+            alpha.Probe($"setblock {tunX} {tunY} {tunZ - 1} game:rock-granite");
+            alpha.Probe($"setblock {tunX} {tunY + 1} {tunZ - 1} game:rock-granite");
             alpha.Probe($"tp HunterAlpha {tunX + 0.5} {tunY} {tunZ + 0.5} 0 {GameMath.PI}");
             alpha.Probe("give HunterAlpha item:fangforge:spear-canid 1 0");
             alpha.SelectHotbarSlot(0);

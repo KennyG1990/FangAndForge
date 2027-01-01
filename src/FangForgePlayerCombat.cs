@@ -746,7 +746,11 @@ namespace FangAndForge
                 }
             }
 
-            if (hitMap.Count == 0) return result;
+            if (hitMap.Count == 0)
+            {
+                FangForgeCombatManager.RecordSweepTelemetry(eye, fwd, dir, profile, result);
+                return result;
+            }
 
             // Sort hits closest-first so Thrust and 3-target cleave cap deterministically strike nearest foes
             var orderedHits = new List<(Entity Entity, Vec3d ImpactWorld, double Dist)>(hitMap.Values);
@@ -1127,6 +1131,7 @@ namespace FangAndForge
         static FangForgeCombatConfig serverConfig = new();
         static FangForgeCombatConfig clientConfig = new();
         static CombatFeedbackPacket lastClientFeedback;
+        static readonly object telemetryLock = new();
         static readonly Queue<int> parryDeltaRing = new(32);
 
         // Client input & HUD state (native VS 1.22.8 Input + Gui API, zero Harmony)
@@ -1152,9 +1157,14 @@ namespace FangAndForge
         public static void RecordParryTelemetry(int deltaMs)
         {
             if (sapi?.ObjectCache == null) return;
-            if (parryDeltaRing.Count >= 32) parryDeltaRing.Dequeue();
-            parryDeltaRing.Enqueue(Math.Max(0, deltaMs));
-            sapi.ObjectCache[TelemetryParryCacheKey] = parryDeltaRing.ToArray();
+            int[] snapshot;
+            lock (telemetryLock)
+            {
+                if (parryDeltaRing.Count >= 32) parryDeltaRing.Dequeue();
+                parryDeltaRing.Enqueue(Math.Max(0, deltaMs));
+                snapshot = parryDeltaRing.ToArray();
+            }
+            sapi.ObjectCache[TelemetryParryCacheKey] = snapshot;
         }
 
         public static void RecordSweepTelemetry(Vec3d eye, Vec3d fwd, SwingDirection dir, WeaponCombatProfile profile, SweepExecutionResult res)
@@ -1191,7 +1201,7 @@ namespace FangAndForge
         public static void StartServer(ICoreServerAPI api, bool isResting = false)
         {
             sapi = api;
-            parryDeltaRing.Clear();
+            lock (telemetryLock) { parryDeltaRing.Clear(); }
             serverConfig = isResting ? new FangForgeCombatConfig() : FangForgeCombatConfig.Load(api);
             api.ObjectCache[ConfigCacheKey] = serverConfig;
 
@@ -1231,6 +1241,7 @@ namespace FangAndForge
                 api.Input.SetHotKeyHandler("fangforgeguard", OnClientGuardHotkey);
                 clientHooksRegistered = true;
 
+                combatHud?.TryClose();
                 combatHud?.Dispose();
                 combatHud = new HudElementFangForgeCombat(api);
                 combatHud.TryOpen();
@@ -1245,7 +1256,7 @@ namespace FangAndForge
                 sapi.ObjectCache?.Remove(TelemetrySweepCacheKey);
                 sapi.ObjectCache?.Remove(TelemetryParryCacheKey);
             }
-            parryDeltaRing.Clear();
+            lock (telemetryLock) { parryDeltaRing.Clear(); }
             sapi = null;
             serverChannel = null;
             serverConfig = new FangForgeCombatConfig();
@@ -1393,7 +1404,11 @@ namespace FangAndForge
                     return;
 
                 long now = capi.World.ElapsedMilliseconds;
-                if (now - lastClientSwingMs < Math.Max(180, profile.SwingCooldownMs)) return;
+                if (now - lastClientSwingMs < Math.Max(180, profile.SwingCooldownMs))
+                {
+                    handled = EnumHandling.PreventDefault;
+                    return;
+                }
                 lastClientSwingMs = now;
 
                 SwingDirection dir = InferSwingDirection(profile);

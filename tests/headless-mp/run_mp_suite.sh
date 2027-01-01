@@ -14,7 +14,7 @@ if [[ ! -x "$VS_DIR/VintagestoryServer" ]]; then
 fi
 
 CLIENT_BIN="$REPO_ROOT/tests/headless-mp/ClientRunner/bin/Release/net10.0/FangForgeMpClient"
-if [[ ! -x "$CLIENT_BIN" ]]; then
+if [[ ! -x "$CLIENT_BIN" || "${FF_MP_USE_ZIP:-0}" == "1" || "${FF_MP_REBUILD:-0}" == "1" ]]; then
   echo "Building FangAndForge + ProbeMod + FangForgeMpClient..."
   dotnet build "$REPO_ROOT/FangAndForgeMod.csproj" -c Release -p:VsInstallDir="$VS_DIR"
   dotnet build "$REPO_ROOT/tests/headless-mp/ProbeMod/FangForgeProbe.csproj" -c Release -p:VsInstallDir="$VS_DIR"

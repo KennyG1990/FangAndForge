@@ -7,10 +7,13 @@ namespace FangAndForge
 {
     /// <summary>
     /// P06 Art &amp; UX (Issue #25) — Minimal, zero-clutter diegetic client HUD element:
-    ///   - Crisp directional swing reticle tick (`Overhead / Left / Right / Thrust`) only while wielding a melee weapon.
-    ///   - Compact stamina / guard / spear-brace / counterstrike line that hides automatically at full stamina outside combat.
+    ///   - Crisp directional swing reticle tick (`Overhead / Left / Right / Thrust`) anchored to CenterMiddle
+    ///     (resolution-independent) only while wielding a melee weapon.
+    ///   - Compact stamina / guard / spear-brace / counterstrike line anchored above the hotbar that hides
+    ///     automatically at full stamina outside combat.
     ///   - Subtle 4-state trauma condition readout (`Bleed / Fracture / Concussion / Sepsis`) that never obscures center view.
-    /// Zero Harmony; allocates only when displayed text actually changes and unregisters cleanly on close/dispose.
+    /// Zero Harmony; strictly click-through (`ShouldReceiveMouseEvents() => false`) so hotbar/inventory clicks are never swallowed,
+    /// allocates only when displayed text changes, and unregisters its tick listener on both close and dispose.
     /// </summary>
     public sealed class HudElementFangForgeCombat : HudElement
     {
@@ -21,23 +24,23 @@ namespace FangAndForge
 
         public override bool Focusable => false;
         public override bool UnregisterOnClose => true;
+        public override bool ShouldReceiveMouseEvents() => false;
+        public override bool ShouldReceiveKeyboardEvents() => false;
 
         public HudElementFangForgeCombat(ICoreClientAPI capi) : base(capi)
         {
-            ComposeHud();
-            tickListenerId = capi.Event.RegisterGameTickListener(OnHudTick, 100);
+            if (capi?.Gui != null)
+            {
+                ComposeHud();
+            }
+            if (capi?.Event != null)
+            {
+                tickListenerId = capi.Event.RegisterGameTickListener(OnHudTick, 100);
+            }
         }
 
         void ComposeHud()
         {
-            var bounds = new ElementBounds
-            {
-                Alignment = EnumDialogArea.CenterBottom,
-                BothSizing = ElementSizing.Fixed,
-                fixedWidth = 560,
-                fixedHeight = 140
-            };
-
             CairoFont MakeFont(double size, double[] color) =>
                 CairoFont.WhiteSmallText()
                     .WithFontSize((float)size)
@@ -45,12 +48,15 @@ namespace FangAndForge
                     .WithStroke(new double[] { 0, 0, 0, 0.9 }, 2)
                     .WithOrientation(EnumTextOrientation.Center);
 
-            SingleComposer = capi.Gui.CreateCompo("fangforge:combathud", bounds.FlatCopy())
-                .BeginChildElements(bounds)
-                .AddDynamicText("", MakeFont(14, new double[] { 0.88, 0.86, 0.80, 0.85 }), ElementBounds.Fixed(0, -205, 560, 26), "reticle")
-                .AddDynamicText("", MakeFont(13, new double[] { 0.96, 0.85, 0.56, 0.92 }), ElementBounds.Fixed(0, -148, 560, 24), "status")
-                .AddDynamicText("", MakeFont(13, new double[] { 0.96, 0.36, 0.32, 0.95 }), ElementBounds.Fixed(0, -124, 560, 24), "trauma")
-                .EndChildElements()
+            var root = ElementBounds.Fill;
+            var reticleBounds = ElementBounds.Fixed(EnumDialogArea.CenterMiddle, 0, 34, 320, 26);
+            var statusBounds = ElementBounds.Fixed(EnumDialogArea.CenterBottom, 0, -138, 560, 24);
+            var traumaBounds = ElementBounds.Fixed(EnumDialogArea.CenterBottom, 0, -114, 560, 24);
+
+            SingleComposer = capi.Gui.CreateCompo("fangforge:combathud", root)
+                .AddDynamicText("", MakeFont(14, new double[] { 0.88, 0.86, 0.80, 0.85 }), reticleBounds, "reticle")
+                .AddDynamicText("", MakeFont(13, new double[] { 0.96, 0.85, 0.56, 0.92 }), statusBounds, "status")
+                .AddDynamicText("", MakeFont(13, new double[] { 0.96, 0.36, 0.32, 0.95 }), traumaBounds, "trauma")
                 .Compose();
         }
 
@@ -147,13 +153,24 @@ namespace FangAndForge
             return string.Join(" · ", parts);
         }
 
-        public override void Dispose()
+        void UnregisterTickListener()
         {
             if (tickListenerId != 0 && capi?.Event != null)
             {
                 capi.Event.UnregisterGameTickListener(tickListenerId);
                 tickListenerId = 0;
             }
+        }
+
+        public override void OnGuiClosed()
+        {
+            UnregisterTickListener();
+            base.OnGuiClosed();
+        }
+
+        public override void Dispose()
+        {
+            UnregisterTickListener();
             base.Dispose();
         }
     }

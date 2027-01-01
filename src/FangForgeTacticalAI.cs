@@ -241,7 +241,7 @@ namespace FangAndForge
             foreach (var pl in players)
             {
                 var pe = pl?.Entity;
-                if (pe == null || !pe.Alive) continue;
+                if (pe == null || !pe.Alive || pe.Pos.Dimension != entity.Pos.Dimension) continue;
                 if (pl.WorldData?.CurrentGameMode is EnumGameMode.Creative or EnumGameMode.Spectator) continue;
                 double dy = Math.Abs(pe.Pos.Y - entity.Pos.Y);
                 if (dy > maxVerDist) continue;
@@ -426,7 +426,7 @@ namespace FangAndForge
             foreach (var pl in players)
             {
                 var pe = pl?.Entity;
-                if (pe == null || !pe.Alive) continue;
+                if (pe == null || !pe.Alive || pe.Pos.Dimension != entity.Pos.Dimension) continue;
                 if (pl.WorldData?.CurrentGameMode is EnumGameMode.Creative or EnumGameMode.Spectator) continue;
                 double d2 = pe.Pos.SquareDistanceTo(entity.Pos);
                 if (d2 < bestD2)
