@@ -1669,6 +1669,56 @@
           "multiplier": 1.22
         }
       ]
+    },
+    {
+      "code": "fangforge:jewel-carver",
+      "slotSize": "minor",
+      "displayLabel": "Butcher's Edge",
+      "traits": [
+        {
+          "type": "carveBonus",
+          "value": 1.0,
+          "multiplier": 1.12
+        }
+      ]
+    },
+    {
+      "code": "fangforge:jewel-packstride",
+      "slotSize": "minor",
+      "displayLabel": "Pack-Stride",
+      "traits": [
+        {
+          "type": "walkSpeedBonus",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "code": "fangforge:jewel-howlrally",
+      "slotSize": "minor",
+      "displayLabel": "Alpha Howl",
+      "traits": [
+        {
+          "type": "ambushMult",
+          "multiplier": 1.2
+        }
+      ]
+    },
+    {
+      "code": "fangforge:jewel-monarch",
+      "slotSize": "major",
+      "displayLabel": "Monarch Crown",
+      "traits": [
+        {
+          "type": "allDamageMult",
+          "multiplier": 1.14
+        },
+        {
+          "type": "carveBonus",
+          "value": 0.0,
+          "multiplier": 1.1
+        }
+      ]
     }
   ],
   "trophies": [

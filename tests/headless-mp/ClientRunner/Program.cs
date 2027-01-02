@@ -1740,6 +1740,114 @@ namespace FangForgeMpClient
                 $"species={tuskPlaqueInfo["species"]}, day={tuskPlaqueInfo["day"]}");
             alpha.Probe($"setblock {tuskPlaqueX} {tuskPlaqueY} {tuskPlaqueZ} game:air");
 
+            // 11. Four New Standalone Trophy Jewels (Pack-Stride, Alpha Howl, Monarch Crown, Butcher's Edge)
+            alpha.Probe($"tp HunterAlpha {anvilX + 0.5} {AY} {anvilZ + 1.5}");
+            // 11a. Pack-Stride Jewel (+8% walk speed while held, cleans up cleanly when unequipped!)
+            alpha.SelectHotbarSlot(5);
+            Thread.Sleep(1300);
+            float wsBaseStride = alpha.Probe("player HunterAlpha")["walkSpeed"].Value<float>();
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 4");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-packstride 1 left");
+            alpha.SelectHotbarSlot(4);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Socketed", 3000);
+            Thread.Sleep(1300);
+            float wsWithStride = alpha.Probe("player HunterAlpha")["walkSpeed"].Value<float>();
+            alpha.SelectHotbarSlot(5);
+            Thread.Sleep(1300);
+            float wsAfterStride = alpha.Probe("player HunterAlpha")["walkSpeed"].Value<float>();
+            Check(Math.Abs((wsWithStride - wsBaseStride) - 0.08f) < 0.02f
+                  && Math.Abs(wsAfterStride - wsBaseStride) < 0.02f,
+                "Pack-Stride Trophy Jewel grants +8% passive walkSpeed while equipped and removes cleanly on unequip",
+                $"base={wsBaseStride:0.00} -> stride={wsWithStride:0.00} -> off={wsAfterStride:0.00}");
+
+            // 11b. Alpha Howl Jewel (+20% opening-strike Ambush damage on undamaged target vs 0% on wounded target!)
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 4");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-howlrally 1 left");
+            alpha.SelectHotbarSlot(4);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Socketed", 3000);
+            var ambFull = alpha.Probe($"spawn game:drifter-normal {AX + 6} {AY} {AZ + 8} 1.0 - - 0");
+            var ambHurt = alpha.Probe($"spawn game:drifter-normal {AX + 8} {AY} {AZ + 8} 1.0 - - 0");
+            long ambFullId = ambFull["entityId"].Value<long>(), ambHurtId = ambHurt["entityId"].Value<long>();
+            alpha.Probe($"set_hp {ambHurtId} 10");
+            float dmgAmbFull = alpha.Probe($"damage {ambFullId} {alphaEid} SlashingAttack 4 local_head")["delta"].Value<float>();
+            float dmgAmbHurt = alpha.Probe($"damage {ambHurtId} {alphaEid} SlashingAttack 4 local_head")["delta"].Value<float>();
+            Check(dmgAmbFull > dmgAmbHurt + 0.5f && Math.Abs((dmgAmbFull / Math.Max(0.1f, dmgAmbHurt)) - 1.20f) < 0.05f,
+                "Alpha Howl Trophy Jewel deals +20% Ambush damage on opening strike against undamaged target (0% when already wounded)",
+                $"undamaged={dmgAmbFull:0.00} vs wounded={dmgAmbHurt:0.00}");
+
+            // 11c. Monarch Crown Grand Jewel (Major Socket refused on Rank I, accepted on Rank III -> exact +14% all-damage!)
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 4");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-monarch 1 left");
+            alpha.SelectHotbarSlot(4);
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string monarchDenyR1 = alpha.WaitForChatContaining("Major Socket", 3000);
+            // Upgrade both slot 4 (Monarch) and slot 5 (plain Rank III control) to Rank III
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 2 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-monarch 1 left");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string monarchOkR3 = alpha.WaitForChatContaining("Socketed", 3000);
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 5");
+            alpha.SelectHotbarSlot(5);
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-crown 2 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Forged", 3000);
+            var monDrfA = alpha.Probe($"spawn game:drifter-normal {AX + 10} {AY} {AZ + 8} 1.0 - - 0");
+            var monDrfB = alpha.Probe($"spawn game:drifter-normal {AX + 12} {AY} {AZ + 8} 1.0 - - 0");
+            long monDrfAId = monDrfA["entityId"].Value<long>(), monDrfBId = monDrfB["entityId"].Value<long>();
+            alpha.SelectHotbarSlot(4);
+            float dmgMonarch = alpha.Probe($"damage {monDrfAId} {alphaEid} SlashingAttack 4 local_head")["delta"].Value<float>();
+            alpha.SelectHotbarSlot(5);
+            float dmgPlainR3 = alpha.Probe($"damage {monDrfBId} {alphaEid} SlashingAttack 4 local_head")["delta"].Value<float>();
+            Check(monarchDenyR1 != null && monarchOkR3 != null
+                  && Math.Abs((dmgMonarch / Math.Max(0.1f, dmgPlainR3)) - 1.14f) < 0.05f,
+                "Monarch Crown Grand Jewel enforces Major Socket (refused R1, accepted R3) and adds +14% all-damage",
+                $"monarchR3={dmgMonarch:0.00} vs plainR3={dmgPlainR3:0.00}");
+
+            // 11d. Butcher's Edge Trophy Jewel (+1 bonus carve pull when held in offhand/weapon while carving!)
+            alpha.Probe("give HunterAlpha item:fangforge:falx-ursine 1 4");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-carver 1 left");
+            alpha.SelectHotbarSlot(4);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Socketed", 3000);
+            int peltsPlain = 0, peltsCarver = 0;
+            alpha.Probe("give HunterAlpha item:game:knife-generic-steel 1 5");
+            alpha.SelectHotbarSlot(5);
+            for (int w = 0; w < 6; w++)
+            {
+                var wf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 4 + w} {AY} {AZ + 10} 1.0");
+                long wfId = wf["entityId"].Value<long>();
+                alpha.Probe($"damage {wfId} {alphaEid} SlashingAttack 999 0 0.5 0");
+                var cr = alpha.Probe($"carve HunterAlpha {wfId}");
+                foreach (var it in cr["items"] ?? new JArray())
+                    if (it["code"]?.Value<string>() == "fangforge:canid-pelt") peltsPlain += it["qty"]?.Value<int>() ?? 0;
+            }
+            // Hold our Butcher's Edge-socketed falx in slot 4 during carve (via Probe carve while slot 4 active)
+            alpha.SelectHotbarSlot(4);
+            for (int w = 0; w < 6; w++)
+            {
+                var wf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 4 + w} {AY} {AZ + 12} 1.0");
+                long wfId = wf["entityId"].Value<long>();
+                alpha.Probe($"damage {wfId} {alphaEid} SlashingAttack 999 0 0.5 0");
+                var cr = alpha.Probe($"carve HunterAlpha {wfId}");
+                foreach (var it in cr["items"] ?? new JArray())
+                    if (it["code"]?.Value<string>() == "fangforge:canid-pelt") peltsCarver += it["qty"]?.Value<int>() ?? 0;
+            }
+            Check(peltsCarver > peltsPlain && peltsCarver >= 12,
+                "Butcher's Edge Trophy Jewel grants +1 bonus carve pull on hunts (verified across 6+6 wolf carves)",
+                $"6-wolf canid-pelt yield: plain={peltsPlain} vs carver={peltsCarver}");
+            alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
+            alpha.SelectHotbarSlot(0);
+
             // =========================================================================
             // Seed Exact World & Player State for T15 Save/Reopen Persistence Check!
             // =========================================================================
@@ -1989,7 +2097,7 @@ namespace FangForgeMpClient
                 "Fang & Forge honors Kin & Craft villagers.off switch cleanly",
                 $"kinandcraft={ping["kinandcraft"]}, resting={ping["resting"]}");
             Check((ping["fangforgeOwnRecipes"]?.Value<int>() ?? -1) == 0,
-                "Issue #34: rest.json (dependsOn kinandcraft) disabled all 81 Fang & Forge recipes when switched off",
+                "Issue #34: rest.json (dependsOn kinandcraft) disabled all 85 Fang & Forge recipes when switched off",
                 $"ownEnabled={ping["fangforgeOwnRecipes"]}, thirdPartyOutputs={ping["fangforgeRecipes"]}, origins={string.Join(",", ping["remainingRecipeOrigins"]?.ToObject<string[]>() ?? Array.Empty<string>())}");
 
             var bear = alpha.Probe("spawn game:bear-brown-adult-male 512050 3 512050");

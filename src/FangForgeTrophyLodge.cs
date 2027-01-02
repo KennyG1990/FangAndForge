@@ -380,6 +380,9 @@ namespace FangAndForge
             if (useShapeTexSource)
             {
                 var texSource = new ShapeTextureSource(capi, chosenShape, chosenPath);
+                bool ShapeDefinesKey(string texKey) =>
+                    chosenShape.Textures != null && chosenShape.Textures.ContainsKey(texKey);
+
                 IDictionary<string, CompositeTexture> itemTex = MountedStack?.Collectible is Block mb
                     ? mb.Textures
                     : (MountedStack?.Collectible as Item)?.Textures;
@@ -387,7 +390,7 @@ namespace FangAndForge
                 {
                     foreach (var kv in itemTex)
                     {
-                        if (kv.Value != null && !texSource.textures.ContainsKey(kv.Key))
+                        if (kv.Value != null && !ShapeDefinesKey(kv.Key) && !texSource.textures.ContainsKey(kv.Key))
                             texSource.textures[kv.Key] = kv.Value;
                     }
                 }
@@ -395,7 +398,7 @@ namespace FangAndForge
                 {
                     foreach (var kv in Block.Textures)
                     {
-                        if (kv.Value != null && !texSource.textures.ContainsKey(kv.Key))
+                        if (kv.Value != null && !ShapeDefinesKey(kv.Key) && !texSource.textures.ContainsKey(kv.Key))
                             texSource.textures[kv.Key] = kv.Value;
                     }
                 }

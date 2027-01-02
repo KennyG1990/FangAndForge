@@ -2065,5 +2065,108 @@
       "code": "fangforge:armor-{part}-monarch",
       "quantity": 1
     }
+  },
+  {
+    "ingredientPattern": "_D_,FQD,_F_",
+    "ingredients": {
+      "D": {
+        "type": "item",
+        "code": "fangforge:canid-dewclaw",
+        "quantity": 1
+      },
+      "F": {
+        "type": "item",
+        "code": "fangforge:bear-fang",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-carver",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,SQS,_S_",
+    "ingredients": {
+      "S": {
+        "type": "item",
+        "code": "fangforge:canid-packsinew",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-packstride",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_H_,HQH,_H_",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "fangforge:canid-howlsac",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-howlrally",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_P_,MQC",
+    "ingredients": {
+      "P": {
+        "type": "item",
+        "code": "fangforge:bear-crownpelt",
+        "quantity": 1
+      },
+      "M": {
+        "type": "item",
+        "code": "fangforge:ungulate-monarchheart",
+        "quantity": 1
+      },
+      "Q": {
+        "type": "item",
+        "code": "game:clearquartz",
+        "quantity": 1
+      },
+      "C": {
+        "type": "item",
+        "code": "fangforge:horror-coregem",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "fangforge:jewel-monarch",
+      "quantity": 1
+    }
   }
 ]

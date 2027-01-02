@@ -200,6 +200,8 @@ namespace FangAndForge
                 ? profile.CombatProfile.CaptureDrops
                 : profile.Drops;
 
+            EvaluateCarveJewelBonuses(byPlayer, out _, out float jewelRareMult);
+
             foreach (var entry in source)
             {
                 if (!PassesGate(entry, crown, scale, bonded: suppressCrown)) continue;
@@ -212,7 +214,8 @@ namespace FangAndForge
                                   entry.Code.Contains("pearl");
                 bool isSkeletal = !isDelicate && (entry.Code.Contains("bone") || entry.Code.Contains("marrow") ||
                                   entry.Code.Contains("plate") || entry.Code.Contains("carapace") || entry.Code.Contains("hoof"));
-                float mult = isDelicate ? 1.55f : (isSkeletal ? 0.45f : 0.85f);
+                bool isRare = entry.Rarity is "rare" or "mantle" or "ancient";
+                float mult = (isDelicate ? 1.55f : (isSkeletal ? 0.45f : 0.85f)) * (isRare ? jewelRareMult : 1.0f);
                 if (rand.NextDouble() > Math.Min(1.0f, entry.Chance * mult)) continue;
 
                 int qty = entry.QtyMin == entry.QtyMax ? entry.QtyMin : rand.Next(entry.QtyMin, entry.QtyMax + 1);
@@ -257,6 +260,56 @@ namespace FangAndForge
             stack.Attributes.SetDouble("fangforgeRecordDay", entity.World.Calendar?.TotalDays ?? 0.0);
         }
 
+        void EvaluateCarveJewelBonuses(IPlayer byPlayer, out int bonusPulls, out float rareBonusMult)
+        {
+            bonusPulls = 0;
+            rareBonusMult = 1.0f;
+            var ep = byPlayer?.Entity;
+            var reg = FangForgeSystem.GetRegistry(entity?.Api);
+            if (ep == null || reg == null || reg.Jewels.Count == 0) return;
+
+            double rawPulls = 0.0;
+            float mult = 1.0f;
+
+            void AccumJewel(string jcode)
+            {
+                if (string.IsNullOrEmpty(jcode)) return;
+                if (!reg.Jewels.TryGetValue(jcode, out var jdef) || jdef.Traits == null) return;
+                foreach (var tr in jdef.Traits)
+                {
+                    if (!string.Equals(tr.Type, "carveBonus", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (tr.Value > 0.0) rawPulls += tr.Value;
+                    if (tr.Multiplier > 0.1f) mult *= tr.Multiplier;
+                }
+            }
+
+            void ScanWeapon(ItemStack st)
+            {
+                if (st?.Collectible == null) return;
+                foreach (var jc in CollectibleBehaviorFangWeapon.GetSockets(st))
+                    AccumJewel(jc);
+            }
+
+            ScanWeapon(ep.RightHandItemSlot?.Itemstack);
+            ScanWeapon(ep.LeftHandItemSlot?.Itemstack);
+
+            var charInv = byPlayer.InventoryManager?.GetOwnInventory(Vintagestory.API.Config.GlobalConstants.characterInvClassName);
+            if (charInv != null)
+            {
+                foreach (var slot in charInv)
+                {
+                    var ast = slot?.Itemstack;
+                    if (ast?.Collectible == null) continue;
+                    string armorSock = CollectibleBehaviorFangArmor.GetSocket(ast);
+                    if (!string.IsNullOrEmpty(armorSock))
+                        AccumJewel(armorSock);
+                }
+            }
+
+            bonusPulls = GameMath.Clamp((int)Math.Round(rawPulls), 0, 2);
+            rareBonusMult = GameMath.Clamp(mult, 1.0f, 1.45f);
+        }
+
         ItemStack[] RollLoot(IPlayer byPlayer, int knifeTier)
         {
             var rand = entity.World.Rand;
@@ -288,6 +341,10 @@ namespace FangAndForge
             if (knifeTier >= 5) rareMult *= 1.22f;
             else if (knifeTier >= 4) rareMult *= 1.12f;
 
+            // Socketed Butcher's Edge / Monarch Crown Trophy Jewel carve bonuses (held or worn Lv 3+ armor!)
+            EvaluateCarveJewelBonuses(byPlayer, out int jewelBonusPulls, out float jewelRareMult);
+            rareMult *= jewelRareMult;
+
             string quality = entity.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrKillQuality, "clean");
             int elderTier = entity.WatchedAttributes.GetInt("aetherElderTier", 0);
             var combat = entity.GetBehavior<EntityBehaviorMonsterCombat>();
@@ -300,7 +357,7 @@ namespace FangAndForge
 
             var results = new List<ItemStack>();
             var droppedCodes = new List<string>();
-            int pulls = Math.Max(1, profile.CarvePulls);
+            int pulls = Math.Max(1, profile.CarvePulls) + jewelBonusPulls;
 
             for (int p = 0; p < pulls; p++)
             {

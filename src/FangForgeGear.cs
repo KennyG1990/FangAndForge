@@ -297,22 +297,7 @@ namespace FangAndForge
 
             if (reg != null && sockets.Length > 0)
             {
-                double warmthSum = 0.0;
-                foreach (var jc in sockets)
-                {
-                    if (reg.Jewels.TryGetValue(jc, out var jdef) && jdef.Traits != null)
-                    {
-                        foreach (var jt in jdef.Traits)
-                        {
-                            if (string.Equals(jt.Type, "warmth", StringComparison.OrdinalIgnoreCase))
-                                warmthSum += jt.Value;
-                        }
-                    }
-                }
-                if (warmthSum > 0.05)
-                {
-                    dsc.AppendLine($"Socketed Warmth: +{warmthSum:0.0}°C cold resilience while equipped");
-                }
+                AppendSocketedJewelSummary(dsc, reg, sockets, "while equipped");
             }
 
             if (line?.InnateTraits != null && line.InnateTraits.Count > 0)
@@ -355,6 +340,59 @@ namespace FangAndForge
             string tail = idx >= 0 ? code.Substring(idx + 6) : code;
             if (string.IsNullOrEmpty(tail)) return code;
             return char.ToUpperInvariant(tail[0]) + tail.Substring(1) + " Jewel";
+        }
+
+        internal static void AppendSocketedJewelSummary(StringBuilder dsc, FangForgeRegistry reg, string[] jewelCodes, string wornLabel)
+        {
+            if (dsc == null || reg == null || jewelCodes == null || jewelCodes.Length == 0) return;
+            double warmthSum = 0.0;
+            double speedSum = 0.0;
+            double carvePullSum = 0.0;
+            float carveRareMult = 1.0f;
+            float allDmgMult = 1.0f;
+            float ambushMult = 1.0f;
+
+            foreach (var jc in jewelCodes)
+            {
+                if (string.IsNullOrEmpty(jc)) continue;
+                if (!reg.Jewels.TryGetValue(jc, out var jdef) || jdef.Traits == null) continue;
+                foreach (var jt in jdef.Traits)
+                {
+                    if (string.Equals(jt.Type, "warmth", StringComparison.OrdinalIgnoreCase) && jt.Value > 0.0)
+                        warmthSum += jt.Value;
+                    else if (string.Equals(jt.Type, "walkSpeedBonus", StringComparison.OrdinalIgnoreCase) && jt.Value > 0.0)
+                        speedSum += jt.Value;
+                    else if (string.Equals(jt.Type, "carveBonus", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (jt.Value > 0.0) carvePullSum += jt.Value;
+                        if (jt.Multiplier > 0.1f) carveRareMult *= jt.Multiplier;
+                    }
+                    else if (string.Equals(jt.Type, "allDamageMult", StringComparison.OrdinalIgnoreCase) && jt.Multiplier > 0.1f)
+                        allDmgMult *= jt.Multiplier;
+                    else if (string.Equals(jt.Type, "ambushMult", StringComparison.OrdinalIgnoreCase) && jt.Multiplier > 0.1f)
+                        ambushMult *= jt.Multiplier;
+                }
+            }
+
+            if (warmthSum > 0.05)
+                dsc.AppendLine($"Socketed Warmth: +{warmthSum:0.0}°C cold resilience {wornLabel}");
+            if (speedSum > 0.005)
+                dsc.AppendLine($"Socketed Stride: +{(int)Math.Round(Math.Min(0.16, speedSum) * 100.0)}% walk speed {wornLabel}");
+            if (allDmgMult > 1.005f)
+                dsc.AppendLine($"Socketed Might: +{(int)Math.Round((allDmgMult - 1f) * 100f)}% damage vs all creatures");
+            if (ambushMult > 1.005f)
+                dsc.AppendLine($"Socketed Ambush: +{(int)Math.Round((ambushMult - 1f) * 100f)}% opening-strike damage");
+            if (carvePullSum > 0.05 || carveRareMult > 1.005f)
+            {
+                int pulls = Math.Min(2, (int)Math.Round(carvePullSum));
+                int rarePct = (int)Math.Round((Math.Min(1.45f, carveRareMult) - 1f) * 100f);
+                if (pulls > 0 && rarePct > 0)
+                    dsc.AppendLine($"Socketed Carve: +{pulls} carve pull & +{rarePct}% rare loot roll");
+                else if (pulls > 0)
+                    dsc.AppendLine($"Socketed Carve: +{pulls} bonus carve pull");
+                else
+                    dsc.AppendLine($"Socketed Carve: +{rarePct}% rare & Crown roll bonus");
+            }
         }
 
         static string FormatHookLabel(string hookId)
@@ -561,18 +599,9 @@ namespace FangAndForge
             else
             {
                 dsc.AppendLine($"Armor Trophy Socket (1/1): {CollectibleBehaviorFangWeapon.FormatJewelName(sock, reg)}");
-                if (reg != null && reg.Jewels.TryGetValue(sock, out var jdef) && jdef.Traits != null)
+                if (reg != null)
                 {
-                    double warmthSum = 0.0;
-                    foreach (var jt in jdef.Traits)
-                    {
-                        if (string.Equals(jt.Type, "warmth", StringComparison.OrdinalIgnoreCase) && jt.Value > 0.0)
-                            warmthSum += jt.Value;
-                    }
-                    if (warmthSum > 0.05)
-                    {
-                        dsc.AppendLine($"Socketed Warmth: +{warmthSum:0.0}°C cold resilience while worn");
-                    }
+                    CollectibleBehaviorFangWeapon.AppendSocketedJewelSummary(dsc, reg, new[] { sock }, "while worn");
                 }
             }
 
@@ -623,10 +652,12 @@ namespace FangAndForge
         const string StatKey2pc = "fangforgeset2";
         const string StatKey3pc = "fangforgeset3";
         const string StatKeyHearthRug = "fangforgehearthrug";
+        const string StatKeyJewelSpeed = "fangforgejewelspeed";
 
         float tickAccum;
         string lastEquipmentSig = "";
         float appliedRugHungerBonus;
+        float appliedJewelWalkSpeed;
         readonly HashSet<string> appliedStats2 = new(StringComparer.OrdinalIgnoreCase);
         readonly HashSet<string> appliedStats3 = new(StringComparer.OrdinalIgnoreCase);
 
@@ -644,11 +675,16 @@ namespace FangAndForge
                 {
                     entity.Stats.Remove("hungerrate", StatKeyHearthRug);
                 }
+                if (Math.Abs(appliedJewelWalkSpeed) > 0.0001f)
+                {
+                    entity.Stats.Remove("walkspeed", StatKeyJewelSpeed);
+                }
             }
             appliedStats2.Clear();
             appliedStats3.Clear();
             lastEquipmentSig = "";
             appliedRugHungerBonus = 0f;
+            appliedJewelWalkSpeed = 0f;
             base.OnEntityDespawn(despawn);
         }
 
@@ -667,7 +703,7 @@ namespace FangAndForge
 
             var charInv = ep.Player.InventoryManager?.GetOwnInventory(GlobalConstants.characterInvClassName);
 
-            // Apply passive cold-resilience warmth from held/worn Frostguard jewels & Hearth Rugs,
+            // Apply passive cold-resilience warmth & stride speed from held/worn jewels & Hearth Rugs,
             // plus cozy indoor hunger-drain slowdown while standing on a Hearth Rug!
             ApplyPassiveWarmthAndRugAura(ep, reg, charInv);
 
@@ -735,7 +771,8 @@ namespace FangAndForge
         void ApplyPassiveWarmthAndRugAura(EntityPlayer ep, FangForgeRegistry reg, IInventory charInv)
         {
             double warmthPoints = 0.0;
-            void AddJewelWarmth(string jc)
+            double jewelSpeedPoints = 0.0;
+            void AddJewelPassives(string jc)
             {
                 if (string.IsNullOrEmpty(jc)) return;
                 if (reg.Jewels.TryGetValue(jc, out var jdef) && jdef.Traits != null)
@@ -744,6 +781,8 @@ namespace FangAndForge
                     {
                         if (string.Equals(tr.Type, "warmth", StringComparison.OrdinalIgnoreCase) && tr.Value > 0.0)
                             warmthPoints += tr.Value;
+                        else if (string.Equals(tr.Type, "walkSpeedBonus", StringComparison.OrdinalIgnoreCase) && tr.Value > 0.0)
+                            jewelSpeedPoints += tr.Value;
                     }
                 }
             }
@@ -752,7 +791,7 @@ namespace FangAndForge
                 if (st?.Collectible == null) return;
                 foreach (var jc in CollectibleBehaviorFangWeapon.GetSockets(st))
                 {
-                    AddJewelWarmth(jc);
+                    AddJewelPassives(jc);
                 }
             }
 
@@ -768,8 +807,22 @@ namespace FangAndForge
                     string armorSock = CollectibleBehaviorFangArmor.GetSocket(st);
                     if (!string.IsNullOrEmpty(armorSock))
                     {
-                        AddJewelWarmth(armorSock);
+                        AddJewelPassives(armorSock);
                     }
+                }
+            }
+
+            float clampedJewelSpeed = GameMath.Clamp((float)jewelSpeedPoints, 0f, 0.16f);
+            if (Math.Abs(clampedJewelSpeed - appliedJewelWalkSpeed) > 0.0001f && entity.Stats != null)
+            {
+                appliedJewelWalkSpeed = clampedJewelSpeed;
+                if (clampedJewelSpeed > 0.0001f)
+                {
+                    entity.Stats.Set("walkspeed", StatKeyJewelSpeed, clampedJewelSpeed, false);
+                }
+                else
+                {
+                    entity.Stats.Remove("walkspeed", StatKeyJewelSpeed);
                 }
             }
 

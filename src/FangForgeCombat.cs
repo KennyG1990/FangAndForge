@@ -858,6 +858,8 @@ namespace FangAndForge
             }
 
             string targetCode = entity.Code?.ToString()?.ToLowerInvariant() ?? "";
+            var targetHpBeh = entity.GetBehavior<EntityBehaviorHealth>();
+            bool targetUndamaged = targetHpBeh != null && targetHpBeh.MaxHealth > 0.1f && targetHpBeh.Health >= targetHpBeh.MaxHealth - 0.05f;
             float partAccum = 1.0f;
             float sluggerAccum = 1.0f;
             double toppleAccum = 0.0;
@@ -876,6 +878,16 @@ namespace FangAndForge
                     {
                         if (tr.Multiplier > 0f) sluggerAccum *= tr.Multiplier;
                         if (tr.Value > 0.0) toppleAccum += tr.Value;
+                        continue;
+                    }
+                    if (tr.Type == "allDamageMult" && tr.Multiplier > 0f)
+                    {
+                        mult *= tr.Multiplier;
+                        continue;
+                    }
+                    if (tr.Type == "ambushMult" && tr.Multiplier > 0f)
+                    {
+                        if (targetUndamaged) mult *= tr.Multiplier;
                         continue;
                     }
                     if (tr.Type != "bonusDamageVsTags" || tr.Tags == null || tr.Tags.Length == 0) continue;
