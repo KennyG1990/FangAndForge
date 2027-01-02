@@ -84,6 +84,7 @@ namespace FangAndForge
         {
             var ba = from?.World?.BlockAccessor;
             if (ba == null || to == null) return false;
+            if (from.Pos.Dimension != to.Pos.Dimension) return false;
             Vec3d start = from.Pos.XYZ.Add(0, Math.Max(0.45, (from.SelectionBox?.Y2 ?? 1.1f) * 0.72), 0);
             Vec3d end = to.Pos.XYZ.Add(0, Math.Max(0.6, (to.SelectionBox?.Y2 ?? 1.7f) * 0.68), 0);
             Vec3d delta = end.SubCopy(start);

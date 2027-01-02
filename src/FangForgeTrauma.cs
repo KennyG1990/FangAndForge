@@ -35,9 +35,9 @@ namespace FangAndForge
         float bleedTickAccum;
         float sepsisTickAccum;
         string lastAppliedStatSig = "";
-        long lastExternalDamageMs;
+        long externalDamageSeq;
 
-        public long LastExternalDamageMs => lastExternalDamageMs;
+        public long ExternalDamageSeq => externalDamageSeq;
         public int BleedSeverity => entity?.WatchedAttributes?.GetInt(AttrBleedSeverity, 0) ?? 0;
         public float BleedSeconds => entity?.WatchedAttributes?.GetFloat(AttrBleedSec, 0f) ?? 0f;
         public float FractureSeconds => entity?.WatchedAttributes?.GetFloat(AttrFractureSec, 0f) ?? 0f;
@@ -66,7 +66,7 @@ namespace FangAndForge
         {
             if (damage > 0.05f && damageSource != null && damageSource.Source != EnumDamageSource.Internal)
             {
-                lastExternalDamageMs = entity?.World?.ElapsedMilliseconds ?? lastExternalDamageMs + 1;
+                externalDamageSeq++;
             }
             return damage;
         }
@@ -542,7 +542,7 @@ namespace FangAndForge
         sealed class ActiveTreatmentState
         {
             public Vec3d StartPos;
-            public long StartExternalDamageMs;
+            public long StartExternalDamageSeq;
             public long TargetEntityId;
             public bool Completed;
         }
@@ -588,7 +588,7 @@ namespace FangAndForge
             ActiveUse[byEntity.EntityId] = new ActiveTreatmentState
             {
                 StartPos = byEntity.Pos.XYZ.Clone(),
-                StartExternalDamageMs = selfTrauma?.LastExternalDamageMs ?? 0L,
+                StartExternalDamageSeq = selfTrauma?.ExternalDamageSeq ?? 0L,
                 TargetEntityId = target.EntityId,
                 Completed = false
             };
@@ -610,8 +610,8 @@ namespace FangAndForge
             // (internal Bleed/Sepsis ticks do NOT self-cancel treatment!).
             bool sprinting = byEntity.Controls?.Sprint == true;
             bool movedTooFar = st.StartPos != null && byEntity.Pos.XYZ.DistanceTo(st.StartPos) > 1.25;
-            long curExtDmgMs = byEntity.GetBehavior<EntityBehaviorTrauma>()?.LastExternalDamageMs ?? st.StartExternalDamageMs;
-            bool tookExternalHit = curExtDmgMs > st.StartExternalDamageMs;
+            long curExtDmgSeq = byEntity.GetBehavior<EntityBehaviorTrauma>()?.ExternalDamageSeq ?? st.StartExternalDamageSeq;
+            bool tookExternalHit = curExtDmgSeq > st.StartExternalDamageSeq;
             bool targetInvalid = target == null || !target.Alive
                 || target.Pos.Dimension != byEntity.Pos.Dimension
                 || (target.EntityId != byEntity.EntityId && byEntity.Pos.XYZ.DistanceTo(target.Pos.XYZ) > 3.8);

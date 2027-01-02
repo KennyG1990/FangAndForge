@@ -1305,6 +1305,52 @@ namespace FangForgeMpClient
                 "Ranged Synergy (Sling): Stone bullet resolves BluntAttack (Concussion/Fracture path) and is not deflected as broadhead",
                 $"kind={slingPlate["kind"]}, dmgType={slingPlate["resolvedDmgType"]}, mult={slingPlate["mult"]:0.00}");
 
+            // Negative case (B1): Vanilla EntityThrownStone (non-EntityProjectile, SourceEntity != CauseEntity)
+            // MUST NOT trigger Spear Brace counter-impale OR Timed Parry stagger even at close range (2.5m <= 5.5m)!
+            var stoneDrifter = alpha.Probe($"spawn game:drifter-normal {AX + 0.5} {AY} {AZ + 3.0}");
+            long stoneDrifterId = stoneDrifter["entityId"].Value<long>();
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5} 0 {GameMath.PI}");
+            alpha.Probe("give HunterAlpha item:fangforge:spear-canid 1 0");
+            alpha.SelectHotbarSlot(0);
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.DrainFeedback();
+            alpha.SendCombatGuard(true, spearBrace: true, latencyMs: 0);
+            Thread.Sleep(240); // Past timed-parry window: isolate Spear Brace against thrown stone
+            var stoneBraceRes = alpha.Probe($"thrown_stone_test {stoneDrifterId} {alphaEid} 4");
+            var stoneBraceFb = alpha.WaitForFeedback("spear_brace", 300);
+            alpha.SendCombatGuard(false, spearBrace: false, latencyMs: 0);
+            Check(stoneBraceRes["isEntityProjectile"]?.Value<bool>() == false
+                  && stoneBraceFb == null
+                  && Math.Abs(stoneBraceRes["causeDelta"].Value<float>()) < 0.01f
+                  && stoneBraceRes["causeToppled"]?.Value<bool>() == false,
+                "Indirect Thrown Stone (Spear Brace): EntityThrownStone never triggers melee Spear Brace impale on thrower",
+                $"isProj={stoneBraceRes["isEntityProjectile"]}, causeDelta={stoneBraceRes["causeDelta"]}, toppled={stoneBraceRes["causeToppled"]}");
+
+            // Timed Parry against EntityThrownStone at close range (2.5m) negates damage & opens Counterstrike, without staggering thrower!
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.DrainFeedback();
+            alpha.SendCombatGuard(true, spearBrace: false, latencyMs: 0);
+            Thread.Sleep(35); // Inside timed-parry window
+            var stoneParryRes = alpha.Probe($"thrown_stone_test {stoneDrifterId} {alphaEid} 4");
+            alpha.SendCombatGuard(false, spearBrace: false, latencyMs: 0);
+            Check(stoneParryRes["parried"]?.Value<bool>() == true
+                  && stoneParryRes["counterReady"]?.Value<bool>() == true
+                  && Math.Abs(stoneParryRes["targetDelta"].Value<float>()) < 0.01f
+                  && stoneParryRes["causeToppled"]?.Value<bool>() == false,
+                "Indirect Thrown Stone (Timed Parry): parrying EntityThrownStone at 2.5m negates damage without staggering thrower");
+
+            // Remote direct hit (>5.5m away) during Timed Parry also MUST NOT tele-stagger the distant attacker!
+            alpha.Probe($"tp_entity {stoneDrifterId} {AX + 0.5} {AY} {AZ + 10.0}");
+            alpha.Probe("heal_player HunterAlpha");
+            alpha.SendCombatGuard(true, spearBrace: false, latencyMs: 0);
+            Thread.Sleep(35);
+            alpha.Probe($"damage {alphaEid} {stoneDrifterId} BluntAttack 4 0 1.0 0");
+            alpha.SendCombatGuard(false, spearBrace: false, latencyMs: 0);
+            var remoteDrifterAfter = alpha.Probe($"entity {stoneDrifterId}");
+            Check(remoteDrifterAfter["toppled"]?.Value<bool>() == false,
+                "Remote Timed Parry Reach Guard: parrying an attacker >5.5m away does not stagger distant attacker");
+            alpha.Probe($"damage {stoneDrifterId} 0 Crushing 999 0 0.5 0");
+
             // Post-parry projectile strike consumes the attacker's counterstrike window!
             alpha.Probe("give HunterAlpha item:fangforge:bow-monarch 1 0");
             alpha.SelectHotbarSlot(0);
@@ -2154,8 +2200,18 @@ namespace FangForgeMpClient
             alpha.SendBlockInteract(512042, 3, 512038);
             Thread.Sleep(200);
             var restAnvil = alpha.Probe("blockinfo 512042 3 512038");
-            Check(restAnvil["forgings"]?.Value<int>() == 0 && alpha.Probe("player HunterAlpha")["mainRank"]?.Value<int>() == 1,
-                "When resting, Upgrade Anvil performs 0 forgings and leaves weapon untouched");
+            Check(restAnvil["forgings"]?.Value<int>() == 0
+                  && alpha.Probe("player HunterAlpha")["mainRank"]?.Value<int>() == 1
+                  && !(restAnvil["info"]?.Value<string>() ?? "").Contains("Hunter's Forge Bench"),
+                "When resting, Upgrade Anvil performs 0 forgings, leaves weapon untouched, and suppresses active hover text");
+
+            // Verify Snare Trap stays inactive and suppresses active tooltip while resting
+            alpha.Probe("setblock 512044 3 512038 fangforge:snaretrap");
+            var restTrapInfo = alpha.Probe("blockinfo 512044 3 512038");
+            var restTrapSpring = alpha.Probe("spring_trap 512044 3 512038");
+            Check(restTrapSpring["sprung"]?.Value<bool>() == false
+                  && !(restTrapInfo["info"]?.Value<string>() ?? "").Contains("Status:"),
+                "When resting, Snare Trap does not spring and suppresses active hover text");
 
             // Verify Horror-Brass Ward Lantern stays inactive while resting
             alpha.Probe("setblock 512046 3 512038 fangforge:trophyblock-horrorward");

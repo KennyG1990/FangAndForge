@@ -473,7 +473,6 @@ namespace FangAndForge
             var weaponProfile = FangForgeWeaponHeuristics.Classify(mainSlot?.Itemstack, entity.Api);
             if (!weaponProfile.CanSpearBrace) return;
 
-            Vec3d eye = ep.Pos.XYZ.Add(ep.LocalEyePos);
             Vec3f view = ep.Pos.GetViewVector();
             var fwd = new Vec3d(view.X, 0, view.Z);
             if (fwd.Length() < 1e-4) return;
@@ -595,8 +594,9 @@ namespace FangAndForge
             }
 
             // 1. Spear Brace interception if a melee enemy lunges straight into a braced spearman within reach & LOS
-            bool isProjectileHit = damageSource.SourceEntity is EntityProjectile;
-            if (spearBraceActive && !isProjectileHit && attacker != null && attacker.EntityId != entity.EntityId
+            bool isIndirectHit = damageSource.SourceEntity is EntityProjectile
+                || (damageSource.SourceEntity != null && attacker != null && damageSource.SourceEntity.EntityId != attacker.EntityId);
+            if (spearBraceActive && !isIndirectHit && attacker != null && attacker.EntityId != entity.EntityId
                 && ep != null && attacker.Pos.Dimension == ep.Pos.Dimension && now - lastBraceTriggerMs >= 650)
             {
                 var wp = FangForgeWeaponHeuristics.Classify(ep.RightHandItemSlot?.Itemstack, entity.Api);
@@ -633,7 +633,9 @@ namespace FangAndForge
                     RestoreStamina(15f);
 
                     bool staggered = false;
-                    if (!isProjectileHit && attacker != null && attacker.EntityId != entity.EntityId)
+                    if (!isIndirectHit && attacker != null && attacker.EntityId != entity.EntityId
+                        && attacker.Pos.Dimension == entity.Pos.Dimension
+                        && entity.Pos.XYZ.DistanceTo(attacker.Pos.XYZ) <= 5.5)
                     {
                         staggered = PlayerWeaponSweepSystem.TryInterruptAndStagger(attacker, 1.5, cfg);
                         if (staggered) RecordInterrupt();

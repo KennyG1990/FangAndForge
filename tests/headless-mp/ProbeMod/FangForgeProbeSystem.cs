@@ -1178,6 +1178,57 @@ namespace FangForgeProbe
                     };
                 }
 
+                case "thrown_stone_test":
+                {
+                    // thrown_stone_test <causeEntityId> <targetEntityId> <baseDmg>
+                    // Exercises a vanilla non-EntityProjectile indirect source (EntityThrownStone: SourceEntity != CauseEntity)
+                    var cause = sapi.World.GetEntityById(ParseL(parts[1])) ?? throw new InvalidOperationException("cause missing");
+                    var target = sapi.World.GetEntityById(ParseL(parts[2])) ?? throw new InvalidOperationException("target missing");
+                    float baseDmg = ParseF(parts[3]);
+
+                    var stoneType = sapi.World.GetEntityType(new AssetLocation("game:thrownstone-granite"))
+                                    ?? throw new InvalidOperationException("Unknown entity game:thrownstone-granite");
+                    var stone = sapi.World.ClassRegistry.CreateEntity(stoneType);
+                    stone.Pos.SetPos(cause.Pos.X, cause.Pos.Y + 1.0, cause.Pos.Z);
+                    stone.Pos.Dimension = cause.Pos.Dimension;
+                    sapi.World.SpawnEntity(stone);
+                    try
+                    {
+                        var hp = target.GetBehavior<EntityBehaviorHealth>() ?? throw new InvalidOperationException("no health");
+                        var causeHp = cause.GetBehavior<EntityBehaviorHealth>();
+                        float targetBefore = hp.Health;
+                        float causeBefore = causeHp?.Health ?? 0f;
+                        target.ReceiveDamage(new DamageSource
+                        {
+                            Source = EnumDamageSource.Entity,
+                            Type = EnumDamageType.BluntAttack,
+                            SourceEntity = stone,
+                            CauseEntity = cause,
+                            HitPosition = new Vec3d(0, 1.0, 0),
+                            IgnoreInvFrames = true
+                        }, baseDmg);
+
+                        var cs = target.GetBehavior<EntityBehaviorCombatState>();
+                        double nowH = sapi.World.Calendar?.TotalHours ?? 0.0;
+                        double toppledUntil = cause.WatchedAttributes.GetDouble(EntityBehaviorMonsterCombat.AttrToppledUntil, 0.0);
+                        return new
+                        {
+                            isEntityProjectile = stone is EntityProjectile,
+                            sourceEntityId = stone.EntityId,
+                            causeEntityId = cause.EntityId,
+                            targetDelta = targetBefore - hp.Health,
+                            causeDelta = causeBefore - (causeHp?.Health ?? 0f),
+                            causeToppled = toppledUntil > nowH && toppledUntil <= nowH + 1.0,
+                            parried = cs?.LastHitParried ?? false,
+                            counterReady = cs?.HasCounterWindow() ?? false
+                        };
+                    }
+                    finally
+                    {
+                        stone.Die(EnumDespawnReason.Removed);
+                    }
+                }
+
                 case "set_aiming":
                 {
                     var pl = FindPlayer(parts[1]);
