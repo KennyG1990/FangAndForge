@@ -85,3 +85,6 @@
 - Fixed external custom trophy models displaying missing placeholder textures—or inheriting the plaque's base metal/wood textures over their own custom textures—when mounted on Wall Trophy Plaques.
 - Fixed Elder part-break bonus rolls occasionally counting as awarded when no bonus item was dropped.
 - Fixed Horror-Brass Ward Lanterns, Upgrade Anvils, Snare Traps, and Harpoon Guns staying partially active or displaying active ward tooltips while switched off in Kin & Craft's resting mode.
+- Fixed directional overhead and left/right melee swing arcs so overhead chops sweep cleanly from above and horizontal slashes match your true aim direction.
+- Fixed arrows, Drifter thrown stones, and distant attacks triggering melee Spear Brace counters or remote Timed Parry staggers across the room or through solid walls.
+- Fixed taking a hit or sprinting right at the end of applying Field Medicine still completing treatment instead of canceling safely without consuming the wrap.

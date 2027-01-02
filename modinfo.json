@@ -7,7 +7,7 @@
   ],
   "website": "https://github.com/KennyG1990/FangAndForge",
   "description": "Monster Hunter-inspired creature carving, dynamic Crown-size loot tables, upgradeable beast weapons, armor sets with set bonuses, resonant building blocks, and a zero-dependency hunting-craft plugin engine for Vintage Story 1.22+ (with native Aetherkin & Kin & Craft integration).",
-  "version": "0.2.0",
+  "version": "0.2.0-rc.1",
   "dependencies": {
     "game": "1.22.0"
   }
