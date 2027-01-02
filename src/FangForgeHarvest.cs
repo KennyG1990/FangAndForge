@@ -345,13 +345,21 @@ namespace FangAndForge
                 foreach (var eb in profile.CombatProfile.ElderBreakBonuses)
                 {
                     if (eb?.Drops == null || scale < eb.MinScale || brokenCount < eb.MinBreaks) continue;
-                    grantedElderPackBonus = true;
+                    int countBefore = results.Count;
+                    int totalBefore = 0;
+                    for (int i = 0; i < results.Count; i++) totalBefore += results[i].StackSize;
                     foreach (var drop in eb.Drops)
                     {
                         if (!PassesGate(drop, crown, scale, bonded)) continue;
                         if (rand.NextDouble() > drop.Chance) continue;
                         int qty = drop.QtyMin == drop.QtyMax ? drop.QtyMin : rand.Next(drop.QtyMin, drop.QtyMax + 1);
                         AddDropMerged(results, droppedCodes, drop, Math.Max(1, qty), scale, crown, byPlayer);
+                    }
+                    int totalAfter = 0;
+                    for (int i = 0; i < results.Count; i++) totalAfter += results[i].StackSize;
+                    if (results.Count > countBefore || totalAfter > totalBefore)
+                    {
+                        grantedElderPackBonus = true;
                     }
                 }
             }

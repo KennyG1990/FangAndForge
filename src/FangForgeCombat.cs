@@ -96,6 +96,24 @@ namespace FangAndForge
             }
         }
 
+        public override void OnEntityDeath(DamageSource damageSourceForDeath)
+        {
+            base.OnEntityDeath(damageSourceForDeath);
+            if (entity?.Api?.Side == EnumAppSide.Server)
+            {
+                if (entity.WatchedAttributes.GetBool(AttrCaptureReady, false))
+                {
+                    entity.WatchedAttributes.SetBool(AttrCaptureReady, false);
+                    entity.WatchedAttributes.MarkPathDirty(AttrCaptureReady);
+                }
+                if (State != "dead")
+                {
+                    entity.WatchedAttributes.SetString(AttrState, "dead");
+                    entity.WatchedAttributes.MarkPathDirty(AttrState);
+                }
+            }
+        }
+
         public override void OnEntityDespawn(EntityDespawnData despawn)
         {
             base.OnEntityDespawn(despawn);
@@ -508,6 +526,18 @@ namespace FangAndForge
             }
 
             damage *= dmgMult;
+
+            // Dispatch zero-DLL fangforge.weaponTraits customHook ("hit") across weapon innate traits & socketed weapon/armor jewels
+            if (attacker != null && entity.Api is ICoreServerAPI sapiHook)
+            {
+                var hookReg = FangForgeSystem.GetRegistry(sapiHook);
+                var hookWeapon = FangForgeSystem.ResolveAttackWeaponStack(damageSource);
+                float hookBonus = FangForgeSystem.InvokeWeaponTraitHooks(sapiHook, hookReg, attacker, entity, hookWeapon, "hit");
+                if (hookBonus > 0f)
+                {
+                    damage += hookBonus;
+                }
+            }
 
             // 4. Accumulate Hit-Zone Part-Break damage & trigger breaks!
             if (!brokenParts.Contains(zone) && IsZoneBreakable(zone))
@@ -1038,6 +1068,7 @@ namespace FangAndForge
         public override void GetInfoText(StringBuilder infotext)
         {
             base.GetInfoText(infotext);
+            if (!entity.Alive) return;
             string st = State;
             if (st == "enraged") infotext.AppendLine("Combat State: ENRAGED (Core Exposed!)");
             else if (st == "exhausted") infotext.AppendLine("Combat State: Exhausted (+35% Part-Break)");

@@ -171,6 +171,46 @@ namespace FangAndForge
             }
         }
 
+        sealed class MountedMeshCache
+        {
+            public readonly string Key;
+            public readonly MeshData Mesh;
+            public MountedMeshCache(string key, MeshData mesh)
+            {
+                Key = key;
+                Mesh = mesh;
+            }
+        }
+
+        volatile MountedMeshCache mountedMeshCache;
+        volatile bool meshRebuildQueued;
+        volatile bool isUnloaded;
+
+        public override void Initialize(ICoreAPI api)
+        {
+            base.Initialize(api);
+            isUnloaded = false;
+            meshRebuildQueued = false;
+            if (api is ICoreClientAPI capi && HasTrophy)
+            {
+                RebuildMountedMesh(capi);
+            }
+        }
+
+        public override void OnBlockUnloaded()
+        {
+            isUnloaded = true;
+            mountedMeshCache = null;
+            base.OnBlockUnloaded();
+        }
+
+        public override void OnBlockRemoved()
+        {
+            isUnloaded = true;
+            mountedMeshCache = null;
+            base.OnBlockRemoved();
+        }
+
         public void ClearMount()
         {
             MountedStack = null;
@@ -181,6 +221,7 @@ namespace FangAndForge
             RecordHunter = "";
             RecordItemName = "";
             RecordDay = 0.0;
+            mountedMeshCache = null;
         }
 
         public void DropMountedTrophy(BlockPos pos)
@@ -234,36 +275,180 @@ namespace FangAndForge
             AppendTrophyInfo(dsc);
         }
 
-        public override bool OnTesselation(ITerrainMeshPool mesher, ITesselatorAPI tesselator)
+        public static string NormalizeShapePath(string rawPath)
         {
-            if (HasTrophy && Api is ICoreClientAPI capi && tesselator != null && mesher != null)
+            if (string.IsNullOrWhiteSpace(rawPath)) return null;
+            string trimmed = rawPath.Trim();
+            int colon = trimmed.IndexOf(':');
+            string domain = colon > 0 ? trimmed.Substring(0, colon) : "fangforge";
+            string path = colon > 0 ? trimmed.Substring(colon + 1) : trimmed;
+            path = path.TrimStart(':', '/');
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            if (!path.StartsWith("shapes/", StringComparison.OrdinalIgnoreCase))
+                path = "shapes/" + path;
+            if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                path += ".json";
+            return domain + ":" + path;
+        }
+
+        string BuildMeshKey()
+        {
+            string side = Block?.Variant != null && Block.Variant.TryGetValue("side", out var s) ? s : "north";
+            string itemCode = MountedStack?.Collectible?.Code?.ToString() ?? "";
+            return $"{itemCode}|{RecordCrown ?? ""}|{side}";
+        }
+
+        void RebuildMountedMesh(ICoreClientAPI capi)
+        {
+            meshRebuildQueued = false;
+            if (capi == null || isUnloaded || !HasTrophy || Block == null)
             {
-                string tier = (RecordCrown ?? "").ToLowerInvariant() switch
+                mountedMeshCache = null;
+                return;
+            }
+
+            string key = BuildMeshKey();
+            var existing = mountedMeshCache;
+            if (existing != null && existing.Key == key && existing.Mesh != null)
+                return;
+
+            string side = Block.Variant != null && Block.Variant.TryGetValue("side", out var s) ? s : "north";
+            float rotY = side switch
+            {
+                "east" => 270f * GameMath.DEG2RAD,
+                "south" => 180f * GameMath.DEG2RAD,
+                "west" => 90f * GameMath.DEG2RAD,
+                _ => 0f
+            };
+
+            string itemCode = MountedStack?.Collectible?.Code?.ToString() ?? "";
+            var reg = FangForgeSystem.GetRegistry(capi);
+            TrophyDef tdef = (!string.IsNullOrEmpty(itemCode) && reg != null && reg.Trophies.TryGetValue(itemCode, out var found))
+                ? found
+                : null;
+
+            string crownLower = (RecordCrown ?? "").ToLowerInvariant();
+            bool hasStampedCrown = crownLower is "gold" or "ancient" or "mini" or "silver";
+            string customShapePath = tdef != null ? NormalizeShapePath(tdef.MountShape) : null;
+            bool isRedundantBasePlaque = customShapePath != null
+                && customShapePath.EndsWith("shapes/block/trophyplaque.json", StringComparison.OrdinalIgnoreCase);
+            bool isVanillaCrestShape = customShapePath != null
+                && customShapePath.Contains("shapes/block/trophycrest-", StringComparison.OrdinalIgnoreCase);
+
+            // Prefer custom 3D TrophyDef mountShape for modded/registered trophies (and unstamped vanilla trophies),
+            // while stamped Crown records still display their exact Gold/Silver Crown crest!
+            Shape chosenShape = null;
+            string chosenPath = null;
+            bool useShapeTexSource = false;
+            float scale = 1.0f;
+            float offsetY = 0.0f;
+            if (customShapePath != null && !isRedundantBasePlaque && (!isVanillaCrestShape || !hasStampedCrown))
+            {
+                chosenShape = Shape.TryGet(capi, customShapePath);
+                if (chosenShape != null)
+                {
+                    chosenPath = customShapePath;
+                    useShapeTexSource = !isVanillaCrestShape;
+                    if (tdef != null)
+                    {
+                        scale = tdef.MountScale > 0.05f ? tdef.MountScale : 1.0f;
+                        offsetY = tdef.OffsetY;
+                    }
+                }
+            }
+
+            if (chosenShape == null)
+            {
+                string tier = crownLower switch
                 {
                     "gold" or "ancient" or "mini" => "gold",
                     "silver" => "silver",
                     _ => "standard"
                 };
-                var shape = Shape.TryGet(capi, $"fangforge:shapes/block/trophycrest-{tier}.json");
-                if (shape != null)
+                chosenPath = $"fangforge:shapes/block/trophycrest-{tier}.json";
+                chosenShape = Shape.TryGet(capi, chosenPath);
+                useShapeTexSource = false;
+            }
+
+            if (chosenShape == null)
+            {
+                mountedMeshCache = new MountedMeshCache(key, null);
+                return;
+            }
+
+            MeshData mesh;
+            if (useShapeTexSource)
+            {
+                var texSource = new ShapeTextureSource(capi, chosenShape, chosenPath);
+                IDictionary<string, CompositeTexture> itemTex = MountedStack?.Collectible is Block mb
+                    ? mb.Textures
+                    : (MountedStack?.Collectible as Item)?.Textures;
+                if (itemTex != null)
                 {
-                    tesselator.TesselateShape(Block, shape, out MeshData mesh);
-                    if (mesh != null)
+                    foreach (var kv in itemTex)
                     {
-                        string side = Block?.Variant != null && Block.Variant.TryGetValue("side", out var s) ? s : "north";
-                        float rotY = side switch
-                        {
-                            "east" => 270f * GameMath.DEG2RAD,
-                            "south" => 180f * GameMath.DEG2RAD,
-                            "west" => 90f * GameMath.DEG2RAD,
-                            _ => 0f
-                        };
-                        if (Math.Abs(rotY) > 0.001f)
-                        {
-                            mesh.Rotate(new Vec3f(0.5f, 0.5f, 0.5f), 0f, rotY, 0f);
-                        }
-                        mesher.AddMeshData(mesh);
+                        if (kv.Value != null && !texSource.textures.ContainsKey(kv.Key))
+                            texSource.textures[kv.Key] = kv.Value;
                     }
+                }
+                if (Block.Textures != null)
+                {
+                    foreach (var kv in Block.Textures)
+                    {
+                        if (kv.Value != null && !texSource.textures.ContainsKey(kv.Key))
+                            texSource.textures[kv.Key] = kv.Value;
+                    }
+                }
+                capi.Tesselator.TesselateShape("fangforge-trophy", chosenShape, out mesh, texSource);
+            }
+            else
+            {
+                capi.Tesselator.TesselateShape(Block, chosenShape, out mesh);
+            }
+
+            if (mesh != null)
+            {
+                if (Math.Abs(scale - 1.0f) > 0.001f)
+                {
+                    mesh.Scale(new Vec3f(0.5f, 0.5f, 0.5f), scale, scale, scale);
+                }
+                if (Math.Abs(offsetY) > 0.001f)
+                {
+                    mesh.Translate(0f, offsetY, 0f);
+                }
+                if (Math.Abs(rotY) > 0.001f)
+                {
+                    mesh.Rotate(new Vec3f(0.5f, 0.5f, 0.5f), 0f, rotY, 0f);
+                }
+            }
+
+            mountedMeshCache = new MountedMeshCache(key, mesh);
+        }
+
+        public override bool OnTesselation(ITerrainMeshPool mesher, ITesselatorAPI tesselator)
+        {
+            if (HasTrophy && Api is ICoreClientAPI capi && mesher != null)
+            {
+                string wantKey = BuildMeshKey();
+                var cache = mountedMeshCache;
+                if (cache != null && cache.Key == wantKey)
+                {
+                    if (cache.Mesh != null)
+                    {
+                        mesher.AddMeshData(cache.Mesh);
+                    }
+                }
+                else if (!meshRebuildQueued && !isUnloaded)
+                {
+                    // Never invoke ShapeTextureSource / BlockTextureAtlas mutation on the background chunk-tesselation thread!
+                    meshRebuildQueued = true;
+                    capi.Event.EnqueueMainThreadTask(() =>
+                    {
+                        meshRebuildQueued = false;
+                        if (isUnloaded || Api is not ICoreClientAPI liveApi) return;
+                        RebuildMountedMesh(liveApi);
+                        MarkDirty(true);
+                    }, "fangforge-trophy-mesh");
                 }
             }
             return base.OnTesselation(mesher, tesselator);
@@ -310,6 +495,14 @@ namespace FangAndForge
                 RecordHunter = tree.GetString("recHunter", "Hunter");
                 RecordItemName = tree.GetString("recName", st.GetName() ?? "Hunt Trophy");
                 RecordDay = tree.GetDouble("recDay", 0.0);
+                if (Api is ICoreClientAPI capi)
+                {
+                    RebuildMountedMesh(capi);
+                }
+                else
+                {
+                    mountedMeshCache = null;
+                }
             }
             else
             {
@@ -825,6 +1018,7 @@ namespace FangAndForge
         public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
         {
             base.GetBlockInfo(forPlayer, dsc);
+            if (FangForgeSystem.IsVillagerLinkDisabled(Api)) return;
             dsc.AppendLine("Temporal Ward: -30% temporal stability drain within 10 blocks (chimes 3h before Temporal Storms)");
             var tempSys = Api?.ModLoader?.GetModSystem<Vintagestory.GameContent.SystemTemporalStability>();
             var sd = tempSys?.StormData;

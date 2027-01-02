@@ -1641,16 +1641,23 @@ namespace FangForgeMpClient
                 "Horror-Brass Ward Lantern reduces temporal stability deficit by 30% within 10 blocks (0.50 -> 0.65) and 0% beyond 10 blocks",
                 $"near={wardNear["warded"]:0.00}, far={wardFar["warded"]:0.00}");
 
-            // Negative: breaking the ward lantern unregisters it cleanly
+            // Negative: breaking the ward lantern unregisters it cleanly — also capture exact unwarded live VS stability at (wardX+2.5)
             alpha.Probe($"setblock {wardX} {wardY} {wardZ} game:air");
             var wardBroken = alpha.Probe($"ward_check {wardX + 5.5} {wardY + 0.5} {wardZ + 0.5} 0.50");
+            float liveStabUnwarded = alpha.Probe($"ward_live_stability {wardX + 2.5} {wardY + 0.5} {wardZ + 0.5}")["stab"].Value<float>();
             Check(wardBroken["nearWard"]?.Value<bool>() == false
                   && (wardBroken["activeWards"]?.Value<int>() ?? -1) == 0
                   && Math.Abs(wardBroken["warded"].Value<float>() - 0.50f) < 0.01f,
                 "Negative: Breaking Horror-Brass Ward Lantern immediately removes stability protection & unregisters active ward");
 
-            // Re-place ward lantern and verify 3-hour approaching Temporal Storm early-warning chime + dedup + persistence!
+            // Re-place ward lantern and verify exact 30% deficit reduction at the EXACT SAME coordinate through VS's live SystemTemporalStability event!
             alpha.Probe($"setblock {wardX} {wardY} {wardZ} fangforge:trophyblock-horrorward");
+            float liveStabWarded = alpha.Probe($"ward_live_stability {wardX + 2.5} {wardY + 0.5} {wardZ + 0.5}")["stab"].Value<float>();
+            float expectedWarded = liveStabUnwarded + (1.0f - liveStabUnwarded) * 0.30f;
+            Check(liveStabUnwarded < 0.99f && Math.Abs(liveStabWarded - expectedWarded) < 0.01f,
+                "Live VS SystemTemporalStability.GetTemporalStability event hook reduces deficit by exact 30% at identical coordinate",
+                $"unwarded={liveStabUnwarded:0.000} -> warded={liveStabWarded:0.000} (expected={expectedWarded:0.000})");
+
             alpha.Probe($"tp HunterAlpha {wardX + 0.5} {AY} {wardZ + 1.5}");
             alpha.Probe("ward_storm_setup 2.0");
             alpha.DrainChat();
@@ -1667,19 +1674,58 @@ namespace FangForgeMpClient
                 "Horror-Brass Ward chimes & emits fangforge:ward-storm-warning inside 3h storm window without double-chiming",
                 $"count1={wardEv1["count"]}, count2={wardEv2["count"]}, hoursUntil={wardEv1["hoursUntil"]:0.00}");
 
-            // 8. Hunt Grade Hunter-Death Penalty (-15 pts verified live on Gold Crown Bear carve)
+            // 8. Real Mob-Kills-Player OnEntityDeath -> Hunt Grade -15 Penalty + Slain Corpse captureReady Cleanup!
             var deathBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 12} {AY} {AZ + 12} 1.24");
             long deathBearId = deathBear["entityId"].Value<long>();
-            alpha.Probe($"record_hunter_death {deathBearId}");
+            // Lower bear HP <= 25% so it enters captureReady=true first, then verify slaying clears captureReady & combatInfo!
+            alpha.Probe($"set_hp {deathBearId} 4");
+            Thread.Sleep(650);
+            var bearPreDeath = alpha.Probe($"entity {deathBearId}");
+            bravo.Probe($"kill_and_revive HunterBravo {deathBearId}");
+            var bearAfterHunterDeath = alpha.Probe($"entity {deathBearId}");
             alpha.Probe($"damage {deathBearId} {alphaEid} SlashingAttack 999 0 0.5 0");
+            var bearCorpseState = alpha.Probe($"entity {deathBearId}");
+            Check(bearPreDeath["captureReady"]?.Value<bool>() == true
+                  && bearCorpseState["alive"]?.Value<bool>() == false
+                  && bearCorpseState["captureReady"]?.Value<bool>() == false
+                  && bearCorpseState["state"]?.Value<string>() == "dead"
+                  && string.IsNullOrWhiteSpace(bearCorpseState["combatInfo"]?.Value<string>()),
+                "Slaying a limping creature clears fangforgeCaptureReady=false, sets state='dead', and hides capture-ready hover text",
+                $"preCap={bearPreDeath["captureReady"]}, postCap={bearCorpseState["captureReady"]}, postState={bearCorpseState["state"]}");
+
             alpha.Probe("give HunterAlpha item:game:knife-generic-steel 1 0");
             alpha.Probe($"carve HunterAlpha {deathBearId}");
             var deathCarveEv = alpha.Probe("carve_events");
-            Check((deathCarveEv["score"]?.Value<int>() ?? 0) == 100 && deathCarveEv["grade"]?.Value<string>() == "S",
-                "Hunt Grade removes +15 zero-death bonus cleanly when hunter died during fight (115 -> 100)",
-                $"grade={deathCarveEv["grade"]}, score={deathCarveEv["score"]}");
+            Check(bearAfterHunterDeath["hunterDied"]?.Value<bool>() == true
+                  && (deathCarveEv["score"]?.Value<int>() ?? 0) == 100
+                  && deathCarveEv["grade"]?.Value<string>() == "S",
+                "Real FangForgeSystem.OnEntityDeath (mob kills HunterBravo) sets hunterDied=true & removes +15 Hunt Grade bonus (115 -> 100)",
+                $"hunterDied={bearAfterHunterDeath["hunterDied"]}, grade={deathCarveEv["grade"]}, score={deathCarveEv["score"]}");
 
-            // 9. Vanilla Trophy Plaque Registry (`vanilla.json` trophies[]): unstamped boartusk mounts cleanly!
+            // 9. Zero-DLL fangforge.weaponTraits "hit" customHook dispatch (`bonusDamage` output + re-entrancy guard)
+            alpha.Probe("give HunterAlpha item:fangforge:falx-rustbane 1 2");
+            alpha.SelectHotbarSlot(2);
+            var hookDrifterA = alpha.Probe($"spawn game:drifter-normal {AX + 10} {AY} {AZ + 12} 1.0 - - 0");
+            var hookDrifterB = alpha.Probe($"spawn game:drifter-normal {AX + 12} {AY} {AZ + 12} 1.0 - - 0");
+            long hookDrifterAId = hookDrifterA["entityId"].Value<long>();
+            long hookDrifterBId = hookDrifterB["entityId"].Value<long>();
+            var hitHookRes = alpha.Probe($"hit_hook_test HunterAlpha {hookDrifterAId} {hookDrifterBId}");
+            Check((hitHookRes["hitInvocations"]?.Value<int>() ?? 0) == 1
+                  && hitHookRes["seenWeapon"]?.Value<string>() == "fangforge:falx-rustbane"
+                  && Math.Abs(hitHookRes["extra"].Value<float>() - 3.5f) < 0.05f
+                  && (hitHookRes["recursiveCalls"]?.Value<int>() ?? -1) == 1,
+                "Zero-DLL fangforge.weaponTraits 'hit' customHook applies bonusDamage cleanly and blocks recursive ReceiveDamage loops",
+                $"base={hitHookRes["baseDelta"]:0.00}, withHook={hitHookRes["hookDelta"]:0.00}, extra={hitHookRes["extra"]:0.00}, recCalls={hitHookRes["recursiveCalls"]}");
+            alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
+
+            // 10. Vanilla Trophy Plaque Registry (`vanilla.json` trophies[]) + TrophyDef MountShape Normalization
+            var shapeNorm = alpha.Probe("shape_norm_check");
+            Check(shapeNorm["aether"]?.Value<string>() == "aetherkin:shapes/block/wave3trophy-strigidlantern.json"
+                  && shapeNorm["vanilla"]?.Value<string>() == "fangforge:shapes/block/trophycrest-gold.json"
+                  && shapeNorm["bare"]?.Value<string>() == "fangforge:shapes/block/trophyplaque.json"
+                  && shapeNorm["leadingColon"]?.Value<string>() == "fangforge:shapes/block/foo.json",
+                "BlockEntityTrophyPlaque.NormalizeShapePath normalizes shorthand Aetherkin, vanilla, and leading-colon mountShape paths cleanly");
+
             int tuskPlaqueX = AX + 14, tuskPlaqueY = AY, tuskPlaqueZ = AZ - 4;
             alpha.Probe($"setblock {tuskPlaqueX} {tuskPlaqueY} {tuskPlaqueZ} fangforge:trophyplaque-north");
             alpha.Probe($"tp HunterAlpha {tuskPlaqueX + 0.5} {AY} {tuskPlaqueZ + 1.5}");
@@ -1965,8 +2011,11 @@ namespace FangForgeMpClient
             // Verify Horror-Brass Ward Lantern stays inactive while resting
             alpha.Probe("setblock 512046 3 512038 fangforge:trophyblock-horrorward");
             var restWard = alpha.Probe("ward_check 512046.5 3.5 512038.5 0.50");
-            Check((restWard["activeWards"]?.Value<int>() ?? -1) == 0 && Math.Abs(restWard["warded"].Value<float>() - 0.50f) < 0.01f,
-                "When resting, Horror-Brass Ward Lantern registers 0 active wards and applies 0% stability shift");
+            var restWardInfo = alpha.Probe("blockinfo 512046 3 512038");
+            Check((restWard["activeWards"]?.Value<int>() ?? -1) == 0
+                  && Math.Abs(restWard["warded"].Value<float>() - 0.50f) < 0.01f
+                  && !(restWardInfo["info"]?.Value<string>() ?? "").Contains("Temporal Ward:"),
+                "When resting, Horror-Brass Ward Lantern registers 0 active wards, applies 0% stability shift, and suppresses active hover text");
 
             // Verify Harpoon Gun is cleanly suppressed while resting (0 ammo consumed, 0 tethers)
             alpha.Probe("setmode HunterAlpha survival");

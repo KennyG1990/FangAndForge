@@ -394,6 +394,8 @@ namespace FangForgeProbe
 
                     var infoSb = new StringBuilder();
                     harv?.GetInfoText(infoSb);
+                    var combatSb = new StringBuilder();
+                    comb?.GetInfoText(combatSb);
 
                     return new
                     {
@@ -415,6 +417,7 @@ namespace FangForgeProbe
                         generation = ent.WatchedAttributes.GetInt("generation", 0),
                         suppressCrown = harv?.ShouldSuppressCrownDrops() ?? false,
                         infoText = infoSb.ToString(),
+                        combatInfo = combatSb.ToString(),
                         toppled = toppledUntil > nowH,
                         grounded = groundedUntil > nowH,
                         telegraphing = telegraphUntil > nowH,
@@ -1164,10 +1167,13 @@ namespace FangForgeProbe
                 case "kill_and_revive":
                 {
                     var pl = FindPlayer(parts[1]);
+                    Entity killer = parts.Length > 2 ? sapi.World.GetEntityById(ParseL(parts[2])) : null;
                     pl.Entity.Die(EnumDespawnReason.Death, new DamageSource
                     {
-                        Source = EnumDamageSource.Fall,
-                        Type = EnumDamageType.BluntAttack
+                        Source = killer != null ? EnumDamageSource.Entity : EnumDamageSource.Fall,
+                        Type = EnumDamageType.BluntAttack,
+                        SourceEntity = killer,
+                        CauseEntity = killer
                     });
                     pl.Entity.Revive();
                     var cs = pl.Entity.GetBehavior<EntityBehaviorCombatState>();
@@ -1347,6 +1353,105 @@ namespace FangForgeProbe
                     var comb = ent.GetBehavior<EntityBehaviorMonsterCombat>() ?? throw new InvalidOperationException("No monster combat behavior");
                     comb.RecordHunterDeath();
                     return new { entityId = eid, hunterDied = comb.HadHunterDeath };
+                }
+
+                case "hit_hook_test":
+                {
+                    // hit_hook_test <playerName> <baseTargetId> <hookTargetId> — verifies zero-DLL fangforge.weaponTraits "hit" bonusDamage dispatch
+                    var pl = FindPlayer(parts[1]);
+                    var baseTarget = sapi.World.GetEntityById(ParseL(parts[2])) ?? throw new InvalidOperationException("baseTarget missing");
+                    var hookTarget = parts.Length > 3
+                        ? (sapi.World.GetEntityById(ParseL(parts[3])) ?? throw new InvalidOperationException("hookTarget missing"))
+                        : baseTarget;
+                    var traits = sapi.ObjectCache[FangForgeSystem.WeaponTraitsCacheKey] as Dictionary<string, Action<ITreeAttribute>>
+                                 ?? throw new InvalidOperationException("weaponTraits cache missing");
+                    traits.TryGetValue("fangforge:rustbane_stability", out var orig);
+                    int hitInvocations = 0;
+                    string seenWeapon = "";
+                    try
+                    {
+                        var hpBase = baseTarget.GetBehavior<EntityBehaviorHealth>();
+                        float beforeBase = hpBase.Health;
+                        var dsrc1 = new DamageSource
+                        {
+                            Source = EnumDamageSource.Player,
+                            Type = EnumDamageType.SlashingAttack,
+                            SourceEntity = pl.Entity,
+                            CauseEntity = pl.Entity,
+                            HitPosition = new Vec3d(0, 0.8, 0.4),
+                            IgnoreInvFrames = true
+                        };
+                        baseTarget.ReceiveDamage(dsrc1, 4.0f);
+                        float baseDelta = beforeBase - hpBase.Health;
+
+                        traits["fangforge:rustbane_stability"] = ctx =>
+                        {
+                            if (ctx.GetString("trigger") == "hit")
+                            {
+                                hitInvocations++;
+                                seenWeapon = ctx.GetString("weaponCode", "");
+                                ctx.SetDouble("bonusDamage", 3.5);
+                            }
+                            else
+                            {
+                                orig?.Invoke(ctx);
+                            }
+                        };
+
+                        var hpHook = hookTarget.GetBehavior<EntityBehaviorHealth>();
+                        if (ReferenceEquals(baseTarget, hookTarget)) hpHook.Health = hpHook.MaxHealth;
+                        float beforeHook = hpHook.Health;
+                        hookTarget.ReceiveDamage(dsrc1, 4.0f);
+                        float hookDelta = beforeHook - hpHook.Health;
+
+                        // Also verify re-entrancy guard: a hook dealing secondary ReceiveDamage must NOT infinite-loop!
+                        int recursiveCalls = 0;
+                        traits["fangforge:rustbane_stability"] = ctx =>
+                        {
+                            if (ctx.GetString("trigger") == "hit")
+                            {
+                                recursiveCalls++;
+                                hookTarget.ReceiveDamage(new DamageSource
+                                {
+                                    Source = EnumDamageSource.Player,
+                                    Type = EnumDamageType.PiercingAttack,
+                                    SourceEntity = pl.Entity,
+                                    CauseEntity = pl.Entity,
+                                    IgnoreInvFrames = true
+                                }, 1.0f);
+                            }
+                        };
+                        hpHook.Health = hpHook.MaxHealth;
+                        hookTarget.ReceiveDamage(dsrc1, 2.0f);
+
+                        return new { baseDelta, hookDelta, extra = hookDelta - baseDelta, hitInvocations, seenWeapon, recursiveCalls };
+                    }
+                    finally
+                    {
+                        if (orig != null) traits["fangforge:rustbane_stability"] = orig;
+                        else traits.Remove("fangforge:rustbane_stability");
+                    }
+                }
+
+                case "ward_live_stability":
+                {
+                    // Queries VS's live SystemTemporalStability.GetTemporalStability at a single exact coordinate (zero spatial noise)
+                    double qx = ParseD(parts[1]), qy = ParseD(parts[2]), qz = ParseD(parts[3]);
+                    var tempSys = sapi.ModLoader.GetModSystem<SystemTemporalStability>()
+                                  ?? throw new InvalidOperationException("SystemTemporalStability missing");
+                    float stab = tempSys.GetTemporalStability(qx, qy, qz);
+                    return new { stab };
+                }
+
+                case "shape_norm_check":
+                {
+                    return new
+                    {
+                        aether = BlockEntityTrophyPlaque.NormalizeShapePath("aetherkin:block/wave3trophy-strigidlantern"),
+                        vanilla = BlockEntityTrophyPlaque.NormalizeShapePath("fangforge:shapes/block/trophycrest-gold.json"),
+                        bare = BlockEntityTrophyPlaque.NormalizeShapePath("block/trophyplaque"),
+                        leadingColon = BlockEntityTrophyPlaque.NormalizeShapePath(":block/foo")
+                    };
                 }
 
                 case "save_now":

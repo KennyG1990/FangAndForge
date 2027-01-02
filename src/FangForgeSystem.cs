@@ -349,6 +349,102 @@ namespace FangAndForge
             }
         }
 
+        [ThreadStatic]
+        static int weaponTraitHookDepth;
+
+        public static float InvokeWeaponTraitHooks(
+            ICoreServerAPI sapi,
+            FangForgeRegistry reg,
+            EntityAgent attacker,
+            Entity target,
+            ItemStack weaponStack,
+            string trigger)
+        {
+            if (weaponTraitHookDepth > 0)
+                return 0f;
+            if (sapi == null || reg == null || attacker == null || target == null || IsVillagerLinkDisabled(sapi))
+                return 0f;
+            if (!sapi.ObjectCache.TryGetValue(WeaponTraitsCacheKey, out var obj) ||
+                obj is not Dictionary<string, Action<ITreeAttribute>> traits || traits.Count == 0)
+                return 0f;
+
+            string wcode = weaponStack?.Collectible?.Code?.ToString() ?? "";
+            int rank = weaponStack != null ? CollectibleBehaviorFangWeapon.GetRank(weaponStack) : 1;
+            double totalBonus = 0.0;
+
+            weaponTraitHookDepth++;
+            try
+            {
+                void DispatchList(List<TraitDef> list)
+                {
+                    if (list == null) return;
+                    foreach (var tr in list)
+                    {
+                        if (tr.Type != "customHook" || string.IsNullOrEmpty(tr.HookId)) continue;
+                        if (!traits.TryGetValue(tr.HookId, out var handler)) continue;
+
+                        var ctx = new TreeAttribute();
+                        ctx.SetLong("attackerId", attacker.EntityId);
+                        ctx.SetLong("targetId", target.EntityId);
+                        ctx.SetString("weaponCode", wcode);
+                        ctx.SetInt("rank", rank);
+                        ctx.SetDouble("value", tr.Value);
+                        ctx.SetString("trigger", trigger);
+                        try { handler(ctx); } catch { /* isolate external hook */ }
+
+                        if (trigger == "hit" && ctx.HasAttribute("bonusDamage"))
+                        {
+                            double b = ctx["bonusDamage"] switch
+                            {
+                                DoubleAttribute da => da.value,
+                                FloatAttribute fa => fa.value,
+                                IntAttribute ia => ia.value,
+                                LongAttribute la => la.value,
+                                _ => ctx.GetDouble("bonusDamage", 0.0)
+                            };
+                            if (!double.IsNaN(b) && !double.IsInfinity(b) && b > 0.0)
+                            {
+                                totalBonus += Math.Min(50.0, b);
+                            }
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(wcode))
+                {
+                    if (reg.WeaponLines.TryGetValue(wcode, out var line))
+                        DispatchList(line.InnateTraits);
+                    foreach (var jcode in CollectibleBehaviorFangWeapon.GetSockets(weaponStack))
+                    {
+                        if (reg.Jewels.TryGetValue(jcode, out var jdef))
+                            DispatchList(jdef.Traits);
+                    }
+                }
+
+                if (attacker is EntityPlayer ep)
+                {
+                    var charInv = ep.Player?.InventoryManager?.GetOwnInventory(Vintagestory.API.Config.GlobalConstants.characterInvClassName);
+                    if (charInv != null)
+                    {
+                        foreach (var slot in charInv)
+                        {
+                            var ast = slot?.Itemstack;
+                            if (ast?.Collectible == null) continue;
+                            string armorSock = CollectibleBehaviorFangArmor.GetSocket(ast);
+                            if (!string.IsNullOrEmpty(armorSock) && reg.Jewels.TryGetValue(armorSock, out var ajdef))
+                                DispatchList(ajdef.Traits);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                weaponTraitHookDepth--;
+            }
+
+            return (float)totalBonus;
+        }
+
         void OnEntityDeath(Entity entity, DamageSource damageSource)
         {
             if (entity == null || damageSource == null) return;
@@ -362,29 +458,9 @@ namespace FangAndForge
             }
 
             var attacker = damageSource.GetCauseEntity() as EntityAgent;
+            if (attacker == null) return;
             var weaponStack = ResolveAttackWeaponStack(damageSource);
-            if (attacker == null || weaponStack?.Collectible?.Code == null) return;
-
-            string wcode = weaponStack.Collectible.Code.ToString();
-            if (!registry.WeaponLines.TryGetValue(wcode, out var line) || line.InnateTraits == null) return;
-            if (!sapi.ObjectCache.TryGetValue(WeaponTraitsCacheKey, out var obj) ||
-                obj is not Dictionary<string, Action<ITreeAttribute>> traits) return;
-
-            int rank = CollectibleBehaviorFangWeapon.GetRank(weaponStack);
-            foreach (var tr in line.InnateTraits)
-            {
-                if (tr.Type != "customHook" || string.IsNullOrEmpty(tr.HookId)) continue;
-                if (!traits.TryGetValue(tr.HookId, out var handler)) continue;
-
-                var ctx = new TreeAttribute();
-                ctx.SetLong("attackerId", attacker.EntityId);
-                ctx.SetLong("targetId", entity.EntityId);
-                ctx.SetString("weaponCode", wcode);
-                ctx.SetInt("rank", rank);
-                ctx.SetDouble("value", tr.Value);
-                ctx.SetString("trigger", "kill");
-                try { handler(ctx); } catch { /* isolate external hook */ }
-            }
+            InvokeWeaponTraitHooks(sapi, registry, attacker, entity, weaponStack, "kill");
         }
 
         static void RegisterBuiltInHooks(ICoreAPI api)
