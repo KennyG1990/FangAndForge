@@ -212,14 +212,14 @@ namespace FangForgeMpClient
             long bearId = bear["entityId"].Value<long>();
             long alphaEid = alpha.Probe("player HunterAlpha")["entityId"].Value<long>();
             alpha.Probe("give HunterAlpha item:fangforge:maul-ursine 1 0");
-            // Head is at local +Z (yaw=0 -> +Z)
-            var headHit = alpha.Probe($"damage {bearId} {alphaEid} BluntAttack 15 0 0.9 1.0");
+            // Aim dynamically at the bear's live local head (+Forward) so turning AI never races the hit-zone check
+            var headHit = alpha.Probe($"damage {bearId} {alphaEid} BluntAttack 15 local_head");
             Thread.Sleep(650); // Allow 0.5s combat tick to update tempo state
             var bearAfterHead = alpha.Probe($"entity {bearId}");
             bool headBroken = bearAfterHead["brokenParts"]?.ToObject<string[]>()?.Contains("head") ?? false;
             Check(headHit["zone"]?.Value<string>() == "head" && headBroken && bearAfterHead["toppled"]?.Value<bool>() == true,
                 "Blunt Maul overhead to Bear head triggers HEAD BREAK + Topple window",
-                $"state={bearAfterHead["state"]}, toppled={bearAfterHead["toppled"]}");
+                $"zone={headHit["zone"]}, state={bearAfterHead["state"]}, toppled={bearAfterHead["toppled"]}");
             Check(bearAfterHead["state"]?.Value<string>() == "enraged",
                 "Heavy burst damage shifts sturdy Bear into ENRAGED tempo state",
                 $"state={bearAfterHead["state"]}");
