@@ -35,6 +35,10 @@ namespace FangAndForge
         ICoreServerAPI sapi;
         ICoreClientAPI capi;
         IServerNetworkChannel serverChannel;
+        SystemTemporalStability hookedServerTempStability;
+        GetTemporalStabilityDelegate hookedServerTempHandler;
+        SystemTemporalStability hookedClientTempStability;
+        GetTemporalStabilityDelegate hookedClientTempHandler;
 
         public override double ExecuteOrder() => 0.2;
 
@@ -86,6 +90,8 @@ namespace FangAndForge
             api.RegisterBlockEntityClass("FangForgeTrophyPlaque", typeof(BlockEntityTrophyPlaque));
             api.RegisterBlockClass("BlockUpgradeAnvil", typeof(BlockUpgradeAnvil));
             api.RegisterBlockEntityClass("FangForgeUpgradeAnvil", typeof(BlockEntityUpgradeAnvil));
+            api.RegisterBlockClass("BlockHorrorWard", typeof(BlockHorrorWard));
+            api.RegisterBlockEntityClass("FangForgeHorrorWard", typeof(BlockEntityHorrorWard));
             api.RegisterBlockClass("BlockSnareTrap", typeof(BlockSnareTrap));
             api.RegisterBlockEntityClass("FangForgeSnareTrap", typeof(BlockEntitySnareTrap));
             api.RegisterItemClass("ItemHunterBomb", typeof(ItemHunterBomb));
@@ -142,6 +148,13 @@ namespace FangAndForge
                 return;
             }
 
+            hookedServerTempStability = api.ModLoader?.GetModSystem<SystemTemporalStability>();
+            if (hookedServerTempStability != null)
+            {
+                hookedServerTempHandler = (stab, x, y, z) => BlockEntityHorrorWard.ApplyTemporalWard(api, stab, x, y, z);
+                hookedServerTempStability.OnGetTemporalStability += hookedServerTempHandler;
+            }
+
             api.Event.OnEntitySpawn += e => OnEntityActive(e, isLoaded: false, isServer: true);
             api.Event.OnEntityLoaded += e => OnEntityActive(e, isLoaded: true, isServer: true);
             api.Event.OnEntityDeath += OnEntityDeath;
@@ -162,8 +175,21 @@ namespace FangAndForge
 
         public override void Dispose()
         {
+            if (hookedServerTempStability != null && hookedServerTempHandler != null)
+            {
+                hookedServerTempStability.OnGetTemporalStability -= hookedServerTempHandler;
+                hookedServerTempStability = null;
+                hookedServerTempHandler = null;
+            }
+            if (hookedClientTempStability != null && hookedClientTempHandler != null)
+            {
+                hookedClientTempStability.OnGetTemporalStability -= hookedClientTempHandler;
+                hookedClientTempStability = null;
+                hookedClientTempHandler = null;
+            }
             if (sapi != null)
             {
+                BlockEntityHorrorWard.ClearWards(EnumAppSide.Server);
                 FangForgeCombatManager.ClearServer();
                 FangForgeHarpoonManager.Clear();
                 ItemFieldMedicine.Clear();
@@ -171,6 +197,7 @@ namespace FangAndForge
             }
             if (capi != null)
             {
+                BlockEntityHorrorWard.ClearWards(EnumAppSide.Client);
                 FangForgeCombatManager.ClearClient();
                 capi = null;
             }
@@ -192,6 +219,13 @@ namespace FangAndForge
             {
                 api.Logger.Notification("[fangforge] Client hooks resting — switched off via Kin & Craft Linked Mods (villagers.off).");
                 return;
+            }
+
+            hookedClientTempStability = api.ModLoader?.GetModSystem<SystemTemporalStability>();
+            if (hookedClientTempStability != null)
+            {
+                hookedClientTempHandler = (stab, x, y, z) => BlockEntityHorrorWard.ApplyTemporalWard(api, stab, x, y, z);
+                hookedClientTempStability.OnGetTemporalStability += hookedClientTempHandler;
             }
 
             api.Event.OnEntitySpawn += e => OnEntityActive(e, isLoaded: false, isServer: false);
@@ -318,6 +352,15 @@ namespace FangAndForge
         void OnEntityDeath(Entity entity, DamageSource damageSource)
         {
             if (entity == null || damageSource == null) return;
+
+            // Track hunter deaths caused by a hunted monster so Hunt Grade awards zero-death bonus honestly
+            if (entity is EntityPlayer)
+            {
+                var killerMonster = damageSource.GetCauseEntity() ?? damageSource.SourceEntity;
+                killerMonster?.GetBehavior<EntityBehaviorMonsterCombat>()?.RecordHunterDeath();
+                return;
+            }
+
             var attacker = damageSource.GetCauseEntity() as EntityAgent;
             var weaponStack = ResolveAttackWeaponStack(damageSource);
             if (attacker == null || weaponStack?.Collectible?.Code == null) return;

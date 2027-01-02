@@ -1955,5 +1955,115 @@
       "code": "fangforge:med-salve",
       "quantity": 2
     }
+  },
+  {
+    "ingredientPattern": "AJ",
+    "shapeless": true,
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:armor-*-ursine",
+        "name": "part"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-{part}-ursine",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "AJ",
+    "shapeless": true,
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:armor-*-stalker",
+        "name": "part"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-{part}-stalker",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "AJ",
+    "shapeless": true,
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:armor-*-clockwork",
+        "name": "part"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-{part}-clockwork",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "AJ",
+    "shapeless": true,
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:armor-*-tusker",
+        "name": "part"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-{part}-tusker",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "AJ",
+    "shapeless": true,
+    "ingredients": {
+      "A": {
+        "type": "item",
+        "code": "fangforge:armor-*-monarch",
+        "name": "part"
+      },
+      "J": {
+        "type": "item",
+        "code": "fangforge:jewel-*"
+      }
+    },
+    "width": 2,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "fangforge:armor-{part}-monarch",
+      "quantity": 1
+    }
   }
 ]

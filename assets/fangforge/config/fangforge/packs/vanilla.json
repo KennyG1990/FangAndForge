@@ -1670,5 +1670,49 @@
         }
       ]
     }
+  ],
+  "trophies": [
+    {
+      "itemCode": "fangforge:bear-skullplate",
+      "mountShape": "fangforge:shapes/block/trophycrest-gold.json",
+      "mountScale": 1.0,
+      "offsetY": 0.0
+    },
+    {
+      "itemCode": "fangforge:canid-alphamantle",
+      "mountShape": "fangforge:shapes/block/trophycrest-silver.json",
+      "mountScale": 1.0,
+      "offsetY": 0.0
+    },
+    {
+      "itemCode": "fangforge:ungulate-crownantler",
+      "mountShape": "fangforge:shapes/block/trophycrest-gold.json",
+      "mountScale": 1.0,
+      "offsetY": 0.0
+    },
+    {
+      "itemCode": "fangforge:ungulate-ramhorn",
+      "mountShape": "fangforge:shapes/block/trophycrest-silver.json",
+      "mountScale": 1.0,
+      "offsetY": 0.0
+    },
+    {
+      "itemCode": "fangforge:ungulate-boartusk",
+      "mountShape": "fangforge:shapes/block/trophycrest-standard.json",
+      "mountScale": 1.0,
+      "offsetY": 0.0
+    },
+    {
+      "itemCode": "fangforge:horror-sawblade",
+      "mountShape": "fangforge:shapes/block/trophycrest-standard.json",
+      "mountScale": 1.0,
+      "offsetY": 0.0
+    },
+    {
+      "itemCode": "fangforge:horror-gearheart",
+      "mountShape": "fangforge:shapes/block/trophycrest-gold.json",
+      "mountScale": 1.0,
+      "offsetY": 0.0
+    }
   ]
 }

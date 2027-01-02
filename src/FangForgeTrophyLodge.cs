@@ -53,6 +53,7 @@ namespace FangAndForge
         public float RecordLength { get; private set; }
         public string RecordHunter { get; private set; } = "";
         public string RecordItemName { get; private set; } = "";
+        public double RecordDay { get; private set; }
 
         public bool HasTrophy => MountedStack != null && MountedStack.StackSize > 0;
 
@@ -119,6 +120,7 @@ namespace FangAndForge
                         ev.SetFloat("lengthBlocks", RecordLength);
                         ev.SetString("hunterName", RecordHunter ?? "");
                         ev.SetString("playerUid", byPlayer.PlayerUID ?? "");
+                        ev.SetDouble("day", RecordDay);
                         ev.SetString("itemCode", single.Collectible?.Code?.ToString() ?? "");
                         ev.SetInt("x", Pos.X);
                         ev.SetInt("y", Pos.Y);
@@ -156,6 +158,7 @@ namespace FangAndForge
                 RecordScale = attr.GetFloat("fangforgeRecordScale", 1.0f);
                 RecordLength = attr.GetFloat("fangforgeRecordLength", 1.5f);
                 RecordHunter = attr.GetString("fangforgeRecordHunter", fallbackHunter);
+                RecordDay = attr.GetDouble("fangforgeRecordDay", Api?.World?.Calendar?.TotalDays ?? 0.0);
             }
             else
             {
@@ -164,6 +167,7 @@ namespace FangAndForge
                 RecordScale = 1.0f;
                 RecordLength = 0.0f;
                 RecordHunter = fallbackHunter;
+                RecordDay = Api?.World?.Calendar?.TotalDays ?? 0.0;
             }
         }
 
@@ -176,6 +180,7 @@ namespace FangAndForge
             RecordLength = 0f;
             RecordHunter = "";
             RecordItemName = "";
+            RecordDay = 0.0;
         }
 
         public void DropMountedTrophy(BlockPos pos)
@@ -189,11 +194,12 @@ namespace FangAndForge
         public string FormatSummaryLine()
         {
             if (!HasTrophy) return "Empty";
+            string dayTag = RecordDay > 0.01 ? $" · Day {(int)Math.Floor(RecordDay) + 1}" : "";
             if (RecordLength > 0.01f)
             {
-                return $"{RecordSpecies} · {RecordCrown.ToUpperInvariant()} ({RecordScale:0.00}× · ~{RecordLength:0.0} blocks) · Hunter: {RecordHunter}";
+                return $"{RecordSpecies} · {RecordCrown.ToUpperInvariant()} ({RecordScale:0.00}× · ~{RecordLength:0.0} blocks) · Hunter: {RecordHunter}{dayTag}";
             }
-            return $"{RecordItemName} · Mounted by {RecordHunter}";
+            return $"{RecordItemName} · Mounted by {RecordHunter}{dayTag}";
         }
 
         public void AppendTrophyInfo(StringBuilder dsc)
@@ -209,7 +215,8 @@ namespace FangAndForge
             {
                 dsc.AppendLine($"Hunt Record: {RecordSpecies} · {RecordCrown.ToUpperInvariant()} ({RecordScale:0.00}× · ~{RecordLength:0.0} blocks)");
             }
-            dsc.AppendLine($"Hunter: {RecordHunter} (Shift+RMB to retrieve)");
+            string dayTag = RecordDay > 0.01 ? $" · Day {(int)Math.Floor(RecordDay) + 1}" : "";
+            dsc.AppendLine($"Hunter: {RecordHunter}{dayTag} (Shift+RMB to retrieve)");
         }
 
         public override void OnBlockBroken(IPlayer byPlayer = null)
@@ -274,6 +281,7 @@ namespace FangAndForge
                 tree.SetFloat("recLength", RecordLength);
                 tree.SetString("recHunter", RecordHunter ?? "");
                 tree.SetString("recName", RecordItemName ?? "");
+                tree.SetDouble("recDay", RecordDay);
             }
             else
             {
@@ -284,6 +292,7 @@ namespace FangAndForge
                 tree.RemoveAttribute("recLength");
                 tree.RemoveAttribute("recHunter");
                 tree.RemoveAttribute("recName");
+                tree.RemoveAttribute("recDay");
             }
         }
 
@@ -300,6 +309,7 @@ namespace FangAndForge
                 RecordLength = tree.GetFloat("recLength", 0f);
                 RecordHunter = tree.GetString("recHunter", "Hunter");
                 RecordItemName = tree.GetString("recName", st.GetName() ?? "Hunt Trophy");
+                RecordDay = tree.GetDouble("recDay", 0.0);
             }
             else
             {
@@ -312,7 +322,8 @@ namespace FangAndForge
     /// FF-SPEC-13: Interactive Hunter's Forge Upgrade Anvil (`fangforge:upgradeanvil`).
     /// Hold a Fang &amp; Forge weapon or armor piece in your main hand and an Armor Sphere,
     /// Trophy Jewel, or Chisel in your off-hand, then right-click the anvil to forge Rank I-IV upgrades,
-    /// Lv 1-5 armor upgrades, Trophy Jewel socketing, or non-destructive Jewel extraction with durability preservation.
+    /// Lv 1-5 armor upgrades, Trophy Jewel socketing (weapons &amp; Lv 3+ armor), or non-destructive
+    /// Jewel extraction with durability preservation.
     /// </summary>
     public sealed class BlockUpgradeAnvil : Block
     {
@@ -463,18 +474,69 @@ namespace FangAndForge
                 return true;
             }
 
-            // Armor Lv 1 -> 5 upgrade path
+            // Armor Lv 1 -> 5 upgrade, Lv 3+ Trophy Jewel socketing, and Chisel jewel extraction
             int lv = CollectibleBehaviorFangArmor.GetLevel(mainStack);
+            string armorSocket = CollectibleBehaviorFangArmor.GetSocket(mainStack);
             if (offStack == null)
             {
+                string sockLabel = lv < 3
+                    ? "Socket Locked (Lv 3+)"
+                    : (string.IsNullOrEmpty(armorSocket) ? "Socket 0/1" : $"Socket 1/1 ({CollectibleBehaviorFangWeapon.FormatJewelName(armorSocket, FangForgeSystem.GetRegistry(Api))})");
                 sp?.SendMessage(0,
-                    $"[Hunter's Anvil] {mainStack.GetName()} — Upgrade Lv {lv}/5. Hold an Armor Sphere in your off-hand and right-click to temper!",
+                    $"[Hunter's Anvil] {mainStack.GetName()} — Upgrade Lv {lv}/5 · {sockLabel}. Hold an Armor Sphere, Trophy Jewel, or Chisel in your off-hand and right-click!",
                     EnumChatType.Notification);
                 return true;
             }
+
+            if (isChisel)
+            {
+                if (string.IsNullOrEmpty(armorSocket))
+                {
+                    sp?.SendMessage(0, $"[Hunter's Anvil] {mainStack.GetName()} has no socketed Trophy Jewel to extract.", EnumChatType.Notification);
+                    return true;
+                }
+                var poppedItem = Api.World.GetItem(new AssetLocation(armorSocket));
+                if (poppedItem == null)
+                {
+                    sp?.SendMessage(0, $"[Hunter's Anvil] Could not resolve socketed armor jewel item ({armorSocket}).", EnumChatType.Notification);
+                    return true;
+                }
+                mainStack.Attributes.RemoveAttribute(CollectibleBehaviorFangArmor.AttrArmorSocket);
+                mainSlot.MarkDirty();
+
+                if (byPlayer.WorldData?.CurrentGameMode != EnumGameMode.Creative)
+                {
+                    offStack.Collectible.DamageItem(Api.World, byPlayer.Entity, offSlot, 1);
+                    offSlot.MarkDirty();
+                }
+
+                var extracted = new ItemStack(poppedItem, 1);
+                if (!byPlayer.InventoryManager.TryGiveItemstack(extracted, true))
+                {
+                    Api.World.SpawnItemEntity(extracted, Pos.ToVec3d().Add(0.5, 1.05, 0.5));
+                }
+                FinishForgeFx(sp, $"Extracted {extracted.GetName()} cleanly from {mainStack.GetName()}!");
+                return true;
+            }
+
+            if (isJewel)
+            {
+                if (!CollectibleBehaviorFangArmor.CanSocketJewel(Api, mainStack, offCode, out string denyReason))
+                {
+                    sp?.SendMessage(0, $"[Hunter's Anvil] {denyReason}", EnumChatType.Notification);
+                    return true;
+                }
+                mainStack.Attributes.SetString(CollectibleBehaviorFangArmor.AttrArmorSocket, offCode);
+                mainSlot.MarkDirty();
+
+                ConsumeOffhand(byPlayer, offSlot);
+                FinishForgeFx(sp, $"Socketed {offStack.GetName()} into {mainStack.GetName()} (Armor Socket 1/1)!");
+                return true;
+            }
+
             if (!isSphere)
             {
-                sp?.SendMessage(0, "[Hunter's Anvil] Armor pieces accept Armor Spheres in your off-hand for Lv 1-5 tempering.", EnumChatType.Notification);
+                sp?.SendMessage(0, "[Hunter's Anvil] Armor pieces accept Armor Spheres (Lv 1-5), Trophy Jewels (Lv 3+ socket), or a Chisel (Extract jewel).", EnumChatType.Notification);
                 return true;
             }
             if (lv >= 5)
@@ -543,6 +605,258 @@ namespace FangAndForge
         {
             base.FromTreeAttributes(tree, worldForResolving);
             ForgingsCompleted = tree.GetInt("forgings", 0);
+        }
+    }
+
+    /// <summary>
+    /// Horror-Brass Ward Lantern (`fangforge:trophyblock-horrorward`):
+    ///   - Reduces temporal stability drain/deficit by 30% within a 10-block radius via VS's native
+    ///     `SystemTemporalStability.OnGetTemporalStability` hook (zero Harmony).
+    ///   - Chimes softly and warns nearby hunters 3 in-game hours before a Temporal Storm arrives!
+    /// </summary>
+    public sealed class BlockHorrorWard : Block
+    {
+        public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel)
+        {
+            if (blockSel?.Position == null || byPlayer == null)
+                return base.OnBlockInteractStart(world, byPlayer, blockSel);
+
+            if (world.BlockAccessor.GetBlockEntity(blockSel.Position) is not BlockEntityHorrorWard be)
+                return base.OnBlockInteractStart(world, byPlayer, blockSel);
+
+            return be.OnWardInteract(byPlayer);
+        }
+    }
+
+    public sealed class BlockEntityHorrorWard : BlockEntity
+    {
+        public const double WardRadius = 10.0;
+        public const double WardRadiusSq = WardRadius * WardRadius;
+        public const double StormWarnHours = 3.0;
+        public const float StabilityDrainReduction = 0.30f;
+
+        static readonly object WardLock = new();
+        static readonly HashSet<BlockPos> ServerWards = new();
+        static readonly HashSet<BlockPos> ClientWards = new();
+
+        double lastWarnedStormDay = -1.0;
+        long tickListenerId;
+        bool registered;
+        EnumAppSide registeredSide;
+
+        public double LastWarnedStormDay => lastWarnedStormDay;
+
+        static HashSet<BlockPos> GetWardSet(EnumAppSide side) =>
+            side == EnumAppSide.Client ? ClientWards : ServerWards;
+
+        public static int GetActiveWardCount(EnumAppSide side = EnumAppSide.Server)
+        {
+            lock (WardLock) { return GetWardSet(side).Count; }
+        }
+
+        public static void ClearWards(EnumAppSide side)
+        {
+            lock (WardLock) { GetWardSet(side).Clear(); }
+        }
+
+        public static bool IsNearActiveWard(EnumAppSide side, double x, double y, double z)
+        {
+            // VS 1.22 encodes non-zero dimensions in Y as dim * 32768 + localY
+            int queryDim = y >= 32768.0 ? (int)(y / 32768.0) : 0;
+            double localY = y - queryDim * 32768.0;
+            lock (WardLock)
+            {
+                var set = GetWardSet(side);
+                if (set.Count == 0) return false;
+                foreach (var p in set)
+                {
+                    if (p.dimension != queryDim) continue;
+                    double dx = (p.X + 0.5) - x;
+                    double dy = (p.Y + 0.5) - localY;
+                    double dz = (p.Z + 0.5) - z;
+                    if (dx * dx + dy * dy + dz * dz <= WardRadiusSq)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        public static float ApplyTemporalWard(ICoreAPI api, float stability, double x, double y, double z)
+        {
+            if (api == null || stability >= 1.0f || FangForgeSystem.IsVillagerLinkDisabled(api)) return stability;
+            if (!IsNearActiveWard(api.Side, x, y, z)) return stability;
+            return Math.Min(1.0f, stability + (1.0f - stability) * StabilityDrainReduction);
+        }
+
+        public override void Initialize(ICoreAPI api)
+        {
+            base.Initialize(api);
+            if (api != null && !FangForgeSystem.IsVillagerLinkDisabled(api))
+            {
+                registeredSide = api.Side;
+                lock (WardLock) { GetWardSet(registeredSide).Add(Pos.Copy()); }
+                registered = true;
+                if (api.Side == EnumAppSide.Server)
+                {
+                    tickListenerId = RegisterGameTickListener(OnWardTick, 4000);
+                }
+            }
+        }
+
+        void Unregister()
+        {
+            if (tickListenerId != 0)
+            {
+                UnregisterGameTickListener(tickListenerId);
+                tickListenerId = 0;
+            }
+            if (registered)
+            {
+                lock (WardLock) { GetWardSet(registeredSide).Remove(Pos); }
+                registered = false;
+            }
+        }
+
+        public override void OnBlockRemoved()
+        {
+            Unregister();
+            base.OnBlockRemoved();
+        }
+
+        public override void OnBlockUnloaded()
+        {
+            Unregister();
+            base.OnBlockUnloaded();
+        }
+
+        void OnWardTick(float dt)
+        {
+            if (Api?.Side != EnumAppSide.Server || FangForgeSystem.IsVillagerLinkDisabled(Api)) return;
+            EvaluateStormWarning(out _, out _, emitChime: true);
+        }
+
+        public bool EvaluateStormWarning(out double hoursUntilStorm, out bool stormActive, bool emitChime = true)
+        {
+            hoursUntilStorm = -1.0;
+            stormActive = false;
+            var tempSys = Api?.ModLoader?.GetModSystem<Vintagestory.GameContent.SystemTemporalStability>();
+            var sd = tempSys?.StormData;
+            if (sd == null) return false;
+
+            stormActive = sd.nowStormActive;
+            if (stormActive) return false;
+
+            double nowDays = Api?.World?.Calendar?.TotalDays ?? 0.0;
+            double hoursPerDay = Math.Max(1.0, Api?.World?.Calendar?.HoursPerDay ?? 24.0);
+            if (sd.nextStormTotalDays <= nowDays) return false;
+
+            hoursUntilStorm = (sd.nextStormTotalDays - nowDays) * hoursPerDay;
+            if (hoursUntilStorm > StormWarnHours) return false;
+
+            if (emitChime && Api is ICoreServerAPI sapi && Math.Abs(lastWarnedStormDay - sd.nextStormTotalDays) > 0.01)
+            {
+                lastWarnedStormDay = sd.nextStormTotalDays;
+                MarkDirty(true);
+
+                sapi.World.PlaySoundAt(
+                    new AssetLocation("game:sounds/effect/receptionbell"),
+                    Pos.X + 0.5, Pos.Y + 0.5, Pos.Z + 0.5, null, true, 24f);
+
+                var pulse = new SimpleParticleProperties(
+                    16, 24, ColorUtil.ToRgba(235, 196, 134, 255),
+                    Pos.ToVec3d().Add(0.15, 0.2, 0.15),
+                    Pos.ToVec3d().Add(0.85, 0.95, 0.85),
+                    new Vec3f(-0.35f, 0.25f, -0.35f),
+                    new Vec3f(0.35f, 0.85f, 0.35f),
+                    0.95f, -0.02f, 0.18f, 0.35f, EnumParticleModel.Quad
+                );
+                pulse.VertexFlags = 240;
+                sapi.World.SpawnParticles(pulse);
+
+                double warnRadiusSq = 16.0 * 16.0;
+                foreach (var pl in sapi.World.AllOnlinePlayers)
+                {
+                    if (pl is not IServerPlayer sp || sp.Entity == null || sp.Entity.Pos.Dimension != Pos.dimension) continue;
+                    double dx = sp.Entity.Pos.X - (Pos.X + 0.5);
+                    double dy = sp.Entity.Pos.Y - (Pos.Y + 0.5);
+                    double dz = sp.Entity.Pos.Z - (Pos.Z + 0.5);
+                    if (dx * dx + dy * dy + dz * dz <= warnRadiusSq)
+                    {
+                        sp.SendMessage(0,
+                            $"[Horror-Brass Ward] The ward lantern chimes — a Temporal Storm approaches in ~{hoursUntilStorm:0.0} hour(s)!",
+                            EnumChatType.Notification);
+                    }
+                }
+
+                var ev = new TreeAttribute();
+                ev.SetInt("x", Pos.X);
+                ev.SetInt("y", Pos.Y);
+                ev.SetInt("z", Pos.Z);
+                ev.SetDouble("hoursUntilStorm", hoursUntilStorm);
+                ev.SetDouble("nextStormTotalDays", sd.nextStormTotalDays);
+                sapi.Event.PushEvent("fangforge:ward-storm-warning", ev);
+                return true;
+            }
+            return false;
+        }
+
+        public bool OnWardInteract(IPlayer byPlayer)
+        {
+            if (Api == null || byPlayer == null) return false;
+            if (Api.Side != EnumAppSide.Server) return true;
+            if (FangForgeSystem.IsVillagerLinkDisabled(Api)) return true;
+
+            EvaluateStormWarning(out double hoursUntil, out bool stormActive, emitChime: true);
+            var sp = byPlayer as IServerPlayer;
+            string status;
+            if (stormActive)
+                status = "TEMPORAL STORM ACTIVE — Ward holding (-30% stability drain within 10 blocks)!";
+            else if (hoursUntil > 0.0 && hoursUntil <= StormWarnHours)
+                status = $"WARNING: Temporal Storm approaching in ~{hoursUntil:0.0} hour(s)!";
+            else if (hoursUntil > 0.0)
+                status = $"Skies calm — next Temporal Storm in ~{hoursUntil / Math.Max(1.0, Api.World?.Calendar?.HoursPerDay ?? 24.0):0.0} day(s).";
+            else
+                status = "Skies calm — no approaching Temporal Storm detected.";
+
+            sp?.SendMessage(0, $"[Horror-Brass Ward] Active (-30% stability drain within 10 blocks). {status}", EnumChatType.Notification);
+            return true;
+        }
+
+        public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
+        {
+            base.GetBlockInfo(forPlayer, dsc);
+            dsc.AppendLine("Temporal Ward: -30% temporal stability drain within 10 blocks (chimes 3h before Temporal Storms)");
+            var tempSys = Api?.ModLoader?.GetModSystem<Vintagestory.GameContent.SystemTemporalStability>();
+            var sd = tempSys?.StormData;
+            if (sd != null)
+            {
+                if (sd.nowStormActive)
+                {
+                    dsc.AppendLine("Ward Status: TEMPORAL STORM ACTIVE");
+                }
+                else
+                {
+                    double nowDays = Api?.World?.Calendar?.TotalDays ?? 0.0;
+                    double hoursPerDay = Math.Max(1.0, Api?.World?.Calendar?.HoursPerDay ?? 24.0);
+                    double hoursUntil = (sd.nextStormTotalDays - nowDays) * hoursPerDay;
+                    if (hoursUntil > 0.0 && hoursUntil <= StormWarnHours)
+                        dsc.AppendLine($"Ward Status: STORM APPROACHING (~{hoursUntil:0.0}h)");
+                    else if (hoursUntil > 0.0)
+                        dsc.AppendLine($"Ward Status: Calm (~{hoursUntil / hoursPerDay:0.0}d to next storm)");
+                }
+            }
+        }
+
+        public override void ToTreeAttributes(ITreeAttribute tree)
+        {
+            base.ToTreeAttributes(tree);
+            tree.SetDouble("lastWarnedStormDay", lastWarnedStormDay);
+        }
+
+        public override void FromTreeAttributes(ITreeAttribute tree, IWorldAccessor worldForResolving)
+        {
+            base.FromTreeAttributes(tree, worldForResolving);
+            lastWarnedStormDay = tree.GetDouble("lastWarnedStormDay", -1.0);
         }
     }
 }

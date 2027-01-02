@@ -120,9 +120,10 @@ namespace FangForgeMpClient
             Check(alpha.ReceivedCombatConfig?.Config != null && alpha.ReceivedCombatConfig.Config.ParryWindowMs == 180,
                 "Client received CombatConfigSyncPacket over TCP",
                 $"ParryWindowMs={alpha.ReceivedCombatConfig?.Config?.ParryWindowMs}, LagCompMs={alpha.ReceivedCombatConfig?.Config?.LagCompensationMs}");
-            Check((ping["dropProfiles"]?.Value<int>() ?? 0) >= 9, "Server loaded >= 9 drop profiles",
-                $"packs={ping["packs"]}, profiles={ping["dropProfiles"]}, armorSets={ping["armorSets"]}, weapons={ping["weaponLines"]}, jewels={ping["jewels"]}");
-            Check((ping["fangforgeRecipes"]?.Value<int>() ?? 0) >= 76, "All 76 Fang & Forge grid recipes enabled",
+            Check((ping["dropProfiles"]?.Value<int>() ?? 0) >= 9 && (ping["trophies"]?.Value<int>() ?? 0) >= 7,
+                "Server loaded >= 9 drop profiles and >= 7 vanilla Trophy Plaque definitions",
+                $"packs={ping["packs"]}, profiles={ping["dropProfiles"]}, armorSets={ping["armorSets"]}, weapons={ping["weaponLines"]}, jewels={ping["jewels"]}, trophies={ping["trophies"]}");
+            Check((ping["fangforgeRecipes"]?.Value<int>() ?? 0) >= 81, "All 81 Fang & Forge grid recipes enabled",
                 $"enabledRecipes={ping["fangforgeRecipes"]}");
 
             var tooltips = alpha.Probe("tooltips_check HunterAlpha");
@@ -223,13 +224,13 @@ namespace FangForgeMpClient
                 "Heavy burst damage shifts sturdy Bear into ENRAGED tempo state",
                 $"state={bearAfterHead["state"]}");
 
-            // Reduce Bear HP <= 25% -> Limping state
+            // Reduce Bear HP <= 25% -> Limping state + fangforgeCaptureReady
             alpha.Probe($"set_hp {bearId} 4");
             Thread.Sleep(650);
             var bearLimp = alpha.Probe($"entity {bearId}");
-            Check(bearLimp["state"]?.Value<string>() == "limping",
-                "Bear at <=25% HP transitions cleanly to LIMPING (Capture-Ready) state",
-                $"state={bearLimp["state"]}");
+            Check(bearLimp["state"]?.Value<string>() == "limping" && bearLimp["captureReady"]?.Value<bool>() == true,
+                "Bear at <=25% HP transitions cleanly to LIMPING and sets fangforgeCaptureReady=true",
+                $"state={bearLimp["state"]}, captureReady={bearLimp["captureReady"]}");
 
             // =========================================================================
             // T04: Capture vs. Slay (Positive & Negative via Real Multiplayer EntityInteraction!)
@@ -240,14 +241,16 @@ namespace FangForgeMpClient
             alpha.Probe("give HunterAlpha item:fangforge:snare-rope 3 0");
             alpha.SelectHotbarSlot(0);
 
-            // Negative 1: Mechanical construct refuses capture
+            // Negative 1: Mechanical construct refuses capture & keeps fangforgeCaptureReady=false
             var loc = alpha.Probe($"spawn game:locust-bronze {AX + 4.0} {AY} {AZ + 3.2}");
             long locId = loc["entityId"].Value<long>();
             alpha.Probe($"set_hp {locId} 2");
+            Thread.Sleep(600);
+            var locWeak = alpha.Probe($"entity {locId}");
             alpha.SendEntityInteract(locId);
             string mechMsg = alpha.WaitForChatContaining("mechanical construct", 2500);
-            Check(mechMsg != null && alpha.Probe($"entity {locId}")["alive"]?.Value<bool>() == true,
-                "Negative: Mechanical Locust refuses Capture Snare cleanly");
+            Check(mechMsg != null && locWeak["captureReady"]?.Value<bool>() == false && alpha.Probe($"entity {locId}")["alive"]?.Value<bool>() == true,
+                "Negative: Mechanical Locust keeps captureReady=false and refuses Capture Snare cleanly");
 
             // Negative 2: Temporal Horror refuses Sedative Bait
             alpha.Probe("give HunterAlpha item:fangforge:bait-sedative 3 1");
@@ -276,9 +279,23 @@ namespace FangForgeMpClient
             Thread.Sleep(150);
             bool capturedGone = alpha.Probe($"entity {bearId}")["exists"]?.Value<bool>() == false
                                 || alpha.Probe($"entity {bearId}")["alive"]?.Value<bool>() == false;
+            var capEv = alpha.Probe("capture_events");
+            var capBreaks = capEv["breaks"]?.ToObject<string[]>() ?? Array.Empty<string>();
+            var capDropped = capEv["dropped"]?.ToObject<string[]>() ?? Array.Empty<string>();
+            bool noSkullOnCapture = !capDropped.Any(c => c.Contains("skull", StringComparison.OrdinalIgnoreCase));
             Check(capMsg != null && capturedGone,
                 "Positive: Limping Bear captured over real multiplayer EntityInteraction packet",
                 capMsg ?? "no chat");
+            Check((capEv["count"]?.Value<int>() ?? 0) >= 1
+                  && capEv["crown"]?.Value<string>() == "gold"
+                  && capEv["tool"]?.Value<string>() == "fangforge:snare-rope"
+                  && capBreaks.Contains("head")
+                  && capEv["grade"]?.Value<string>() == "S"
+                  && (capEv["score"]?.Value<int>() ?? 0) == 115
+                  && noSkullOnCapture
+                  && capDropped.Contains("fangforge:armorsphere-marrow"),
+                "fangforge:crown-capture emits full contract (Gold, Head break, Grade S / 115, Marrow Sphere) and excludes skull trophies",
+                $"grade={capEv["grade"]}, score={capEv["score"]}, tool={capEv["tool"]}, breaks=[{string.Join(",", capBreaks)}], dropped=[{string.Join(",", capDropped)}]");
 
             // Clean up all T03/T04 helper mobs (including T03 wolf & T04 locust) and heal player
             alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
@@ -297,9 +314,19 @@ namespace FangForgeMpClient
             alpha.Probe($"damage {goldBearId} {alphaEid} SlashingAttack 999 0 0.5 0");
             alpha.Probe("give HunterAlpha item:game:knife-generic-steel 1 0");
             var carveRes = alpha.Probe($"carve HunterAlpha {goldBearId}");
+            var carveEv = alpha.Probe("carve_events");
+            var carveDropped = carveEv["dropped"]?.ToObject<string[]>() ?? Array.Empty<string>();
             Check((carveRes["count"]?.Value<int>() ?? 0) >= 3,
                 "Steel-knife IHarvestableDrops carving yields rich merged Gold Crown bear materials",
                 $"stacks={carveRes["count"]}");
+            var carveBreaks = carveEv["breaks"]?.ToObject<string[]>() ?? Array.Empty<string>();
+            Check(carveEv["grade"]?.Value<string>() == "S"
+                  && (carveEv["score"]?.Value<int>() ?? 0) == 115
+                  && carveEv["quality"]?.Value<string>() == "clean"
+                  && carveBreaks.Length == 1
+                  && carveDropped.Contains("fangforge:armorsphere-marrow"),
+                "fangforge:crown-carve emits full contract (Gold + 1 break + Clean + 0 deaths = Grade S / 115 -> Marrow Armor Sphere)",
+                $"grade={carveEv["grade"]}, score={carveEv["score"]}, quality={carveEv["quality"]}, breaks=[{string.Join(",", carveBreaks)}]");
 
             // Non-harvestable Locust death drop
             var locDropX = AX + 14.0;
@@ -1454,6 +1481,220 @@ namespace FangForgeMpClient
                 "Kin & Craft Clinic Event Bus (fangforge:clinic-treat) clears active trauma with zero DLL coupling");
 
             // =========================================================================
+            // T14b: Batch 4 — Lv 3+ Armor Jewel Sockets, Hearth Rug Aura, Horror Ward,
+            //       Hunt Grade Hunter-Death Penalty & Vanilla Trophy Plaque Registry
+            // =========================================================================
+            Section("T14b — Batch 4: Armor Jewel Sockets, Hearth Rug Aura, Horror Ward & Hunt Grade");
+            alpha.Probe("clear_inv HunterAlpha");
+            bravo.Probe("clear_inv HunterBravo");
+            alpha.Probe("setmode HunterAlpha survival");
+            alpha.Probe($"tp HunterAlpha {anvilX + 0.5} {AY} {anvilZ + 1.5}");
+
+            // 1. Negative: Lv 1-2 Armor refuses Trophy Jewel socketing on BOTH crafting grid AND Hunter's Anvil!
+            alpha.Probe("give HunterAlpha item:fangforge:armor-body-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-frostguard 2 1");
+            var gridLv1Deny = alpha.Probe("craft_upgrade HunterAlpha 0 1");
+            Check(gridLv1Deny["refused"]?.Value<bool>() == true
+                  && gridLv1Deny["consumeBlocked"]?.Value<bool>() == true
+                  && (gridLv1Deny["bQtyRemaining"]?.Value<int>() ?? 0) == 2
+                  && string.IsNullOrEmpty(gridLv1Deny["armorSocket"]?.Value<string>()),
+                "Negative (Grid): Lv 1 armor refuses Trophy Jewel socketing without consuming jewel");
+
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-frostguard 1 left");
+            alpha.SelectHotbarSlot(0);
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string anvilLv1Deny = alpha.WaitForChatContaining("unlocks at Lv 3", 3000);
+            Check(anvilLv1Deny != null
+                  && alpha.Probe("player HunterAlpha")["offQty"]?.Value<int>() == 1
+                  && string.IsNullOrEmpty(alpha.Probe("player HunterAlpha")["mainArmorSocket"]?.Value<string>()),
+                "Negative (Anvil): Lv 1 armor refuses Trophy Jewel socketing and preserves off-hand jewel");
+
+            // 2. Positive: Temper armor Lv 1 -> Lv 3 on Anvil, socket Frostguard on Anvil, then upgrade Lv 3 -> Lv 4 in Grid (preserves socket!)
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-bone 2 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Tempered", 3000);
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Tempered", 3000);
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-frostguard 1 left");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string anvilArmorSockOk = alpha.WaitForChatContaining("Armor Socket 1/1", 3000);
+            var pArmorLv3 = alpha.Probe("player HunterAlpha");
+            Check(anvilArmorSockOk != null
+                  && pArmorLv3["mainArmorLv"]?.Value<int>() == 3
+                  && pArmorLv3["mainArmorSocket"]?.Value<string>() == "fangforge:jewel-frostguard",
+                "Positive (Anvil): Lv 3 Ursine chestpiece sockets Frostguard Jewel cleanly over TCP");
+
+            // Upgrading Lv 3 -> Lv 4 in crafting grid preserves fangforgeArmorSocket!
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-marrow 1 1");
+            var gridLv4Keep = alpha.Probe("craft_upgrade HunterAlpha 0 1");
+            Check(gridLv4Keep["refused"]?.Value<bool>() == false
+                  && gridLv4Keep["armorLv"]?.Value<int>() == 4
+                  && gridLv4Keep["armorSocket"]?.Value<string>() == "fangforge:jewel-frostguard",
+                "Armor Sphere Lv 3 -> Lv 4 grid upgrade preserves socketed Trophy Jewel!");
+
+            // Negative: 2nd jewel refused on already-occupied Lv 4 armor (both Grid & Anvil)
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 1");
+            var gridArmorFull = alpha.Probe("craft_upgrade HunterAlpha 0 1");
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 left");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string anvilArmorFull = alpha.WaitForChatContaining("already occupied", 3000);
+            Check(gridArmorFull["refused"]?.Value<bool>() == true
+                  && gridArmorFull["consumeBlocked"]?.Value<bool>() == true
+                  && anvilArmorFull != null
+                  && alpha.Probe("player HunterAlpha")["mainArmorSocket"]?.Value<string>() == "fangforge:jewel-frostguard",
+                "Negative: Occupied Lv 4 armor socket refuses 2nd jewel on both Grid and Anvil without overwriting");
+
+            // 3. Live Controlled Warmth A/B: Worn Lv 4 armor with Frostguard Jewel warms Alpha vs plain Lv 1 control Bravo
+            alpha.Probe("equip_armor HunterAlpha 0 armorbody");
+            bravo.Probe("give HunterBravo item:fangforge:armor-body-ursine 1 armorbody");
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5}");
+            bravo.Probe($"tp HunterBravo {AX + 4.5} {AY} {AZ + 0.5}");
+            alpha.Probe("body_temp HunterAlpha 34.0");
+            bravo.Probe("body_temp HunterBravo 34.0");
+            Thread.Sleep(2400);
+            float tAlphaArmorWarm = alpha.Probe("player HunterAlpha")["bodyTemp"].Value<float>();
+            float tBravoArmorCtrl = bravo.Probe("player HunterBravo")["bodyTemp"].Value<float>();
+            Check(tAlphaArmorWarm > tBravoArmorCtrl + 0.08f,
+                "Worn Lv 4 Armor with socketed Frostguard Jewel warms player passively vs plain armor control",
+                $"alpha={tAlphaArmorWarm:0.000}°C vs ctrl={tBravoArmorCtrl:0.000}°C");
+
+            // 4. Non-Destructive Chisel Extraction on Armor (Anvil): recovers Frostguard, preserves Lv 4 & durability, costs 1 chisel wear!
+            alpha.Probe($"tp HunterAlpha {anvilX + 0.5} {AY} {anvilZ + 1.5}");
+            alpha.Probe("give HunterAlpha item:game:chisel-iron 1 left");
+            int armorDurPre = alpha.Probe("player HunterAlpha")["mainDur"].Value<int>();
+            int chiselDurPre = alpha.Probe("player HunterAlpha")["offDur"].Value<int>();
+            alpha.DrainChat();
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            string armorExtMsg = alpha.WaitForChatContaining("Extracted", 3000);
+            var pAfterArmorExt = alpha.Probe("player HunterAlpha");
+            int frostInvCount = alpha.Probe("count_inv HunterAlpha fangforge:jewel-frostguard")["total"].Value<int>();
+            Check(armorExtMsg != null
+                  && pAfterArmorExt["mainArmorLv"]?.Value<int>() == 4
+                  && pAfterArmorExt["mainDur"]?.Value<int>() == armorDurPre
+                  && string.IsNullOrEmpty(pAfterArmorExt["mainArmorSocket"]?.Value<string>())
+                  && pAfterArmorExt["offDur"]?.Value<int>() == chiselDurPre - 1
+                  && frostInvCount >= 1,
+                "Non-destructive Chisel extraction removes Armor Jewel cleanly (preserves Lv 4 & durability, costs 1 chisel wear)",
+                $"lv={pAfterArmorExt["mainArmorLv"]}, dur={pAfterArmorExt["mainDur"]}/{armorDurPre}, chiselDur={pAfterArmorExt["offDur"]}/{chiselDurPre}");
+
+            // 5. Live Combat: Worn Lv 4 Armor with Horror's Bane Jewel boosts damage vs Drifter EVEN with plain vanilla knife!
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-horrorsbane 1 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Armor Socket 1/1", 3000);
+            alpha.Probe("equip_armor HunterAlpha 0 armorbody");
+            alpha.Probe("give HunterAlpha item:game:knife-generic-steel 1 2");
+            alpha.SelectHotbarSlot(2);
+            var drfA = alpha.Probe($"spawn game:drifter-normal {AX + 6} {AY} {AZ + 6} 1.0 - - 0");
+            var drfB = alpha.Probe($"spawn game:drifter-normal {AX + 8} {AY} {AZ + 6} 1.0 - - 0");
+            long drfAId = drfA["entityId"].Value<long>(), drfBId = drfB["entityId"].Value<long>();
+            alpha.Probe($"set_hp {drfAId} 12");
+            alpha.Probe($"set_hp {drfBId} 12");
+            var hitWornJewel = alpha.Probe($"damage {drfAId} {alphaEid} SlashingAttack 6 local_head");
+            // Swap to plain unsocketed Ursine chestpiece on the SAME grounded player for exact A/B control!
+            alpha.Probe("give HunterAlpha item:fangforge:armor-body-ursine 1 armorbody");
+            var hitPlainCtrl = alpha.Probe($"damage {drfBId} {alphaEid} SlashingAttack 6 local_head");
+            float dmgWorn = hitWornJewel["delta"].Value<float>();
+            float dmgPlain = hitPlainCtrl["delta"].Value<float>();
+            Check(dmgWorn > dmgPlain + 1.0f && Math.Abs((dmgWorn / Math.Max(0.1f, dmgPlain)) - 1.25f) < 0.05f,
+                "Worn Lv 4 Armor with Horror's Bane Jewel boosts damage vs Drifter by 1.25x even with vanilla steel knife!",
+                $"wornArmorJewelDmg={dmgWorn:0.00} vs plainCtrlDmg={dmgPlain:0.00}");
+            alpha.Probe($"clear_mobs {AX} {AY} {AZ} 35");
+
+            // Swap back to Frostguard on our Lv 4 Ursine chestpiece and wear it so T15 verifies persistence across restart!
+            alpha.SelectHotbarSlot(0);
+            alpha.Probe("give HunterAlpha item:game:chisel-iron 1 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Extracted", 3000);
+            alpha.Probe("give HunterAlpha item:fangforge:jewel-frostguard 1 left");
+            alpha.SendBlockInteract(anvilX, anvilY, anvilZ);
+            alpha.WaitForChatContaining("Armor Socket 1/1", 3000);
+            alpha.Probe("equip_armor HunterAlpha 0 armorbody");
+
+            // 6. Hearth Rug Cozy Indoor Hunger Slowdown (Positive on rug -> Negative off rug)
+            int cozyRugX = AX + 16, cozyRugY = AY, cozyRugZ = AZ - 6;
+            alpha.Probe($"setblock {cozyRugX} {cozyRugY} {cozyRugZ} fangforge:hearthrug-polar");
+            alpha.Probe($"tp HunterAlpha {cozyRugX + 0.5} {cozyRugY} {cozyRugZ + 0.5}");
+            Thread.Sleep(1300);
+            float hrOnRug = alpha.Probe("player HunterAlpha")["hungerRate"].Value<float>();
+            alpha.Probe($"tp HunterAlpha {AX + 0.5} {AY} {AZ + 0.5}");
+            Thread.Sleep(1300);
+            float hrOffRug = alpha.Probe("player HunterAlpha")["hungerRate"].Value<float>();
+            Check(hrOnRug < hrOffRug - 0.14f && Math.Abs((hrOffRug - hrOnRug) - 0.18f) < 0.02f,
+                "Polar Hearth Rug slows hunger drain (-18% hungerrate) while standing on rug and clears cleanly on step-off",
+                $"onRug={hrOnRug:0.00}, offRug={hrOffRug:0.00}");
+
+            // 7. Horror-Brass Ward Lantern (`fangforge:trophyblock-horrorward`): -30% Temporal Ward, Break Cleanup & 3h Storm Chime!
+            int wardX = AX + 18, wardY = AY, wardZ = AZ + 14;
+            alpha.Probe($"setblock {wardX} {wardY} {wardZ} fangforge:trophyblock-horrorward");
+            var wardInfo = alpha.Probe($"blockinfo {wardX} {wardY} {wardZ}");
+            var wardNear = alpha.Probe($"ward_check {wardX + 5.5} {wardY + 0.5} {wardZ + 0.5} 0.50");
+            var wardFar = alpha.Probe($"ward_check {wardX + 12.5} {wardY + 0.5} {wardZ + 0.5} 0.50");
+            Check(wardInfo["kind"]?.Value<string>() == "horrorward"
+                  && (wardNear["activeWards"]?.Value<int>() ?? 0) >= 1
+                  && wardNear["nearWard"]?.Value<bool>() == true
+                  && Math.Abs(wardNear["warded"].Value<float>() - 0.65f) < 0.01f
+                  && wardFar["nearWard"]?.Value<bool>() == false
+                  && Math.Abs(wardFar["warded"].Value<float>() - 0.50f) < 0.01f,
+                "Horror-Brass Ward Lantern reduces temporal stability deficit by 30% within 10 blocks (0.50 -> 0.65) and 0% beyond 10 blocks",
+                $"near={wardNear["warded"]:0.00}, far={wardFar["warded"]:0.00}");
+
+            // Negative: breaking the ward lantern unregisters it cleanly
+            alpha.Probe($"setblock {wardX} {wardY} {wardZ} game:air");
+            var wardBroken = alpha.Probe($"ward_check {wardX + 5.5} {wardY + 0.5} {wardZ + 0.5} 0.50");
+            Check(wardBroken["nearWard"]?.Value<bool>() == false
+                  && (wardBroken["activeWards"]?.Value<int>() ?? -1) == 0
+                  && Math.Abs(wardBroken["warded"].Value<float>() - 0.50f) < 0.01f,
+                "Negative: Breaking Horror-Brass Ward Lantern immediately removes stability protection & unregisters active ward");
+
+            // Re-place ward lantern and verify 3-hour approaching Temporal Storm early-warning chime + dedup + persistence!
+            alpha.Probe($"setblock {wardX} {wardY} {wardZ} fangforge:trophyblock-horrorward");
+            alpha.Probe($"tp HunterAlpha {wardX + 0.5} {AY} {wardZ + 1.5}");
+            alpha.Probe("ward_storm_setup 2.0");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(wardX, wardY, wardZ);
+            string wardChimeMsg = alpha.WaitForChatContaining("chimes", 3000);
+            var wardEv1 = alpha.Probe("ward_events");
+            alpha.SendBlockInteract(wardX, wardY, wardZ);
+            Thread.Sleep(150);
+            var wardEv2 = alpha.Probe("ward_events");
+            Check(wardChimeMsg != null
+                  && (wardEv1["count"]?.Value<int>() ?? 0) == 1
+                  && (wardEv1["hoursUntil"]?.Value<double>() ?? 99.0) <= 3.0
+                  && (wardEv2["count"]?.Value<int>() ?? 0) == 1,
+                "Horror-Brass Ward chimes & emits fangforge:ward-storm-warning inside 3h storm window without double-chiming",
+                $"count1={wardEv1["count"]}, count2={wardEv2["count"]}, hoursUntil={wardEv1["hoursUntil"]:0.00}");
+
+            // 8. Hunt Grade Hunter-Death Penalty (-15 pts verified live on Gold Crown Bear carve)
+            var deathBear = alpha.Probe($"spawn game:bear-brown-adult-male {AX + 12} {AY} {AZ + 12} 1.24");
+            long deathBearId = deathBear["entityId"].Value<long>();
+            alpha.Probe($"record_hunter_death {deathBearId}");
+            alpha.Probe($"damage {deathBearId} {alphaEid} SlashingAttack 999 0 0.5 0");
+            alpha.Probe("give HunterAlpha item:game:knife-generic-steel 1 0");
+            alpha.Probe($"carve HunterAlpha {deathBearId}");
+            var deathCarveEv = alpha.Probe("carve_events");
+            Check((deathCarveEv["score"]?.Value<int>() ?? 0) == 100 && deathCarveEv["grade"]?.Value<string>() == "S",
+                "Hunt Grade removes +15 zero-death bonus cleanly when hunter died during fight (115 -> 100)",
+                $"grade={deathCarveEv["grade"]}, score={deathCarveEv["score"]}");
+
+            // 9. Vanilla Trophy Plaque Registry (`vanilla.json` trophies[]): unstamped boartusk mounts cleanly!
+            int tuskPlaqueX = AX + 14, tuskPlaqueY = AY, tuskPlaqueZ = AZ - 4;
+            alpha.Probe($"setblock {tuskPlaqueX} {tuskPlaqueY} {tuskPlaqueZ} fangforge:trophyplaque-north");
+            alpha.Probe($"tp HunterAlpha {tuskPlaqueX + 0.5} {AY} {tuskPlaqueZ + 1.5}");
+            alpha.Probe("give HunterAlpha item:fangforge:ungulate-boartusk 1 0");
+            alpha.SelectHotbarSlot(0);
+            alpha.DrainChat();
+            alpha.SendBlockInteract(tuskPlaqueX, tuskPlaqueY, tuskPlaqueZ);
+            string tuskMountMsg = alpha.WaitForChatContaining("Mounted", 3000);
+            var tuskPlaqueInfo = alpha.Probe($"blockinfo {tuskPlaqueX} {tuskPlaqueY} {tuskPlaqueZ}");
+            Check(tuskMountMsg != null && tuskPlaqueInfo["hasTrophy"]?.Value<bool>() == true,
+                "Vanilla Trophy Registry: unstamped fangforge:ungulate-boartusk mounts cleanly on Wall Plaque",
+                $"species={tuskPlaqueInfo["species"]}, day={tuskPlaqueInfo["day"]}");
+            alpha.Probe($"setblock {tuskPlaqueX} {tuskPlaqueY} {tuskPlaqueZ} game:air");
+
+            // =========================================================================
             // Seed Exact World & Player State for T15 Save/Reopen Persistence Check!
             // =========================================================================
             Section("Seeding Persistent State for Server Stop/Restart Verification (T15)");
@@ -1484,6 +1725,7 @@ namespace FangForgeMpClient
                 ["anvilX"] = anvilX, ["anvilY"] = anvilY, ["anvilZ"] = anvilZ,
                 ["plaqueX"] = plaqueX, ["plaqueY"] = plaqueY, ["plaqueZ"] = plaqueZ,
                 ["trapX"] = tx, ["trapY"] = ty, ["trapZ"] = tz,
+                ["wardX"] = wardX, ["wardY"] = wardY, ["wardZ"] = wardZ,
                 ["corpseBearId"] = persistBearId
             };
             File.WriteAllText(stateFile, persistState.ToString());
@@ -1498,6 +1740,7 @@ namespace FangForgeMpClient
             int anvilX = st["anvilX"].Value<int>(), anvilY = st["anvilY"].Value<int>(), anvilZ = st["anvilZ"].Value<int>();
             int plaqueX = st["plaqueX"].Value<int>(), plaqueY = st["plaqueY"].Value<int>(), plaqueZ = st["plaqueZ"].Value<int>();
             int trapX = st["trapX"].Value<int>(), trapY = st["trapY"].Value<int>(), trapZ = st["trapZ"].Value<int>();
+            int wardX = st["wardX"].Value<int>(), wardY = st["wardY"].Value<int>(), wardZ = st["wardZ"].Value<int>();
             long corpseBearId = st["corpseBearId"].Value<long>();
 
             using var alpha = new HeadlessTcpClient("HunterAlpha", "ff-mp-alpha-001");
@@ -1513,11 +1756,26 @@ namespace FangForgeMpClient
                 $"bleed={p["bleedSev"]}, fracSec={p["fractureSec"]:0.0}, splinted={p["fractureSplinted"]}");
             Check(p["mainRank"]?.Value<int>() == 2 && (p["mainSockets"]?.ToObject<string[]>()?.Contains("fangforge:jewel-partbreaker") ?? false),
                 "Forged Rank II Maul + Socketed Part-Breaker Jewel persisted across server restart!");
+            Check(p["wornBodyArmorLv"]?.Value<int>() == 4 && p["wornBodyArmorSocket"]?.Value<string>() == "fangforge:jewel-frostguard",
+                "Worn Lv 4 Ursine Chestpiece + Socketed Frostguard Armor Jewel persisted across server restart!",
+                $"lv={p["wornBodyArmorLv"]}, socket={p["wornBodyArmorSocket"]}");
 
             var plaque = alpha.Probe($"blockinfo {plaqueX} {plaqueY} {plaqueZ}");
-            Check(plaque["hasTrophy"]?.Value<bool>() == true && plaque["crown"]?.Value<string>() == "gold" && plaque["species"]?.Value<string>() == "game:bear-brown-adult-male",
-                "Wall Trophy Plaque Gold Crown Hunt Record persisted across server restart!",
-                $"species={plaque["species"]}, crown={plaque["crown"]}, hunter={plaque["hunter"]}");
+            Check(plaque["hasTrophy"]?.Value<bool>() == true
+                  && plaque["crown"]?.Value<string>() == "gold"
+                  && plaque["species"]?.Value<string>() == "game:bear-brown-adult-male"
+                  && (plaque["day"]?.Value<double>() ?? -1.0) >= 0.0,
+                "Wall Trophy Plaque Gold Crown Hunt Record (+ RecordDay) persisted across server restart!",
+                $"species={plaque["species"]}, crown={plaque["crown"]}, hunter={plaque["hunter"]}, day={plaque["day"]:0.00}");
+
+            var wardAfter = alpha.Probe($"blockinfo {wardX} {wardY} {wardZ}");
+            var wardCheckAfter = alpha.Probe($"ward_check {wardX + 4.5} {wardY + 0.5} {wardZ + 0.5} 0.50");
+            Check(wardAfter["kind"]?.Value<string>() == "horrorward"
+                  && (wardAfter["lastWarnedStormDay"]?.Value<double>() ?? -1.0) > 0.0
+                  && wardCheckAfter["nearWard"]?.Value<bool>() == true
+                  && Math.Abs(wardCheckAfter["warded"].Value<float>() - 0.65f) < 0.01f,
+                "Horror-Brass Ward Lantern active ward & storm-warning dedup state persisted across server restart!",
+                $"lastWarnedDay={wardAfter["lastWarnedStormDay"]:0.00}, warded={wardCheckAfter["warded"]:0.00}");
 
             var trap = alpha.Probe($"blockinfo {trapX} {trapY} {trapZ}");
             Check(trap["armed"]?.Value<bool>() == false && (trap["sprungCount"]?.Value<int>() ?? 0) >= 2,
@@ -1537,7 +1795,8 @@ namespace FangForgeMpClient
                 "Uncarved Gold Crown Bear corpse persisted across server restart and carved full Crown loot!",
                 $"crown={corpse["crown"]}, stacks={corpseCarve["count"]}");
 
-            // Clean Uninstall Stat Reset Check (Issue #30)
+            // Clean Uninstall Stat Reset Check (Issue #30) — unequip persisted Ursine chestpiece first so armor weight (-2% ws / -5% heal) doesn't offset unarmored 1.00 baseline
+            alpha.Probe("clear_inv HunterAlpha");
             var uninstallSim = alpha.Probe("set_trauma HunterAlpha uninstall_sim");
             Check(Math.Abs(uninstallSim["walkSpeed"].Value<float>() - 1.0f) < 0.02f
                   && Math.Abs(uninstallSim["healEff"].Value<float>() - 1.0f) < 0.02f,
@@ -1550,6 +1809,7 @@ namespace FangForgeMpClient
             // =========================================================================
             Section("T16 — P06 Verification #30: 500-Bout Arena Combat, Parry & Trauma Soak");
             alpha.Probe("heal_player HunterAlpha");
+            alpha.Probe("give HunterAlpha item:fangforge:maul-ursine 1 0");
             alpha.SelectHotbarSlot(0);
             var soak = alpha.Probe("soak HunterAlpha 500", timeoutMs: 30000);
             Check(soak["bouts"]?.Value<int>() == 500
@@ -1656,6 +1916,20 @@ namespace FangForgeMpClient
             Check(aetherMajorDeny != null && aetherMajorOk != null
                   && (coAfter["mainSockets"]?.ToObject<string[]>()?.Contains("aetherkin:jewel-calderabreak") ?? false),
                 "Co-enabled Aetherkin Major Jewel (jewel-calderabreak): refused on Rank I, socketed cleanly on Rank III via TCP Anvil");
+
+            // Co-enabled Aetherkin Resonance Jewel socketing into Lv 3 Fang & Forge Armor via TCP Anvil!
+            alpha.Probe("give HunterAlpha item:fangforge:armor-body-ursine 1 0");
+            alpha.Probe("give HunterAlpha item:fangforge:armorsphere-bone 2 left");
+            alpha.SendBlockInteract(coAnvilX, coAnvilY, coAnvilZ);
+            alpha.WaitForChatContaining("Tempered", 3000);
+            alpha.SendBlockInteract(coAnvilX, coAnvilY, coAnvilZ);
+            alpha.WaitForChatContaining("Tempered", 3000);
+            alpha.Probe("give HunterAlpha item:aetherkin:jewel-calderabreak 1 left");
+            alpha.DrainChat();
+            alpha.SendBlockInteract(coAnvilX, coAnvilY, coAnvilZ);
+            string coArmorSockOk = alpha.WaitForChatContaining("Armor Socket 1/1", 3000);
+            Check(coArmorSockOk != null && alpha.Probe("player HunterAlpha")["mainArmorSocket"]?.Value<string>() == "aetherkin:jewel-calderabreak",
+                "Co-enabled cross-mod mix-and-match: Aetherkin Resonance Jewel sockets cleanly into Lv 3 Fang & Forge armor!");
         }
 
         static void RunRestingSuite(string host, int port)
@@ -1669,7 +1943,7 @@ namespace FangForgeMpClient
                 "Fang & Forge honors Kin & Craft villagers.off switch cleanly",
                 $"kinandcraft={ping["kinandcraft"]}, resting={ping["resting"]}");
             Check((ping["fangforgeOwnRecipes"]?.Value<int>() ?? -1) == 0,
-                "Issue #34: rest.json (dependsOn kinandcraft) disabled all 76 Fang & Forge recipes when switched off",
+                "Issue #34: rest.json (dependsOn kinandcraft) disabled all 81 Fang & Forge recipes when switched off",
                 $"ownEnabled={ping["fangforgeOwnRecipes"]}, thirdPartyOutputs={ping["fangforgeRecipes"]}, origins={string.Join(",", ping["remainingRecipeOrigins"]?.ToObject<string[]>() ?? Array.Empty<string>())}");
 
             var bear = alpha.Probe("spawn game:bear-brown-adult-male 512050 3 512050");
@@ -1687,6 +1961,12 @@ namespace FangForgeMpClient
             var restAnvil = alpha.Probe("blockinfo 512042 3 512038");
             Check(restAnvil["forgings"]?.Value<int>() == 0 && alpha.Probe("player HunterAlpha")["mainRank"]?.Value<int>() == 1,
                 "When resting, Upgrade Anvil performs 0 forgings and leaves weapon untouched");
+
+            // Verify Horror-Brass Ward Lantern stays inactive while resting
+            alpha.Probe("setblock 512046 3 512038 fangforge:trophyblock-horrorward");
+            var restWard = alpha.Probe("ward_check 512046.5 3.5 512038.5 0.50");
+            Check((restWard["activeWards"]?.Value<int>() ?? -1) == 0 && Math.Abs(restWard["warded"].Value<float>() - 0.50f) < 0.01f,
+                "When resting, Horror-Brass Ward Lantern registers 0 active wards and applies 0% stability shift");
 
             // Verify Harpoon Gun is cleanly suppressed while resting (0 ammo consumed, 0 tethers)
             alpha.Probe("setmode HunterAlpha survival");

@@ -1,5 +1,11 @@
 {
   "code": "trophyblock",
+  "classByType": {
+    "trophyblock-horrorward": "BlockHorrorWard"
+  },
+  "entityClassByType": {
+    "trophyblock-horrorward": "FangForgeHorrorWard"
+  },
   "variantgroups": [
     {
       "code": "kind",

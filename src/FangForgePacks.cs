@@ -43,7 +43,15 @@ namespace FangAndForge
         public string[] BreakableZones { get; set; } = Array.Empty<string>();
         public string[] Weaknesses { get; set; } = Array.Empty<string>();
         public Dictionary<string, List<DropEntry>> ZoneBreakDrops { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<ElderBreakBonusDef> ElderBreakBonuses { get; set; } = new();
         public List<DropEntry> CaptureDrops { get; set; } = new();
+    }
+
+    public sealed class ElderBreakBonusDef
+    {
+        public float MinScale { get; set; } = 1.8f;
+        public int MinBreaks { get; set; } = 2;
+        public List<DropEntry> Drops { get; set; } = new();
     }
 
     public sealed class ScaleConfig
@@ -287,13 +295,14 @@ namespace FangAndForge
                 t.SetInt("armorSets", p.ArmorSets?.Count ?? 0);
                 t.SetInt("weaponLines", p.WeaponLines?.Count ?? 0);
                 t.SetInt("jewels", p.Jewels?.Count ?? 0);
+                t.SetInt("trophies", p.Trophies?.Count ?? 0);
                 summary[p.PackId] = t;
             }
             api.ObjectCache["fangforge.packs"] = summary;
 
             api.Logger.Notification(
-                "[fangforge] Loaded {0} pack(s) on {1}: {2} drop profiles, {3} armor sets, {4} weapon lines, {5} jewels.",
-                Packs.Count, api.Side, DropProfiles.Count, ArmorSets.Count, WeaponLines.Count, Jewels.Count
+                "[fangforge] Loaded {0} pack(s) on {1}: {2} drop profiles, {3} armor sets, {4} weapon lines, {5} jewels, {6} trophies.",
+                Packs.Count, api.Side, DropProfiles.Count, ArmorSets.Count, WeaponLines.Count, Jewels.Count, Trophies.Count
             );
         }
 

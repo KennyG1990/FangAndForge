@@ -26,9 +26,26 @@ namespace FangForgeProbe
         int plaqueEventCount;
         string lastPlaqueCrown = "";
         string lastPlaqueSpecies = "";
+        double lastPlaqueDay;
         int carveEventCount;
         string lastCarveCrown = "";
         string lastCarveSpecies = "";
+        string lastCarveGrade = "";
+        int lastCarveScore;
+        string lastCarveQuality = "";
+        string[] lastCarveBreaks = Array.Empty<string>();
+        string[] lastCarveDropped = Array.Empty<string>();
+        int captureEventCount;
+        string lastCaptureCrown = "";
+        string lastCaptureSpecies = "";
+        string lastCaptureTool = "";
+        string lastCaptureGrade = "";
+        int lastCaptureScore;
+        string[] lastCaptureBreaks = Array.Empty<string>();
+        string[] lastCaptureDropped = Array.Empty<string>();
+        int wardEventCount;
+        double lastWardHoursUntil;
+        double lastWardNextStormDay;
 
         public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Server;
 
@@ -44,6 +61,7 @@ namespace FangForgeProbe
                     plaqueEventCount++;
                     lastPlaqueCrown = tree.GetString("crownTier", "");
                     lastPlaqueSpecies = tree.GetString("species", "");
+                    lastPlaqueDay = tree.GetDouble("day", 0.0);
                 }
             }, 0.5, "fangforge:plaque-mounted");
 
@@ -54,8 +72,38 @@ namespace FangForgeProbe
                     carveEventCount++;
                     lastCarveCrown = tree.GetString("crownTier", "");
                     lastCarveSpecies = tree.GetString("species", "");
+                    lastCarveGrade = tree.GetString("huntGrade", "");
+                    lastCarveScore = tree.GetInt("huntScore", 0);
+                    lastCarveQuality = tree.GetString("killQuality", "");
+                    lastCarveBreaks = (tree["breaks"] as StringArrayAttribute)?.value ?? Array.Empty<string>();
+                    lastCarveDropped = (tree["droppedCodes"] as StringArrayAttribute)?.value ?? Array.Empty<string>();
                 }
             }, 0.5, "fangforge:crown-carve");
+
+            api.Event.RegisterEventBusListener((string evName, ref EnumHandling handling, IAttribute data) =>
+            {
+                if (data is ITreeAttribute tree)
+                {
+                    captureEventCount++;
+                    lastCaptureCrown = tree.GetString("crownTier", "");
+                    lastCaptureSpecies = tree.GetString("species", "");
+                    lastCaptureTool = tree.GetString("captureTool", "");
+                    lastCaptureGrade = tree.GetString("huntGrade", "");
+                    lastCaptureScore = tree.GetInt("huntScore", 0);
+                    lastCaptureBreaks = (tree["breaks"] as StringArrayAttribute)?.value ?? Array.Empty<string>();
+                    lastCaptureDropped = (tree["droppedCodes"] as StringArrayAttribute)?.value ?? Array.Empty<string>();
+                }
+            }, 0.5, "fangforge:crown-capture");
+
+            api.Event.RegisterEventBusListener((string evName, ref EnumHandling handling, IAttribute data) =>
+            {
+                if (data is ITreeAttribute tree)
+                {
+                    wardEventCount++;
+                    lastWardHoursUntil = tree.GetDouble("hoursUntilStorm", -1.0);
+                    lastWardNextStormDay = tree.GetDouble("nextStormTotalDays", -1.0);
+                }
+            }, 0.5, "fangforge:ward-storm-warning");
 
             api.ChatCommands.Create("ffprobe")
                 .WithDescription("Fang & Forge headless multiplayer test probe")
@@ -125,6 +173,8 @@ namespace FangForgeProbe
                         armorSets = reg?.ArmorSets.Count ?? 0,
                         weaponLines = reg?.WeaponLines.Count ?? 0,
                         jewels = reg?.Jewels.Count ?? 0,
+                        trophies = reg?.Trophies.Count ?? 0,
+                        activeWards = BlockEntityHorrorWard.GetActiveWardCount(EnumAppSide.Server),
                         kinandcraft = sapi.ModLoader.IsModEnabled("kinandcraft"),
                         aetherkin = sapi.ModLoader.IsModEnabled("aetherkin"),
                         resting = FangForgeSystem.IsVillagerLinkDisabled(sapi),
@@ -360,6 +410,8 @@ namespace FangForgeProbe
                         brokenParts = comb?.BrokenParts.ToArray() ?? Array.Empty<string>(),
                         killQuality = ent.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrKillQuality, ""),
                         lastWeakness = ent.WatchedAttributes.GetString("fangforgeLastWeakness", ""),
+                        captureReady = ent.WatchedAttributes.GetBool(EntityBehaviorMonsterCombat.AttrCaptureReady, false),
+                        hunterDied = ent.WatchedAttributes.GetBool(EntityBehaviorMonsterCombat.AttrHunterDied, false),
                         generation = ent.WatchedAttributes.GetInt("generation", 0),
                         suppressCrown = harv?.ShouldSuppressCrownDrops() ?? false,
                         infoText = infoSb.ToString(),
@@ -392,6 +444,8 @@ namespace FangForgeProbe
                     var bt = pe.GetBehavior<EntityBehaviorBodyTemperature>();
                     var main = pe.RightHandItemSlot?.Itemstack;
                     var off = pe.LeftHandItemSlot?.Itemstack;
+                    var charInv = pl.InventoryManager?.GetOwnInventory(GlobalConstants.characterInvClassName);
+                    var wornBody = charInv != null && charInv.Count > 13 ? charInv[13]?.Itemstack : null;
                     return new
                     {
                         name = pl.PlayerName,
@@ -427,6 +481,7 @@ namespace FangForgeProbe
                         woundDirty = tr?.WoundDirty ?? false,
                         walkSpeed = pe.Stats.GetBlended("walkspeed"),
                         healEff = pe.Stats.GetBlended("healingeffectivness"),
+                        hungerRate = pe.Stats.GetBlended("hungerrate"),
                         maxHpExtra = pe.Stats.GetBlended("maxhealthExtraPoints"),
                         armorClass = FangForgeArmorMatrix.ClassifyDefenderArmor(pe).ToString(),
                         mainCode = main?.Collectible?.Code?.ToString() ?? "",
@@ -434,6 +489,9 @@ namespace FangForgeProbe
                         mainRank = main != null ? CollectibleBehaviorFangWeapon.GetRank(main) : 0,
                         mainSockets = main != null ? CollectibleBehaviorFangWeapon.GetSockets(main) : Array.Empty<string>(),
                         mainArmorLv = main != null ? CollectibleBehaviorFangArmor.GetLevel(main) : 0,
+                        mainArmorSocket = main != null ? CollectibleBehaviorFangArmor.GetSocket(main) : "",
+                        wornBodyArmorLv = wornBody != null ? CollectibleBehaviorFangArmor.GetLevel(wornBody) : 0,
+                        wornBodyArmorSocket = wornBody != null ? CollectibleBehaviorFangArmor.GetSocket(wornBody) : "",
                         mainDur = main?.Collectible?.GetRemainingDurability(main) ?? 0,
                         mainMaxDur = main?.Collectible?.GetMaxDurability(main) ?? 0,
                         mainPower = main?.Collectible?.GetAttackPower(main) ?? 0f,
@@ -577,6 +635,7 @@ namespace FangForgeProbe
                         rank = outStack != null ? CollectibleBehaviorFangWeapon.GetRank(outStack) : CollectibleBehaviorFangWeapon.GetRank(sa.Itemstack),
                         sockets = outStack != null ? CollectibleBehaviorFangWeapon.GetSockets(outStack) : CollectibleBehaviorFangWeapon.GetSockets(sa.Itemstack),
                         armorLv = outStack != null ? CollectibleBehaviorFangArmor.GetLevel(outStack) : CollectibleBehaviorFangArmor.GetLevel(sa.Itemstack),
+                        armorSocket = outStack != null ? CollectibleBehaviorFangArmor.GetSocket(outStack) : CollectibleBehaviorFangArmor.GetSocket(sa.Itemstack),
                         dur = outStack?.Collectible?.GetRemainingDurability(outStack) ?? sa.Itemstack.Collectible.GetRemainingDurability(sa.Itemstack),
                         maxDur = outStack?.Collectible?.GetMaxDurability(outStack) ?? sa.Itemstack.Collectible.GetMaxDurability(sa.Itemstack),
                         power = outStack?.Collectible?.GetAttackPower(outStack) ?? sa.Itemstack.Collectible.GetAttackPower(sa.Itemstack),
@@ -602,12 +661,24 @@ namespace FangForgeProbe
                             crown = tp.RecordCrown,
                             scale = tp.RecordScale,
                             hunter = tp.RecordHunter,
+                            day = tp.RecordDay,
                             info = sb.ToString()
                         };
                     }
                     if (be is BlockEntityUpgradeAnvil ua)
                     {
                         return new { block = blk.Code?.ToString(), kind = "anvil", forgings = ua.ForgingsCompleted, info = sb.ToString() };
+                    }
+                    if (be is BlockEntityHorrorWard hw)
+                    {
+                        return new
+                        {
+                            block = blk.Code?.ToString(),
+                            kind = "horrorward",
+                            activeWards = BlockEntityHorrorWard.GetActiveWardCount(EnumAppSide.Server),
+                            lastWarnedStormDay = hw.LastWarnedStormDay,
+                            info = sb.ToString()
+                        };
                     }
                     if (be is BlockEntitySnareTrap st)
                     {
@@ -1170,7 +1241,8 @@ namespace FangForgeProbe
                     {
                         count = plaqueEventCount,
                         crown = lastPlaqueCrown,
-                        species = lastPlaqueSpecies
+                        species = lastPlaqueSpecies,
+                        day = lastPlaqueDay
                     };
                 }
 
@@ -1180,8 +1252,101 @@ namespace FangForgeProbe
                     {
                         count = carveEventCount,
                         crown = lastCarveCrown,
-                        species = lastCarveSpecies
+                        species = lastCarveSpecies,
+                        grade = lastCarveGrade,
+                        score = lastCarveScore,
+                        quality = lastCarveQuality,
+                        breaks = lastCarveBreaks,
+                        dropped = lastCarveDropped
                     };
+                }
+
+                case "capture_events":
+                {
+                    return new
+                    {
+                        count = captureEventCount,
+                        crown = lastCaptureCrown,
+                        species = lastCaptureSpecies,
+                        tool = lastCaptureTool,
+                        grade = lastCaptureGrade,
+                        score = lastCaptureScore,
+                        breaks = lastCaptureBreaks,
+                        dropped = lastCaptureDropped
+                    };
+                }
+
+                case "ward_events":
+                {
+                    return new
+                    {
+                        count = wardEventCount,
+                        hoursUntil = lastWardHoursUntil,
+                        nextStormDay = lastWardNextStormDay
+                    };
+                }
+
+                case "equip_armor":
+                {
+                    // equip_armor <player> <hotbarSlot> <armorhead|armorbody|armorlegs>
+                    var pl = FindPlayer(parts[1]);
+                    int slotIdx = ParseI(parts[2]);
+                    string target = parts[3];
+                    var hotbar = pl.InventoryManager.GetHotbarInventory();
+                    var st = hotbar[slotIdx]?.Itemstack?.Clone();
+                    if (st == null) throw new InvalidOperationException("Hotbar slot empty");
+                    var charInv = pl.InventoryManager.GetOwnInventory(GlobalConstants.characterInvClassName);
+                    int idx = target.Equals("armorhead", StringComparison.OrdinalIgnoreCase) ? 12
+                        : target.Equals("armorbody", StringComparison.OrdinalIgnoreCase) ? 13 : 14;
+                    charInv[idx].Itemstack = st;
+                    charInv[idx].MarkDirty();
+                    return new
+                    {
+                        equipped = st.Collectible?.Code?.ToString() ?? "",
+                        armorLv = CollectibleBehaviorFangArmor.GetLevel(st),
+                        armorSocket = CollectibleBehaviorFangArmor.GetSocket(st)
+                    };
+                }
+
+                case "ward_check":
+                {
+                    // ward_check <x> <y> <z> <baseStab>
+                    double wx = ParseD(parts[1]), wy = ParseD(parts[2]), wz = ParseD(parts[3]);
+                    float baseStab = ParseF(parts[4]);
+                    float warded = BlockEntityHorrorWard.ApplyTemporalWard(sapi, baseStab, wx, wy, wz);
+                    var tempSys = sapi.ModLoader.GetModSystem<SystemTemporalStability>();
+                    float worldStab = tempSys != null ? tempSys.GetTemporalStability(wx, wy, wz) : -1f;
+                    return new
+                    {
+                        baseStab,
+                        warded,
+                        worldStab,
+                        nearWard = BlockEntityHorrorWard.IsNearActiveWard(EnumAppSide.Server, wx, wy, wz),
+                        activeWards = BlockEntityHorrorWard.GetActiveWardCount(EnumAppSide.Server)
+                    };
+                }
+
+                case "ward_storm_setup":
+                {
+                    // ward_storm_setup <hoursAhead>
+                    double hoursAhead = ParseD(parts[1]);
+                    var tempSys = sapi.ModLoader.GetModSystem<SystemTemporalStability>()
+                        ?? throw new InvalidOperationException("SystemTemporalStability not loaded");
+                    var sd = tempSys.StormData ?? throw new InvalidOperationException("StormData null");
+                    double nowDays = sapi.World.Calendar.TotalDays;
+                    double hpd = Math.Max(1.0, sapi.World.Calendar.HoursPerDay);
+                    sd.nowStormActive = false;
+                    sd.nextStormTotalDays = nowDays + (hoursAhead / hpd);
+                    return new { nowDays, nextStormTotalDays = sd.nextStormTotalDays, hoursAhead };
+                }
+
+                case "record_hunter_death":
+                {
+                    long eid = ParseL(parts[1]);
+                    var ent = sapi.World.GetEntityById(eid) ?? throw new InvalidOperationException($"Entity {eid} not found");
+                    var comb = ent.GetBehavior<EntityBehaviorMonsterCombat>() ?? throw new InvalidOperationException("No monster combat behavior");
+                    comb.RecordHunterDeath();
+                    return new { entityId = eid, hunterDied = comb.HadHunterDeath };
                 }
 
                 case "save_now":

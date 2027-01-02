@@ -33,7 +33,7 @@
     ]
   },
   "behaviorsByType": {
-    "@.*(gearheart)$": [
+    "@.*(sawblade|gearheart)$": [
       {
         "name": "fangforgetrophy"
       }

@@ -33,7 +33,7 @@
     ]
   },
   "behaviorsByType": {
-    "@.*(ramhorn|crownantler)$": [
+    "@.*(boartusk|ramhorn|crownantler)$": [
       {
         "name": "fangforgetrophy"
       }

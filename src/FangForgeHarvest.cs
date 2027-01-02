@@ -156,9 +156,38 @@ namespace FangAndForge
             return RollLoot(byPlayer, knifeTier);
         }
 
-        /// <summary>Capture / Subdue reward pool: boosts pristine hides/pelts, intact glands/organs, and gems!</summary>
-        public ItemStack[] RollCaptureLoot(IPlayer byPlayer)
+        /// <summary>Evaluates transparent Hunt Grade (C -> B -> A -> S -> S+) per combat rewards spec.</summary>
+        public static string EvaluateHuntGrade(CrownTier crown, int brokenCount, string killQuality, bool isCapture, bool hadHunterDeath, out int score)
         {
+            int pts = 30; // Base adult hunt completed
+            pts += Math.Min(4, Math.Max(0, brokenCount)) * 20; // +20 per distinct part broken (cap +80)
+            if (isCapture || killQuality is "clean" or "fracture" or "temporal_purge") pts += 15;
+            if (!hadHunterDeath) pts += 15;
+            pts += crown switch
+            {
+                CrownTier.Ancient => 50,
+                CrownTier.Gold => 35,
+                CrownTier.Silver => 20,
+                CrownTier.Mini => 15,
+                _ => 0
+            };
+            score = pts;
+            if (pts >= 130) return "S+";
+            if (pts >= 100) return "S";
+            if (pts >= 75) return "A";
+            if (pts >= 50) return "B";
+            return "C";
+        }
+
+        /// <summary>Capture / Subdue reward pool: boosts pristine hides/pelts, intact glands/organs, and gems!</summary>
+        public ItemStack[] RollCaptureLoot(IPlayer byPlayer) =>
+            RollCaptureLoot(byPlayer, out _, out _, out _);
+
+        public ItemStack[] RollCaptureLoot(IPlayer byPlayer, out string[] droppedCodesOut, out string huntGradeOut, out int huntScoreOut)
+        {
+            droppedCodesOut = Array.Empty<string>();
+            huntGradeOut = "B";
+            huntScoreOut = 50;
             if (profile == null || entity.Api.Side != EnumAppSide.Server) return Array.Empty<ItemStack>();
             var rand = entity.World.Rand;
             float scale = ResolveScale();
@@ -174,10 +203,16 @@ namespace FangAndForge
             foreach (var entry in source)
             {
                 if (!PassesGate(entry, crown, scale, bonded: suppressCrown)) continue;
+                // Capture vs Slay split: skull trophies strictly require Slay (0% on live capture)
+                if (entry.Code.Contains("skull", StringComparison.OrdinalIgnoreCase)) continue;
+
                 bool isDelicate = entry.Code.Contains("pelt") || entry.Code.Contains("hide") || entry.Code.Contains("silk") ||
-                                  entry.Code.Contains("gland") || entry.Code.Contains("sac") || entry.Code.Contains("lens") ||
-                                  entry.Code.Contains("bladder") || entry.Code.Contains("gem") || entry.Code.Contains("pearl");
-                float mult = isDelicate ? 1.55f : 0.85f;
+                                  entry.Code.Contains("membrane") || entry.Code.Contains("gland") || entry.Code.Contains("sac") ||
+                                  entry.Code.Contains("lens") || entry.Code.Contains("bladder") || entry.Code.Contains("gem") ||
+                                  entry.Code.Contains("pearl");
+                bool isSkeletal = !isDelicate && (entry.Code.Contains("bone") || entry.Code.Contains("marrow") ||
+                                  entry.Code.Contains("plate") || entry.Code.Contains("carapace") || entry.Code.Contains("hoof"));
+                float mult = isDelicate ? 1.55f : (isSkeletal ? 0.45f : 0.85f);
                 if (rand.NextDouble() > Math.Min(1.0f, entry.Chance * mult)) continue;
 
                 int qty = entry.QtyMin == entry.QtyMax ? entry.QtyMin : rand.Next(entry.QtyMin, entry.QtyMax + 1);
@@ -185,13 +220,26 @@ namespace FangAndForge
                 AddDropMerged(results, codes, entry, qty, scale, crown, byPlayer);
             }
 
-            // Reward hunters who broke parts before capturing with a bonus Bone/Marrow Armor Sphere!
-            int brokenCount = entity.GetBehavior<EntityBehaviorMonsterCombat>()?.BrokenParts.Count ?? 0;
-            if (!suppressCrown && brokenCount >= 1)
+            var combat = entity.GetBehavior<EntityBehaviorMonsterCombat>();
+            int brokenCount = combat?.BrokenParts.Count ?? 0;
+            bool hadDeath = combat?.HadHunterDeath ?? false;
+            string killQuality = entity.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrKillQuality, "clean");
+            huntGradeOut = EvaluateHuntGrade(crown, brokenCount, killQuality, isCapture: true, hadHunterDeath: hadDeath, out huntScoreOut);
+
+            // Reward hunters for part breaks / high Hunt Grade with the best single Armor Sphere tier
+            if (!suppressCrown)
             {
-                string sphereCode = brokenCount >= 2 ? "fangforge:armorsphere-marrow" : "fangforge:armorsphere-bone";
-                AddDropMerged(results, codes, new DropEntry { Code = sphereCode, Rarity = "uncommon", QtyMin = 1, QtyMax = 1, Chance = 1f }, 1, scale, crown, byPlayer);
+                string sphereCode = null;
+                if (huntGradeOut == "S+") sphereCode = "fangforge:armorsphere-crown";
+                else if (huntGradeOut == "S" || brokenCount >= 2) sphereCode = "fangforge:armorsphere-marrow";
+                else if (huntGradeOut == "A" || brokenCount >= 1) sphereCode = "fangforge:armorsphere-bone";
+
+                if (sphereCode != null)
+                {
+                    AddDropMerged(results, codes, new DropEntry { Code = sphereCode, Rarity = "uncommon", QtyMin = 1, QtyMax = 1, Chance = 1f }, 1, scale, crown, byPlayer);
+                }
             }
+            droppedCodesOut = codes.ToArray();
             return results.ToArray();
         }
 
@@ -243,7 +291,12 @@ namespace FangAndForge
             string quality = entity.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrKillQuality, "clean");
             int elderTier = entity.WatchedAttributes.GetInt("aetherElderTier", 0);
             var combat = entity.GetBehavior<EntityBehaviorMonsterCombat>();
-            int brokenCount = combat?.BrokenParts.Count ?? (partBreak ? 1 : 0);
+            string[] brokenList = combat != null && combat.BrokenParts.Count > 0
+                ? System.Linq.Enumerable.ToArray(combat.BrokenParts)
+                : ParseBrokenPartsAttr();
+            int brokenCount = brokenList.Length > 0 ? brokenList.Length : (partBreak ? 1 : 0);
+            bool hadDeath = combat?.HadHunterDeath ?? entity.WatchedAttributes.GetBool(EntityBehaviorMonsterCombat.AttrHunterDied, false);
+            string huntGrade = EvaluateHuntGrade(crown, brokenCount, quality, isCapture: false, hadHunterDeath: hadDeath, out int huntScore);
 
             var results = new List<ItemStack>();
             var droppedCodes = new List<string>();
@@ -285,17 +338,51 @@ namespace FangAndForge
                 }
             }
 
-            // Elder Multi-Break Bonus Cache (breaking 2+ parts on a Prime/Elder/Ancient rewards Armor Spheres!)
-            if (!bonded && brokenCount >= 2)
+            // Pack-defined Elder Multi-Break Bonuses (COMBAT_REWARDS_AND_MATERIALS.md §1C / §5)
+            bool grantedElderPackBonus = false;
+            if (!bonded && profile.CombatProfile?.ElderBreakBonuses != null && profile.CombatProfile.ElderBreakBonuses.Count > 0)
             {
-                string sphere = (elderTier >= 2 || crown >= CrownTier.Gold)
-                    ? "fangforge:armorsphere-crown"
-                    : "fangforge:armorsphere-marrow";
-                int qty = brokenCount >= 3 ? 2 : 1;
-                AddDropMerged(results, droppedCodes, new DropEntry { Code = sphere, Rarity = "rare", QtyMin = qty, QtyMax = qty, Chance = 1f }, qty, scale, crown, byPlayer);
+                foreach (var eb in profile.CombatProfile.ElderBreakBonuses)
+                {
+                    if (eb?.Drops == null || scale < eb.MinScale || brokenCount < eb.MinBreaks) continue;
+                    grantedElderPackBonus = true;
+                    foreach (var drop in eb.Drops)
+                    {
+                        if (!PassesGate(drop, crown, scale, bonded)) continue;
+                        if (rand.NextDouble() > drop.Chance) continue;
+                        int qty = drop.QtyMin == drop.QtyMax ? drop.QtyMin : rand.Next(drop.QtyMin, drop.QtyMax + 1);
+                        AddDropMerged(results, droppedCodes, drop, Math.Max(1, qty), scale, crown, byPlayer);
+                    }
+                }
             }
 
-            // Publish fangforge:crown-carve event
+            // Elder Multi-Break & Hunt Grade Armor Sphere Bonus (best single tier, never double-dipped!)
+            if (!bonded && !grantedElderPackBonus)
+            {
+                string sphere = null;
+                int qty = 1;
+                if (huntGrade == "S+" || (brokenCount >= 2 && (elderTier >= 2 || crown >= CrownTier.Gold)))
+                {
+                    sphere = "fangforge:armorsphere-crown";
+                    qty = brokenCount >= 3 ? 2 : 1;
+                }
+                else if (huntGrade == "S" || brokenCount >= 2)
+                {
+                    sphere = "fangforge:armorsphere-marrow";
+                    qty = brokenCount >= 3 ? 2 : 1;
+                }
+                else if (huntGrade == "A")
+                {
+                    sphere = "fangforge:armorsphere-bone";
+                }
+
+                if (sphere != null)
+                {
+                    AddDropMerged(results, droppedCodes, new DropEntry { Code = sphere, Rarity = "rare", QtyMin = qty, QtyMax = qty, Chance = 1f }, qty, scale, crown, byPlayer);
+                }
+            }
+
+            // Publish fangforge:crown-carve event with full PLUGIN_API.md contract fields
             if (entity.Api is ICoreServerAPI sapi)
             {
                 var ev = new TreeAttribute();
@@ -304,11 +391,19 @@ namespace FangAndForge
                 ev.SetFloat("scale", scale);
                 ev.SetString("crownTier", CrownLabel(crown));
                 ev.SetBool("partBreak", partBreak);
+                ev.SetStringArray("breaks", brokenList);
+                ev.SetInt("brokenPartCount", brokenCount);
+                ev.SetString("killQuality", quality);
+                ev.SetString("huntGrade", huntGrade);
+                ev.SetInt("huntScore", huntScore);
                 ev.SetInt("knifeTier", knifeTier);
                 ev.SetString("playerUid", byPlayer?.PlayerUID ?? "");
                 ev.SetBool("isBonded", bonded);
                 ev.SetStringArray("droppedCodes", droppedCodes.ToArray());
-                sapi.Event.PushEvent("fangforge:crown-carve", ev);
+                if (!FangForgeSystem.IsVillagerLinkDisabled(sapi))
+                {
+                    sapi.Event.PushEvent("fangforge:crown-carve", ev);
+                }
 
                 if (byPlayer is IServerPlayer sp && results.Count > 0)
                 {
@@ -316,11 +411,24 @@ namespace FangAndForge
                         ? $" [{FormatCrownName(crown)} · {scale:0.00}×]"
                         : "";
                     string pbTag = partBreak ? " + Part Break" : "";
-                    sp.SendMessage(0, $"[Fang & Forge] Carved {results.Count} hunt material stack(s) from {entity.GetName()}{crownTag}{pbTag}.", EnumChatType.Notification);
+                    sp.SendMessage(0, $"[Fang & Forge] Carved {results.Count} hunt material stack(s) from {entity.GetName()}{crownTag}{pbTag} [Grade {huntGrade}].", EnumChatType.Notification);
                 }
             }
 
             return results.ToArray();
+        }
+
+        string[] ParseBrokenPartsAttr()
+        {
+            string raw = entity.WatchedAttributes.GetString(EntityBehaviorMonsterCombat.AttrBrokenParts, "");
+            if (string.IsNullOrWhiteSpace(raw)) return Array.Empty<string>();
+            var list = new List<string>();
+            foreach (var p in raw.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string trimmed = p.Trim();
+                if (!string.IsNullOrEmpty(trimmed)) list.Add(trimmed);
+            }
+            return list.ToArray();
         }
 
         void AddDropMerged(List<ItemStack> results, List<string> codes, DropEntry entry, int qty, float scale, CrownTier crown, IPlayer byPlayer)

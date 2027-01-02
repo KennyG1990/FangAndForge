@@ -1138,5 +1138,80 @@
         "modid": "kinandcraft"
       }
     ]
+  },
+  {
+    "op": "add",
+    "path": "/76/enabled",
+    "value": false,
+    "file": "fangforge:recipes/grid/fangforge.json",
+    "condition": {
+      "when": "villagersOff-fangforge",
+      "isValue": "true"
+    },
+    "dependsOn": [
+      {
+        "modid": "kinandcraft"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "path": "/77/enabled",
+    "value": false,
+    "file": "fangforge:recipes/grid/fangforge.json",
+    "condition": {
+      "when": "villagersOff-fangforge",
+      "isValue": "true"
+    },
+    "dependsOn": [
+      {
+        "modid": "kinandcraft"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "path": "/78/enabled",
+    "value": false,
+    "file": "fangforge:recipes/grid/fangforge.json",
+    "condition": {
+      "when": "villagersOff-fangforge",
+      "isValue": "true"
+    },
+    "dependsOn": [
+      {
+        "modid": "kinandcraft"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "path": "/79/enabled",
+    "value": false,
+    "file": "fangforge:recipes/grid/fangforge.json",
+    "condition": {
+      "when": "villagersOff-fangforge",
+      "isValue": "true"
+    },
+    "dependsOn": [
+      {
+        "modid": "kinandcraft"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "path": "/80/enabled",
+    "value": false,
+    "file": "fangforge:recipes/grid/fangforge.json",
+    "condition": {
+      "when": "villagersOff-fangforge",
+      "isValue": "true"
+    },
+    "dependsOn": [
+      {
+        "modid": "kinandcraft"
+      }
+    ]
   }
 ]

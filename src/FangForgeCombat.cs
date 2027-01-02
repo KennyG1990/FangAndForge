@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -36,6 +37,8 @@ namespace FangAndForge
         public const string AttrToppledUntil = "fangforgeToppledUntil";
         public const string AttrWingsShredded = "fangforgeWingsShredded";
         public const string AttrBladderVentedUntil = "fangforgeBladderVentedUntil";
+        public const string AttrCaptureReady = "fangforgeCaptureReady";
+        public const string AttrHunterDied = "fangforgeHunterDied";
 
         readonly DropProfile profile;
         readonly Dictionary<string, float> partDamage = new(StringComparer.OrdinalIgnoreCase);
@@ -57,8 +60,16 @@ namespace FangAndForge
 
         public IReadOnlyCollection<string> BrokenParts => brokenParts;
         public string State => entity.WatchedAttributes.GetString(AttrState, "calm");
+        public bool HadHunterDeath => entity.WatchedAttributes.GetBool(AttrHunterDied, false);
         public bool LastHitGuardDeflected { get; private set; }
         public bool LastHitGuardBroken { get; private set; }
+
+        public void RecordHunterDeath()
+        {
+            if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive) return;
+            entity.WatchedAttributes.SetBool(AttrHunterDied, true);
+            entity.WatchedAttributes.MarkPathDirty(AttrHunterDied);
+        }
 
         public EntityBehaviorMonsterCombat(Entity entity, DropProfile profile) : base(entity)
         {
@@ -294,6 +305,16 @@ namespace FangAndForge
             {
                 entity.WatchedAttributes.SetString(AttrState, nextState);
                 entity.WatchedAttributes.MarkPathDirty(AttrState);
+            }
+
+            bool isMech = IsTagPresent("mechanical") || (entity.Properties?.Attributes?["isMechanical"]?.AsBool(false) ?? false);
+            var harvest = entity.GetBehavior<EntityBehaviorCrownHarvest>();
+            bool bondedBlocked = harvest != null && profile != null && profile.SuppressCrownOnBonded && harvest.IsBondedAnimal();
+            bool captureReady = hpPct <= 0.28f && !isMech && !bondedBlocked;
+            if (entity.WatchedAttributes.GetBool(AttrCaptureReady, false) != captureReady)
+            {
+                entity.WatchedAttributes.SetBool(AttrCaptureReady, captureReady);
+                entity.WatchedAttributes.MarkPathDirty(AttrCaptureReady);
             }
         }
 
@@ -777,17 +798,16 @@ namespace FangAndForge
             jewelSluggerMult = 1.0f;
             toppleBonusSec = 0.0;
 
-            bool isProjectile = src?.SourceEntity is EntityProjectile;
-            var st = FangForgeSystem.ResolveAttackWeaponStack(src);
-            if (st?.Collectible?.Code == null) return 1.0f;
-
             var reg = FangForgeSystem.GetRegistry(entity.Api);
             if (reg == null) return 1.0f;
+
+            bool isProjectile = src?.SourceEntity is EntityProjectile;
+            var st = FangForgeSystem.ResolveAttackWeaponStack(src);
 
             float mult = 1.0f;
             // Melee weapons already apply Rank damage natively via CollectibleBehaviorFangWeapon.GetAttackPower!
             // Bows & thrown spears bypass GetAttackPower, so scale projectile damage cleanly by Rank ratio here.
-            if (isProjectile)
+            if (isProjectile && st?.Collectible?.Code != null)
             {
                 int rank = CollectibleBehaviorFangWeapon.GetRank(st);
                 if (rank > 1)
@@ -854,13 +874,35 @@ namespace FangAndForge
                 }
             }
 
-            if (reg.WeaponLines.TryGetValue(st.Collectible.Code.ToString(), out var wl))
+            if (st?.Collectible?.Code != null)
             {
-                ApplyTraits(wl.InnateTraits);
+                if (reg.WeaponLines.TryGetValue(st.Collectible.Code.ToString(), out var wl))
+                {
+                    ApplyTraits(wl.InnateTraits);
+                }
+                foreach (var jcode in CollectibleBehaviorFangWeapon.GetSockets(st))
+                {
+                    if (reg.Jewels.TryGetValue(jcode, out var jdef)) ApplyTraits(jdef.Traits);
+                }
             }
-            foreach (var jcode in CollectibleBehaviorFangWeapon.GetSockets(st))
+
+            // Also apply Trophy / Resonance Jewels socketed into worn Lv 3+ Fang & Forge armor pieces!
+            if (attacker is EntityPlayer ep)
             {
-                if (reg.Jewels.TryGetValue(jcode, out var jdef)) ApplyTraits(jdef.Traits);
+                var charInv = ep.Player?.InventoryManager?.GetOwnInventory(GlobalConstants.characterInvClassName);
+                if (charInv != null)
+                {
+                    foreach (var slot in charInv)
+                    {
+                        var ast = slot?.Itemstack;
+                        if (ast?.Collectible == null) continue;
+                        string armorSock = CollectibleBehaviorFangArmor.GetSocket(ast);
+                        if (!string.IsNullOrEmpty(armorSock) && reg.Jewels.TryGetValue(armorSock, out var ajdef))
+                        {
+                            ApplyTraits(ajdef.Traits);
+                        }
+                    }
+                }
             }
 
             jewelPartMult = partAccum;
@@ -891,7 +933,7 @@ namespace FangAndForge
         public override void OnInteract(EntityAgent byEntity, ItemSlot slot, Vec3d hitPosition, EnumInteractMode mode, ref EnumHandling handled)
         {
             if (mode != EnumInteractMode.Interact || !entity.Alive || captured) return;
-            if (entity.Api?.Side != EnumAppSide.Server) return;
+            if (entity.Api?.Side != EnumAppSide.Server || FangForgeSystem.IsVillagerLinkDisabled(entity.Api)) return;
             var player = (byEntity as EntityPlayer)?.Player as IServerPlayer;
             if (player == null) return;
 
@@ -935,7 +977,12 @@ namespace FangAndForge
             slot.TakeOut(1);
             slot.MarkDirty();
 
-            var drops = harvest?.RollCaptureLoot(player) ?? Array.Empty<ItemStack>();
+            string[] capturedCodes = Array.Empty<string>();
+            string huntGrade = "B";
+            int huntScore = 50;
+            var drops = harvest != null
+                ? harvest.RollCaptureLoot(player, out capturedCodes, out huntGrade, out huntScore)
+                : Array.Empty<ItemStack>();
             foreach (var st in drops)
             {
                 if (!player.InventoryManager.TryGiveItemstack(st, true))
@@ -946,16 +993,26 @@ namespace FangAndForge
 
             SpawnCombatBurst(ColorUtil.ToRgba(235, 112, 246, 224), 34);
             entity.World.PlaySoundAt(new AssetLocation("game:sounds/effect/translocate-active"), entity, null, true, 16f);
-            player.SendMessage(0, $"[Fang & Forge] CAPTURED {entity.GetName()}! Received {drops.Length} pristine capture material stack(s)!", EnumChatType.Notification);
+            player.SendMessage(0, $"[Fang & Forge] CAPTURED {entity.GetName()} [Grade {huntGrade}]! Received {drops.Length} pristine capture material stack(s)!", EnumChatType.Notification);
 
             if (entity.Api is ICoreServerAPI sapi && !FangForgeSystem.IsVillagerLinkDisabled(sapi))
             {
+                float scale = harvest?.ResolveScale() ?? 1.0f;
+                CrownTier crown = (harvest != null && !harvest.ShouldSuppressCrownDrops())
+                    ? harvest.EvaluateCrown(scale)
+                    : CrownTier.None;
                 var ev = new TreeAttribute();
                 ev.SetLong("entityId", entity.EntityId);
                 ev.SetString("species", entity.Code?.ToString() ?? "");
                 ev.SetString("playerUid", player.PlayerUID);
-                ev.SetFloat("scale", harvest?.ResolveScale() ?? 1.0f);
+                ev.SetFloat("scale", scale);
+                ev.SetString("crownTier", EntityBehaviorCrownHarvest.CrownLabel(crown));
+                ev.SetStringArray("breaks", brokenParts.ToArray());
                 ev.SetInt("brokenPartCount", brokenParts.Count);
+                ev.SetString("captureTool", itemCode);
+                ev.SetString("huntGrade", huntGrade);
+                ev.SetInt("huntScore", huntScore);
+                ev.SetStringArray("droppedCodes", capturedCodes);
                 sapi.Event.PushEvent("fangforge:crown-capture", ev);
             }
 
