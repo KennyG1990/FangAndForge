@@ -793,10 +793,32 @@ namespace FangForgeProbe
                         target.Entity.TeleportToDouble(user.Entity.Pos.X + 6.0, user.Entity.Pos.Y, user.Entity.Pos.Z + 6.0);
                     }
 
-                    bool stepCont = med.OnHeldInteractStep(heldSec, slot, user.Entity, null, esel);
-                    if (stepCont)
+                    if (cancelMode == "cancel_hit_on_stop" || cancelMode == "cancel_sprint_on_stop")
                     {
+                        // Simulate a clean partial step followed by late external damage/sprint right before OnHeldInteractStop!
+                        med.OnHeldInteractStep(0.5f, slot, user.Entity, null, esel);
+                        if (cancelMode == "cancel_sprint_on_stop")
+                        {
+                            user.Entity.Controls.Sprint = true;
+                        }
+                        else
+                        {
+                            user.Entity.ReceiveDamage(new DamageSource
+                            {
+                                Source = EnumDamageSource.Fall,
+                                Type = EnumDamageType.BluntAttack,
+                                IgnoreInvFrames = true
+                            }, 2.0f);
+                        }
                         med.OnHeldInteractStop(heldSec, slot, user.Entity, null, esel);
+                    }
+                    else
+                    {
+                        bool stepCont = med.OnHeldInteractStep(heldSec, slot, user.Entity, null, esel);
+                        if (stepCont)
+                        {
+                            med.OnHeldInteractStop(heldSec, slot, user.Entity, null, esel);
+                        }
                     }
                     user.Entity.Controls.Sprint = wasSprint;
 

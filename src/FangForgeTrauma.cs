@@ -283,7 +283,7 @@ namespace FangAndForge
 
         public bool TreatCautery()
         {
-            if (entity?.Api?.Side != EnumAppSide.Server) return false;
+            if (entity?.Api?.Side != EnumAppSide.Server || !entity.Alive) return false;
             if (BleedSeverity <= 0 && !WoundDirty) return false;
             entity.WatchedAttributes.SetInt(AttrBleedSeverity, 0);
             entity.WatchedAttributes.SetFloat(AttrBleedSec, 0f);
@@ -596,6 +596,29 @@ namespace FangAndForge
             byEntity.World.PlaySoundAt(new AssetLocation("game:sounds/player/poultice"), byEntity, null, true, 10f);
         }
 
+        static bool IsTreatmentInterrupted(EntityAgent byEntity, ActiveTreatmentState st, out Entity target)
+        {
+            target = null;
+            if (byEntity == null || !byEntity.Alive || st == null) return true;
+
+            target = st.TargetEntityId == byEntity.EntityId
+                ? byEntity
+                : byEntity.World.GetEntityById(st.TargetEntityId);
+
+            // Anti-glitch cancel-safety: sprinting, running away, ally moving/disconnecting/changing dimension,
+            // or taking EXTERNAL damage cancels cleanly WITHOUT consuming the item
+            // (internal Bleed/Sepsis ticks do NOT self-cancel treatment!).
+            bool sprinting = byEntity.Controls?.Sprint == true;
+            bool movedTooFar = st.StartPos != null && byEntity.Pos.XYZ.DistanceTo(st.StartPos) > 1.25;
+            long curExtDmgMs = byEntity.GetBehavior<EntityBehaviorTrauma>()?.LastExternalDamageMs ?? st.StartExternalDamageMs;
+            bool tookExternalHit = curExtDmgMs > st.StartExternalDamageMs;
+            bool targetInvalid = target == null || !target.Alive
+                || target.Pos.Dimension != byEntity.Pos.Dimension
+                || (target.EntityId != byEntity.EntityId && byEntity.Pos.XYZ.DistanceTo(target.Pos.XYZ) > 3.8);
+
+            return sprinting || movedTooFar || tookExternalHit || targetInvalid;
+        }
+
         public override bool OnHeldInteractStep(float secondsUsed, ItemSlot slot, EntityAgent byEntity, BlockSelection blockSel, EntitySelection entitySel)
         {
             if (byEntity == null || slot?.Itemstack == null) return false;
@@ -603,20 +626,7 @@ namespace FangAndForge
 
             if (!ActiveUse.TryGetValue(byEntity.EntityId, out var st)) return false;
 
-            var target = st.TargetEntityId == byEntity.EntityId
-                ? byEntity
-                : byEntity.World.GetEntityById(st.TargetEntityId);
-
-            // Anti-glitch cancel-safety: sprinting, running away, ally moving/disconnecting, or taking EXTERNAL damage
-            // cancels cleanly WITHOUT consuming the item (internal Bleed/Sepsis ticks do NOT self-cancel treatment!).
-            bool sprinting = byEntity.Controls?.Sprint == true;
-            bool movedTooFar = st.StartPos != null && byEntity.Pos.XYZ.DistanceTo(st.StartPos) > 1.25;
-            long curExtDmgMs = byEntity.GetBehavior<EntityBehaviorTrauma>()?.LastExternalDamageMs ?? st.StartExternalDamageMs;
-            bool tookExternalHit = curExtDmgMs > st.StartExternalDamageMs;
-            bool targetInvalid = target == null || !target.Alive
-                || (target.EntityId != byEntity.EntityId && byEntity.Pos.XYZ.DistanceTo(target.Pos.XYZ) > 3.8);
-
-            if (sprinting || movedTooFar || tookExternalHit || targetInvalid)
+            if (IsTreatmentInterrupted(byEntity, st, out var target))
             {
                 ActiveUse.Remove(byEntity.EntityId);
                 ((byEntity as EntityPlayer)?.Player as IServerPlayer)?.SendMessage(
@@ -649,14 +659,13 @@ namespace FangAndForge
 
             if (!st.Completed && secondsUsed >= ApplyDurationSec)
             {
-                var target = st.TargetEntityId == byEntity.EntityId
-                    ? byEntity
-                    : byEntity.World.GetEntityById(st.TargetEntityId);
-                if (target != null && target.Alive
-                    && (target.EntityId == byEntity.EntityId || byEntity.Pos.XYZ.DistanceTo(target.Pos.XYZ) <= 3.8))
+                if (IsTreatmentInterrupted(byEntity, st, out var target))
                 {
-                    FinishTreatment(byEntity, target, slot);
+                    ((byEntity as EntityPlayer)?.Player as IServerPlayer)?.SendMessage(
+                        0, "[Field Medicine] Treatment interrupted — item preserved!", EnumChatType.Notification);
+                    return;
                 }
+                FinishTreatment(byEntity, target, slot);
             }
             // Released before ApplyDurationSec -> do NOT consume item!
         }
@@ -716,7 +725,8 @@ namespace FangAndForge
 
         static Entity ResolveTarget(EntityAgent byEntity, EntitySelection entitySel)
         {
-            if (entitySel?.Entity is EntityPlayer ally && ally.EntityId != byEntity.EntityId && ally.Alive)
+            if (entitySel?.Entity is EntityPlayer ally && ally.EntityId != byEntity.EntityId
+                && ally.Alive && ally.Pos.Dimension == byEntity.Pos.Dimension)
             {
                 if (ally.Pos.XYZ.DistanceTo(byEntity.Pos.XYZ) <= 3.2) return ally;
             }

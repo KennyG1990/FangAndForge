@@ -284,6 +284,7 @@ namespace FangAndForge
         public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
         {
             base.GetBlockInfo(forPlayer, dsc);
+            if (FangForgeSystem.IsVillagerLinkDisabled(Api)) return;
             dsc.AppendLine(Armed
                 ? "Status: ARMED (snaps shut on wild beasts/monsters; ignores players & bonded companions)"
                 : "Status: SPRUNG (right-click to re-arm)");

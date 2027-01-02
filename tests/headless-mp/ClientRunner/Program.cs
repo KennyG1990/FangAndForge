@@ -1082,12 +1082,31 @@ namespace FangForgeMpClient
                 $"zone={dirFb?.HitZone}, dmg={dirFb?.DamageApplied:0.0}");
             alpha.Probe($"damage {dirBearId} 0 Crushing 999 0 0.5 0");
 
-            // 2. Spear Brace vs Charging Wolf!
+            // 2. Spear Brace vs Charging Wolf! (Negative wall-LOS check first, then open-ground interception!)
             alpha.Probe("give HunterAlpha item:fangforge:spear-canid 1 0");
             alpha.SelectHotbarSlot(0);
             var chargeWolf = alpha.Probe($"spawn game:wolf-eurasian-adult-male {AX + 0.5} {AY} {AZ + 2.6}");
             long chargeWolfId = chargeWolf["entityId"].Value<long>();
             float cwHp0 = chargeWolf["hp"].Value<float>();
+
+            // Negative case: solid wall between braced spearman and charging wolf MUST block Spear Brace interception!
+            alpha.Probe($"setblock {AX} {AY} {AZ + 1} game:rock-granite");
+            alpha.Probe($"setblock {AX} {AY + 1} {AZ + 1} game:rock-granite");
+            alpha.DrainFeedback();
+            alpha.SendCombatGuard(true, spearBrace: true, latencyMs: 0);
+            Thread.Sleep(100);
+            alpha.Probe($"set_charge {chargeWolfId} 0 0 -0.25");
+            var wallBraceFb = alpha.WaitForFeedback("spear_brace", 450);
+            alpha.SendCombatGuard(false, spearBrace: false, latencyMs: 0);
+            var cwWallAfter = alpha.Probe($"entity {chargeWolfId}");
+            alpha.Probe($"setblock {AX} {AY} {AZ + 1} air");
+            alpha.Probe($"setblock {AX} {AY + 1} {AZ + 1} air");
+            Check(wallBraceFb == null && Math.Abs(cwWallAfter["hp"].Value<float>() - cwHp0) < 0.01f
+                  && cwWallAfter["toppled"]?.Value<bool>() != true,
+                "Spear Brace Wall-LOS Guard: solid wall blocks brace interception (0 damage, 0 stagger through walls)");
+
+            // Positive case: open-ground charging wolf gets impaled & staggered!
+            alpha.Probe($"tp_entity {chargeWolfId} {AX + 0.5} {AY} {AZ + 2.6}");
             alpha.DrainFeedback();
             alpha.SendCombatGuard(true, spearBrace: true, latencyMs: 0);
             Thread.Sleep(100);
@@ -1259,6 +1278,22 @@ namespace FangForgeMpClient
                 "Ranged Penetration (Rigid Plate): Flint broadhead deflects with sparks while Steel bodkin punches cleanly through!",
                 $"Flint={flintPlate["delta"]:0.00} (deflected={flintPlate["deflected"]}) vs Steel={steelPlate["delta"]:0.00}");
 
+            // Negative case: Spear Brace MUST NOT impale a ranged archer across projectile hits!
+            bravo.Probe("give HunterBravo item:fangforge:spear-canid 1 0");
+            bravo.SelectHotbarSlot(0);
+            alpha.Probe("heal_player HunterAlpha");
+            float alphaHpBeforeProj = alpha.Probe("player HunterAlpha")["hp"].Value<float>();
+            bravo.DrainFeedback();
+            bravo.SendCombatGuard(true, spearBrace: true, latencyMs: 0);
+            Thread.Sleep(240); // Past timed-parry window so brace check is isolated
+            bravo.Probe("heal_player HunterBravo");
+            alpha.Probe($"proj_damage_test HunterAlpha {bravoEid} game:arrow-steel 6");
+            var rangedBraceFb = bravo.WaitForFeedback("spear_brace", 350);
+            bravo.SendCombatGuard(false, spearBrace: false, latencyMs: 0);
+            float alphaHpAfterProj = alpha.Probe("player HunterAlpha")["hp"].Value<float>();
+            Check(rangedBraceFb == null && Math.Abs(alphaHpAfterProj - alphaHpBeforeProj) < 0.01f,
+                "Spear Brace Ranged Guard: projectile hit does not trigger melee Spear Brace counter-impale on shooter");
+
             // Sling stone bullet stays BluntAttack (even while holding a sling!) & deals shock through Rigid Plate
             alpha.Probe("give HunterAlpha item:game:sling 1 0");
             alpha.SelectHotbarSlot(0);
@@ -1408,18 +1443,24 @@ namespace FangForgeMpClient
             bravo.Probe("set_trauma HunterBravo clear");
             bravo.Probe("heal_player HunterBravo");
 
-            // 1. Bleed -> Cancel-safety (sprint/external hit/early release/firstEvent=false repeat = 0 consumed!)
+            // 1. Bleed -> Cancel-safety (sprint/external hit/early release/firstEvent=false repeat/late stop = 0 consumed!)
             alpha.Probe("set_trauma HunterAlpha bleed 2");
             alpha.Probe("give HunterAlpha item:fangforge:med-bandage 3 0");
             var cancelEarly = alpha.Probe("use_med HunterAlpha HunterAlpha 0.8 none");
             var cancelSprint = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_sprint");
             var cancelHit = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_hit");
             var cancelHitRep = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_hit_repeat");
+            var cancelHitStop = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_hit_on_stop");
+            var cancelSprintStop = alpha.Probe("use_med HunterAlpha HunterAlpha 3.0 cancel_sprint_on_stop");
             Check(cancelEarly["consumed"]?.Value<int>() == 0
                   && cancelSprint["consumed"]?.Value<int>() == 0
                   && cancelHit["consumed"]?.Value<int>() == 0
-                  && cancelHitRep["consumed"]?.Value<int>() == 0,
-                "Cancel-Safety: early release, sprinting, external damage & firstEvent=false repeats preserve Bandages (0 consumed)");
+                  && cancelHitRep["consumed"]?.Value<int>() == 0
+                  && cancelHitStop["consumed"]?.Value<int>() == 0
+                  && cancelHitStop["bleedSev"]?.Value<int>() == 2
+                  && cancelSprintStop["consumed"]?.Value<int>() == 0
+                  && cancelSprintStop["bleedSev"]?.Value<int>() == 2,
+                "Cancel-Safety: early release, sprinting, external damage, repeat-start & late on-stop interrupts preserve Bandages (0 consumed)");
 
             // 2. Primitive Torn Wrap MUST complete cleanly even if an INTERNAL Bleed tick fires mid-wrap!
             alpha.Probe("give HunterAlpha item:fangforge:med-tornwrap 2 0");

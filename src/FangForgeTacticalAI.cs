@@ -445,7 +445,7 @@ namespace FangAndForge
                 if (pe == null || !pe.Alive || pe.Pos.Dimension != entity.Pos.Dimension) continue;
                 if (pl.WorldData?.CurrentGameMode is EnumGameMode.Creative or EnumGameMode.Spectator) continue;
                 double d2 = pe.Pos.SquareDistanceTo(entity.Pos);
-                if (d2 < bestD2)
+                if (d2 < bestD2 && AiTaskTelegraphStrike.HasClearLineOfSight(entity, pe))
                 {
                     bestD2 = d2;
                     best = pe;

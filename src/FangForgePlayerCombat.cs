@@ -480,7 +480,8 @@ namespace FangAndForge
             fwd.Normalize();
 
             var nearby = ep.World.GetEntitiesAround(ep.Pos.XYZ, weaponProfile.ReachBlocks + 0.6f, 2.5f,
-                e => e is EntityAgent && e.Alive && e.EntityId != ep.EntityId && e is not EntityPlayer);
+                e => e is EntityAgent && e.Alive && e.EntityId != ep.EntityId && e is not EntityPlayer
+                     && e.Pos.Dimension == ep.Pos.Dimension);
 
             foreach (var cand in nearby)
             {
@@ -494,6 +495,9 @@ namespace FangAndForge
                 // Check if creature is charging/closing toward the braced spearman
                 double closingSpeed = -(cand.Pos.Motion.X * (toCand.X / dist) + cand.Pos.Motion.Z * (toCand.Z / dist));
                 if (closingSpeed < 0.045) continue;
+
+                // Never impale or stagger creatures through solid walls!
+                if (!AiTaskTelegraphStrike.HasClearLineOfSight(ep, cand)) continue;
 
                 lastBraceTriggerMs = now;
                 ExecuteSpearBraceImpact(ep, cand, weaponProfile, cfg);
@@ -590,11 +594,16 @@ namespace FangAndForge
                 return 0f;
             }
 
-            // 1. Spear Brace interception if an enemy lunges straight into a braced spearman
-            if (spearBraceActive && attacker != null && attacker.EntityId != entity.EntityId && ep != null && now - lastBraceTriggerMs >= 650)
+            // 1. Spear Brace interception if a melee enemy lunges straight into a braced spearman within reach & LOS
+            bool isProjectileHit = damageSource.SourceEntity is EntityProjectile;
+            if (spearBraceActive && !isProjectileHit && attacker != null && attacker.EntityId != entity.EntityId
+                && ep != null && attacker.Pos.Dimension == ep.Pos.Dimension && now - lastBraceTriggerMs >= 650)
             {
                 var wp = FangForgeWeaponHeuristics.Classify(ep.RightHandItemSlot?.Itemstack, entity.Api);
-                if (wp.CanSpearBrace && IsInFrontArc(ep, attacker.Pos.XYZ, 0.20))
+                if (wp.CanSpearBrace
+                    && ep.Pos.XYZ.DistanceTo(attacker.Pos.XYZ) <= wp.ReachBlocks + 1.25
+                    && IsInFrontArc(ep, attacker.Pos.XYZ, 0.20)
+                    && AiTaskTelegraphStrike.HasClearLineOfSight(ep, attacker))
                 {
                     lastBraceTriggerMs = now;
                     LastHitParried = true;
@@ -624,7 +633,7 @@ namespace FangAndForge
                     RestoreStamina(15f);
 
                     bool staggered = false;
-                    if (attacker != null && attacker.EntityId != entity.EntityId)
+                    if (!isProjectileHit && attacker != null && attacker.EntityId != entity.EntityId)
                     {
                         staggered = PlayerWeaponSweepSystem.TryInterruptAndStagger(attacker, 1.5, cfg);
                         if (staggered) RecordInterrupt();
@@ -831,10 +840,11 @@ namespace FangAndForge
 
             int dimension = pe.Pos.Dimension;
             Vec3d eye = pe.Pos.XYZ.Add(pe.LocalEyePos.X, Math.Max(0.85, pe.LocalEyePos.Y - 0.35), pe.LocalEyePos.Z);
-            // Derive forward/right/up vectors from VS canonical yaw/pitch (or entity view vector if zeroed)
+            // Derive forward/right/up vectors in VS right-handed frame (+X East, +Y Up, +Z South):
+            // right = fwd x worldUp = (-fwd.Z, 0, fwd.X); up = right x fwd (points +Y when horizontal!)
             Vec3d fwd = ComputeAimForward(pe, yaw, pitch);
             Vec3d worldUp = new(0, 1, 0);
-            Vec3d right = new(fwd.Z, 0, -fwd.X);
+            Vec3d right = new(-fwd.Z, 0, fwd.X);
             if (right.Length() < 1e-4) right.Set(1, 0, 0);
             else right.Normalize();
             Vec3d up = new(
@@ -881,7 +891,8 @@ namespace FangAndForge
             // 2. Sweep Capsule Entity Hit Collection
             float searchRad = (float)(reach + 2.2);
             var candidates = pe.World.GetEntitiesAround(eye.AddCopy(fwd.X * (reach * 0.5), fwd.Y * (reach * 0.5), fwd.Z * (reach * 0.5)),
-                searchRad, searchRad, e => e != null && e.Alive && e.EntityId != pe.EntityId && e.GetBehavior<EntityBehaviorHealth>() != null);
+                searchRad, searchRad, e => e != null && e.Alive && e.EntityId != pe.EntityId
+                    && e.Pos.Dimension == dimension && e.GetBehavior<EntityBehaviorHealth>() != null);
 
             var hitMap = new Dictionary<long, (Entity Entity, Vec3d ImpactWorld, double Dist)>();
 

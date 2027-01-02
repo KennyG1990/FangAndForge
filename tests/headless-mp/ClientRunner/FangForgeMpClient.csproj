@@ -21,7 +21,7 @@
     <Reference Include="protobuf-net">
       <HintPath>$(VsInstallDir)\Lib\protobuf-net.dll</HintPath>
     </Reference>
-    <Reference Include="ZstdSharp">
+    <Reference Include="ZstdSharp" Condition="Exists('$(VsInstallDir)\Lib\ZstdSharp.dll')">
       <HintPath>$(VsInstallDir)\Lib\ZstdSharp.dll</HintPath>
     </Reference>
     <Reference Include="FangAndForge">

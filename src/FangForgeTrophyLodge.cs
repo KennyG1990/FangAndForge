@@ -784,6 +784,7 @@ namespace FangAndForge
         public override void GetBlockInfo(IPlayer forPlayer, StringBuilder dsc)
         {
             base.GetBlockInfo(forPlayer, dsc);
+            if (FangForgeSystem.IsVillagerLinkDisabled(Api)) return;
             dsc.AppendLine("Hunter's Forge Bench (Main hand: Weapon/Armor · Off-hand: Armor Sphere, Trophy Jewel, or Chisel · RMB to forge/extract)");
             if (ForgingsCompleted > 0)
             {
